@@ -131,7 +131,7 @@ Monitor content and decorative/status artwork SHALL not obscure native selection
 - **THEN** the event retains the existing logical-display identity and correct 1-based combined-screen coordinates.
 
 ### Requirement: Bounded sparse animation presentation
-The presenter SHALL retain bounded dirty-row metadata and MAY reuse unchanged native rows without preparing or retiring every grid row. Damage acknowledgement SHALL NOT consume later writes, coalesced pending changes or a newer full-invalidation epoch. Full clear, scroll, palette, geometry and untracked legacy state SHALL retain a conservative full-frame path. Existing snapshot coherence, synchronous model visibility, admission, ownership, retirement and aggregate caps remain binding.
+The presenter SHALL retain bounded dirty-row metadata and MAY reuse unchanged native rows without preparing or retiring every grid row. Damage acknowledgement SHALL NOT consume later writes, coalesced pending changes or a newer full-invalidation epoch. Full clear, scroll, palette and geometry changes SHALL retain a conservative full-frame row path. Existing snapshot coherence, synchronous model visibility, admission, ownership, retirement and aggregate caps remain binding.
 
 #### Scenario: Complete bounded chart frames at two-tick cadence
 - **WHEN** the maintained smooth-sine-chart example updates all four selected screens every two actual simulation ticks within the documented scale-2 6×6 or mixed-layout test envelope and configured default guest budgets
@@ -284,14 +284,6 @@ Documentation SHALL distinguish coherent snapshots, same-tick group publication 
 - **WHEN** screens are selected, wired, marked for deconstruction or touched while hidden frames are prepared and published
 - **THEN** existing native feedback layers, Ctrl-click interaction and character-coordinate behavior remain valid.
 
-### Requirement: Grouping-policy upgrade reconciliation
-An upgrade increasing the merged-display limit SHALL reevaluate existing walls during admitted synchronized work even when no tile changes. Normal surviving-anchor, absorbed-identity, settings-inheritance and resize rules SHALL apply. Changed character dimensions SHALL clear content as documented; ordinary load SHALL neither mutate storage nor execute guest code to force regrouping.
-
-#### Scenario: Existing six-by-six wall under an older grouping policy
-- **WHEN** a saved compatible 6×6 wall partitioned by the old 4×4 limit is upgraded without moving, adding or removing tiles
-- **THEN** it is reevaluated and can become one 6×6 logical display under the new policy
-- **AND** surviving identity/settings, absorbed-name detachment and dimension-change clearing/resize follow the established contract without requiring a player to rebuild the wall.
-
 ### Requirement: Logical display identity in the inspector
 Opening any member tile SHALL inspect its current logical display and show the same copyable API name returned by peripheral discovery. A physical tile's internal identity SHALL NOT be substituted for the logical name. Uncommitted regrouping SHALL be explicitly pending rather than exposing guessed identity or geometry.
 
@@ -414,7 +406,7 @@ Every accepted state change that affects presentation SHALL make the affected di
 - **AND** participation, valid physical repair or a renewed actual-tick work allowance resumes the appropriate deferred work, while retirement completes without another drawing call.
 
 ### Requirement: Durable demand-driven progress
-Save/load and upgrade SHALL preserve accepted model state, valid complete fronts, selections, participation, pending work, paid progress and same-tick credits. New scheduling metadata SHALL be initialized in permitted synchronized stages without guest replay or mutation on load. Unknown retained formats SHALL remain recoverable and fail closed rather than being treated as empty work.
+Save/load SHALL preserve accepted model state, valid complete fronts, selections, participation, pending work, paid progress and same-tick credits without guest replay or mutation on load. Unknown or legacy pre-0.1.24 retained formats SHALL remain recoverable and fail closed rather than being treated as empty work.
 
 #### Scenario: Ordinary cold load at each work boundary
 - **WHEN** a separate process loads an idle display, a partially participating selection, a pending snapshot, a partially prepared frame, a ready-but-deferred publication or unfinished retirement
@@ -422,9 +414,8 @@ Save/load and upgrade SHALL preserve accepted model state, valid complete fronts
 - **AND** idle fronts are not unnecessarily rebuilt, staged objects remain hidden, completed guest effects do not replay and credits do not renew in the same tick.
 
 #### Scenario: Upgrade an unchanged 0.1.16 wall
-- **WHEN** a save created by immutable 0.1.16 lacks the new demand bookkeeping but contains valid displays and unfinished presentation work
-- **THEN** synchronized initialization enrolls the existing required work exactly once, without moving tiles or requiring guest writes
-- **AND** unchanged geometry retains its logical identities, cells and valid complete fronts; subsequent settled ticks meet the quiescent-work contract.
+- **WHEN** a save created by pre-0.1.24 alpha (such as 0.1.16) lacks canonical demand bookkeeping or uses an unrecognized representation
+- **THEN** the display remains inert with recoverable data preserved and fails closed without running a legacy inline upgrade or mutating state on load.
 
 ### Requirement: Structural performance acceptance and matched timing reports
 Acceptance SHALL prove absence of unnecessary recurring work and publish matched whole-scheduler timings for no-monitor, idle, partly updating and continuously updating workloads. Numerical timings SHALL be reported without a fixed millisecond or percentage pass/fail threshold. Functional cadence, authority, accounting and lifecycle assertions SHALL remain mandatory; headless timings SHALL NOT be represented as client FPS or full-modpack acceptance.
@@ -488,15 +479,3 @@ Row text SHALL reproduce the existing 6×9 glyph pixels at every supported text 
 #### Scenario: Non-English locale
 - **WHEN** the client locale is `ru`, `ja` or `zh-CN`
 - **THEN** the terminal font loads and the monitor shows the same glyph pixels as in `en`.
-
-### Requirement: Row model upgrade
-A save that holds per-cell monitor models or per-cell fronts SHALL upgrade in synchronized work after configuration change. The upgrade SHALL preserve cells, colours, palette, cursor, scale, identity and geometry, run no guest code and leave no old native objects behind.
-
-#### Scenario: Upgrade a populated wall
-- **WHEN** a save from the previous release contains a populated 6×6 display, a front and a pending frame
-- **THEN** after the upgrade the display shows the same content as row text
-- **AND** every old per-cell sprite is destroyed, the pending changes still publish, and the next settled ticks do no presentation work.
-
-#### Scenario: Unsupported retained shape
-- **WHEN** a saved monitor model has neither the old cell shape nor the new row shape
-- **THEN** the display stays inert with a diagnostic instead of being treated as blank.

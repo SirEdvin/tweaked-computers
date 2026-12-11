@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Reproducible publication and distributable definitions
-Documentation generation SHALL be reproducible with pinned build-time tools. Freshness verification SHALL detect stale derived outputs without modifying sources. The default release mod package SHALL contain its matching inert public definitions (`api/*.d.lua`) and generated Reference data (`scripts/ui/api-reference.lua`) without bundling repository documentation trees, OpenSpec contracts, or test suites, and without requiring documentation tools or online access at runtime. Test archives built with explicit test inclusion MAY include those verification inputs.
+Documentation builds SHALL be reproducible with pinned tools. Freshness checks SHALL detect stale outputs without changing sources. Default packages SHALL include matching inert definitions (`api/*.d.lua`) and generated Reference data (`scripts/ui/api-reference.lua`) but exclude `tests/`, `docs/`, and `openspec/`. The mod SHALL NOT require documentation tools or online access at runtime. Test archives built with `--include-tests` MAY include the excluded directories.
 
 #### Scenario: Repeat a clean documentation build
 - **WHEN** the same inputs are generated twice in clean output locations

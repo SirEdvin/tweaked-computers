@@ -210,25 +210,6 @@ Losing the last valid computer connection SHALL preserve an enrolled radar's ide
 - **THEN** scope reconciliation invalidates old bindings and clears channels before any modem operation or message participation in that new scope
 - **AND** no dormant availability polling is needed to enforce that boundary.
 
-### Requirement: Legacy radar tracking is excluded before ticking resumes
-Upgrading a supported existing save SHALL remove legacy computer-independent radar work before its first ordinary tick. Migration SHALL preserve accepted identities, channels, native entities and unrelated runtime state. It SHALL NOT require player rewiring, radar replacement or an amortized per-radar cleanup sweep during gameplay. Ordinary reloads SHALL preserve the resulting separation without mutating authoritative state in load callbacks.
-
-#### Scenario: Upgrade an idle radar-heavy save
-- **WHEN** a save made by the previous release contains eagerly enrolled unwired radars and no computers
-- **THEN** the upgrade retains their identity/channel data but excludes them from all recurring work before ordinary ticking resumes
-- **AND** the first measured gameplay tick already satisfies the disconnected-radar exclusion.
-
-#### Scenario: Upgrade mixed connected and disconnected networks
-- **WHEN** an old save contains working connected radars and unrelated eagerly enrolled radars
-- **THEN** the unrelated records become dormant before ordinary ticking resumes
-- **AND** connected radars remain usable through existing physical paths with preserved identities/channels, subject only to the existing bounded discovery/pending contract
-- **AND** unrelated computer state, queued events and spent credits are not reset.
-
-#### Scenario: Reload the migrated save
-- **WHEN** the upgraded game is saved and loaded in another engine process
-- **THEN** dormant radars remain outside recurring work from the first ordinary tick
-- **AND** the migration is not repeated as a gameplay radar sweep and later reconnection restores the retained same-scope state.
-
 ### Requirement: Interaction-time native radar availability
 Both radar tiers SHALL retain their native energy sources, consumption and behavior. The mod SHALL evaluate power only for an actual method/metadata request or transmission sender/receiver eligibility. Open channels, remembered identity and connected topology MUST NOT create recurring power monitoring. Existing unpowered method errors and missed-traffic behavior remain unchanged.
 

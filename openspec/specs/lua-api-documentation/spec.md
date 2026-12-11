@@ -82,7 +82,7 @@ The website and packaged in-game API reference SHALL derive from the same declar
 - **AND** it does not publish a shortened successful reference or silently substitute a broad type.
 
 ### Requirement: Reproducible publication and distributable definitions
-Documentation generation SHALL be reproducible with pinned build-time tools. Freshness verification SHALL detect stale derived outputs without modifying sources. The mod package SHALL contain its matching inert public definitions and generated Reference data, without requiring documentation tools or online access at runtime.
+Documentation builds SHALL be reproducible with pinned tools. Freshness checks SHALL detect stale outputs without changing sources. Default packages SHALL include matching inert definitions (`api/*.d.lua`) and generated Reference data (`scripts/ui/api-reference.lua`) but exclude `tests/`, `docs/`, and `openspec/`. The mod SHALL NOT require documentation tools or online access at runtime. Test archives built with `--include-tests` MAY include the excluded directories.
 
 #### Scenario: Repeat a clean documentation build
 - **WHEN** the same inputs are generated twice in clean output locations
@@ -90,9 +90,9 @@ Documentation generation SHALL be reproducible with pinned build-time tools. Fre
 - **AND** missing or manually altered generated content fails the read-only freshness check.
 
 #### Scenario: Inspect the released package
-- **WHEN** a candidate package is built
-- **THEN** its documentation and declaration bytes correspond to the tested source revision
-- **AND** no language-server binary, build cache, host credential or game distribution is included.
+- **WHEN** a candidate release package is built with default settings
+- **THEN** its inert `api/*.d.lua` definitions and generated `scripts/ui/api-reference.lua` bytes correspond to the tested source revision
+- **AND** `tests/`, `docs/`, `openspec/`, language-server binaries, build caches, host credentials, and game distributions are excluded.
 
 ### Requirement: One derived Configurator type surface
 Configurator declaration types SHALL derive from the existing normalized configuration schema rather than a separate handwritten schema inventory. Generated declarations SHALL identify their source and preserve guest normalization, optionality, enum values, variants and restrictions. Native implementation metadata SHALL not become public guest objects.

@@ -34,7 +34,7 @@ Accepted physical, settings and ownership transitions SHALL notify the affected 
 - **AND** ordinary load performs no world mutation, queue reconstruction, guest execution or native object creation.
 
 ### Requirement: Packaged engine and graphical acceptance
-Release acceptance SHALL exercise the exact built archive in base-only and expansion configurations, cold save/load, actual client rendering/input and multiplayer determinism. Default release packages SHALL omit test suites, repository documentation trees, and OpenSpec contracts while retaining runtime files and matching inert public API definitions; test archives built with explicit test inclusion SHALL carry the verification fixtures required by packaged engine harnesses. Headless or mocked checks MUST NOT be represented as graphical or multiplayer acceptance.
+Release tests SHALL use the exact archive with and without Space Age. They SHALL cover cold save/load, client rendering and input, and multiplayer determinism. Default packages SHALL include runtime files and matching inert public API definitions but exclude `tests/`, `docs/`, and `openspec/`. Test archives built with `--include-tests` SHALL include the required headless fixtures. Reports MUST NOT count headless tests or tests with mocks as graphical or multiplayer acceptance.
 
 #### Scenario: A headless-only validation run
 - **WHEN** headless tests pass without a graphical client

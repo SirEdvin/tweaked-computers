@@ -155,32 +155,27 @@ Mod-built base devices SHALL build on circuit-network progression using base mat
 - **THEN** it can use a locally wired radar as a modem without researching an additional ordinary-modem technology.
 
 ### Requirement: Packaged engine and graphical acceptance
-Release acceptance SHALL exercise the exact packaged artifact in base-only and expansion configurations, cold save/load, actual client rendering/input and multiplayer determinism. Headless or mocked checks MUST NOT be represented as graphical or multiplayer acceptance.
+Release tests SHALL use the exact archive with and without Space Age. They SHALL cover cold save/load, client rendering and input, and multiplayer determinism. Default packages SHALL include runtime files and matching inert public API definitions but exclude `tests/`, `docs/`, and `openspec/`. Test archives built with `--include-tests` SHALL include the required headless fixtures. Reports MUST NOT count headless tests or tests with mocks as graphical or multiplayer acceptance.
 
 #### Scenario: A headless-only validation run
 - **WHEN** headless tests pass without a graphical client
 - **THEN** the verification record still lists sprite alignment, touch/editor interaction and multiplayer-client behavior as outstanding.
 
-### Requirement: Existing-alpha interaction migration
-An upgrade from the published alpha SHALL preserve recoverable player drafts, source/state, KV contents/deadlines, display state and valid physical wires when changing device carriers. Logical identity SHALL not be silently reassigned to an unrelated entity. Unsupported conversion SHALL retain recoverable data and refuse unsafe operation rather than silently rebuilding empty devices.
-
-#### Scenario: Upgrade a populated controller network
-- **WHEN** a saved alpha 0.1.1 world with red/green connections, programs, KV data and a monitor is upgraded
-- **THEN** the devices expose the redesigned interaction while retained data and wire roles remain correct, without duplicate startup effects or newly bridged roles.
-
-#### Scenario: Conversion cannot complete
-- **WHEN** replacement or wire restoration fails
-- **THEN** recoverable data is retained and the affected device is explicitly unavailable instead of losing its source, silently dropping wires or activating a partially converted controller.
+#### Scenario: Release versus test archive inventory
+- **WHEN** the package builder runs with default release settings versus explicit test-archive inclusion
+- **THEN** the release archive omits `tests/`, `docs/`, and `openspec/` while shipping runtime scripts, prototypes, assets, locale, vendor parser, `api/*.d.lua`, and generated `scripts/ui/api-reference.lua`
+- **AND** the test-archive mode includes the packaged test modules and verification contracts needed by headless engine harnesses.
 
 ### Requirement: Blueprint and item continuity across shell changes
-Existing blueprint, ghost and clone paths SHALL remain supported across a physical-shell change. Retired power helpers MUST NOT add user-visible costs or extra drops, and new placements MUST NOT create them. New placed computers SHALL remain stopped and blueprint copies MUST NOT acquire application state or KV contents. Existing non-computer data-bearing items SHALL retain their approved restoration behavior; legacy computer-item payloads SHALL follow the explicit discard policy.
+Blueprint, ghost and clone paths SHALL remain supported for the current canonical prototypes without hidden helper items or duplicate drops. New placed computers SHALL remain stopped and blueprint copies MUST NOT acquire application state or KV contents. Non-computer data-bearing items SHALL retain their approved restoration behavior; legacy computer-item payloads SHALL follow the explicit discard policy.
 
 #### Scenario: Use an older blueprint after upgrade
-- **WHEN** a player builds a valid blueprint captured before the redesign
-- **THEN** the intended devices, captured saved source/settings and role-specific wires are restored without requiring hidden helper items or duplicating application data.
+- **WHEN** a player builds a valid blueprint of current canonical devices
+- **THEN** the intended devices, captured saved source/settings and role-specific wires are restored without requiring hidden helper items or duplicating application data
+- **AND** retired pre-0.1.24 legacy-shell and legacy-port prototypes are no longer shipped for automatic conversion.
 
 #### Scenario: Replace a mined data-bearing device
-- **WHEN** a computer or database item mined before the redesign is placed afterward
+- **WHEN** a mined computer or database item is placed afterward
 - **THEN** an ordinarily placed computer starts blank and stopped with a new identity despite any old item payload
 - **AND** the database's approved contents and deadlines are restored under its existing item contract.
 
@@ -351,8 +346,8 @@ Accepted physical, settings and ownership transitions SHALL notify the affected 
 - **AND** repeated scheduling neither renews credits nor retains one work record per repeated event.
 
 #### Scenario: Initialization and unsupported retained state
-- **WHEN** upgrade introduces monitor observation metadata or retained metadata is unsupported
-- **THEN** permitted synchronized initialization preserves existing state and valid unfinished work, while unsupported representations remain recoverable and cannot authorize unsafe operation
+- **WHEN** retained monitor observation metadata has an unsupported or pre-0.1.24 representation
+- **THEN** it remains recoverable and fails closed rather than authorizing unsafe operation or running a legacy alpha migration
 - **AND** ordinary load performs no world mutation, queue reconstruction, guest execution or native object creation.
 
 ### Requirement: Power-free custom composite devices
@@ -392,26 +387,3 @@ Lifecycle work SHALL be driven by native events, explicit dirty identities, outs
 #### Scenario: All maintenance classes accounted for
 - **WHEN** recurring lifecycle and presentation hooks are exercised
 - **THEN** each visit is attributable to a pending item, due deadline or active observer; no fallback universal loop remains under a different hook name.
-
-### Requirement: Upgrade without power-helper or scheduling data loss
-A versioned synchronized upgrade SHALL retire owned legacy power helpers and initialize scheduling membership before ordinary ticks. It SHALL preserve identities, real role wires, source/state, accepted queues, timer deadlines, subscriptions, database data, display models and spent credits. Unsupported saved state SHALL remain recoverable rather than silently reset.
-
-#### Scenario: Upgrade a formerly powered device family
-- **WHEN** an old save containing every custom family and native radar/speaker endpoints upgrades
-- **THEN** only positively owned electrical helpers are removed without drops; bodies, role sockets, wires and retained content survive; native endpoints remain untouched.
-
-#### Scenario: Legacy paused run
-- **WHEN** a previously running computer was electrically paused when saved
-- **THEN** upgrade removes the electrical pause without invoking startup or inventing a new run; retained timers coalesce normally and surviving signal subscriptions receive a current resync if their legacy state requires it; already discarded transients are not resurrected.
-
-#### Scenario: Stopped faulted and unsupported records
-- **WHEN** an old save contains intentionally stopped/faulted computers or unsupported headers
-- **THEN** upgrade does not start them or overwrite recoverable data; unknown authority cannot become executable simply by creating scheduling membership.
-
-#### Scenario: Legacy blueprints and item paths
-- **WHEN** a pre-change blueprint, clone or retained data-bearing item is restored
-- **THEN** new placements use no power helper, preserve existing source/item isolation contracts and role wiring, and produce no extra items or shared identities.
-
-#### Scenario: Ordinary cold load after migration
-- **WHEN** the migrated save loads in a different process or on a joining peer
-- **THEN** load callbacks execute no source and mutate no authoritative queues/world state; ordinary ticks use retained membership without repeating an all-device migration.

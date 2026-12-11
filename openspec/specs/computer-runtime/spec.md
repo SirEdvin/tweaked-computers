@@ -63,9 +63,9 @@ Timers SHALL use simulation ticks, persist deadlines and address named handlers.
 - **THEN** timer deadlines do not advance through wall-clock time.
 
 #### Scenario: Overdue timer after a power interruption
-- **WHEN** an upgrade resumes a legacy electrically paused run whose recurring deadlines have passed
-- **THEN** at most one overdue event per timer is admitted with its missed-interval count
-- **AND** the next deadline remains aligned to the original interval.
+- **WHEN** a pre-0.1.24 save with a legacy electrically paused run is loaded or an ordinary recurring timer is overdue
+- **THEN** pre-0.1.24 unmigrated runtime metadata fails closed with recoverable data preserved rather than running an inline legacy upgrade
+- **AND** ordinary canonical recurring timers still admit at most one overdue event with missed-interval count aligned to the original interval.
 
 #### Scenario: Large observation fits an otherwise available queue
 - **WHEN** a trusted circuit notification has more native signal data than generic Data/peripheral payload ceilings allow, but a queue entry and its envelope fit
@@ -255,7 +255,7 @@ Computers SHALL consume no electricity and SHALL execute without an electrical n
 - **THEN** only resources still owned by the retiring run are cleared; the newer writer remains authoritative.
 
 ### Requirement: Durable work membership
-Save/load SHALL preserve runnable order, deadlines, active observations, pending maintenance and spent credits without startup replay or authoritative mutation in load callbacks. One-time versioned migration SHALL build missing memberships before ordinary ticking. Stale identity/generation entries MUST NOT authorize work.
+Save/load SHALL preserve runnable order, deadlines, active observations, pending maintenance and spent credits without startup replay or authoritative mutation in load callbacks. Stale identity/generation entries MUST NOT authorize work.
 
 #### Scenario: Cold load with mixed work
 - **WHEN** a save contains idle devices, queued commands/events, canceled timers, active subscriptions and pending presentation
@@ -456,29 +456,6 @@ Unstarted preparation SHALL defer when earlier work prevents admission of a pref
 - **WHEN** host work is refused after the handler begins execution
 - **THEN** the invocation faults without retrying its source
 - **AND** earlier completed effects remain real and the item cannot execute again.
-
-### Requirement: Compatible guarded-runtime upgrade
-Known saved programs and shell graphs SHALL upgrade without source rewriting, startup replay, or data loss. Upgrade SHALL occur through synchronized work, never on_load. Unknown or malformed representations SHALL remain inert with recoverable data and an actionable diagnostic.
-
-#### Scenario: Upgrade an active guarded save
-- **WHEN** a supported pre-change save contains a running program, later unapplied source, timers, queued events, and shell values
-- **THEN** upgrade preserves their exact identities, source revisions, values, ordering, and deadlines
-- **AND** subsequent dispatch uses the original active source with fresh functions, without replaying completed effects.
-
-#### Scenario: Preserve retained accounting
-- **WHEN** upgrade encounters a supported ledger with same-tick spent credits
-- **THEN** the remaining host allowance does not increase through migration
-- **AND** obsolete execution counters do not become active limits or an alternative runtime.
-
-#### Scenario: Unknown or malformed executable metadata
-- **WHEN** retained versions, source, exported names, or symbolic descriptors cannot be validated
-- **THEN** affected work remains inert with source and accepted data preserved
-- **AND** neither caller-supplied generated code nor an old guard backend runs as a fallback.
-
-#### Scenario: Cold load and late joining
-- **WHEN** a supported upgraded save is cold-loaded or a client joins
-- **THEN** loading runs no player source and changes no authoritative state
-- **AND** later synchronized execution retains the same order, copies, ownership, and no-replay behavior.
 
 ### Requirement: Removal of superseded execution machinery
 The replacement SHALL delete execution-only instrumentation, accounting, wrappers, settings, and obsolete test machinery after their required boundary responsibilities are transferred. No inactive guarded backend, no-op guard compatibility layer, or alternative execution selector SHALL remain. Surviving source, authority, persistence, output, and host-work protections SHALL retain executable tests.
