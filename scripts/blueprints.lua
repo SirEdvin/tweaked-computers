@@ -41,7 +41,7 @@ function M.prepare(blueprint,mapping)
           direction=rec.direction,quality=rec.body.quality.name,tags={tc_port={version=1,token=token,role=r,body=e.name}},wires={}}
         endpoints[#endpoints+1]={entry=entry,port=port}; output[#output+1]=entry; byunit[port.unit_number]=number
       end end
-    elseif (not rec or rec.native_carrier) and not port_role(e.name) and not defs.power_kind(e.name) then
+    elseif (not rec or rec.native_carrier) and not port_role(e.name) then
       if native and native.valid and native.type=='entity-ghost' and defs.by_name[native.ghost_name]=='computer' then
         local tags=e.tags or {}; local undo=tags.tc_computer_undo
         local s=type(undo)=='table' and type(undo.snapshot)=='table' and undo.snapshot

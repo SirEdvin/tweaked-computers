@@ -8,6 +8,10 @@ Version 0.1.8 adds a [live single-line Console](docs/player/console.md) with
 save-backed scratch bindings, independent of the saved program. The mod has no interpreter,
 OS, gameplay filesystem or dynamic guest loader. There is no command history.
 
+Unreleased change: Use a new save or a save with the 0.1.24 device and runtime formats.
+This build does not convert older alpha formats or obsolete blueprint prototypes.
+Back up the complete save and its matching mods before you update.
+
 Version **0.1.24 ALPHA** gives the devices new art. Each device copies the look of a CC:Tweaked or
 addon peripheral, with worn and lightly rusted paint. Wires attach to antenna rings. No API, limit
 or save format changes. See [0.1.24 release notes](docs/release-0.1.24.md) and the
@@ -150,10 +154,12 @@ Build an installable archive outside the checkout:
 
     python3 tools/build.py --output /absolute/path/to/artifacts
 
-Use a fresh output directory for the packaged official-engine integration smoke:
+Build a separate test archive for the integration test. Use a new output directory:
+
+    python3 tools/build.py --include-tests --output /absolute/path/to/test-package
 
     python3 tools/smoke.py --factorio /path/to/factorio/bin/x64/factorio \
-      --archive /absolute/path/to/artifacts/tweaked-computers_0.1.19.zip \
+      --archive /absolute/path/to/test-package/tweaked-computers_0.1.24.zip \
       --output /absolute/path/to/new-smoke-directory \
       --fixture tests.integration_engine --production-context --cold
 

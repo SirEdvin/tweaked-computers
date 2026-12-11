@@ -217,7 +217,8 @@ function M.new(context,services,shell)
   end
   function E.service(fn,native_input,stable)
     -- Result checks for the scalar path; any other result falls back to a packed copy.
-    local function results(frame,ok,...)
+    local function results(previous,frame,ok,...)
+      string_meta.__index=previous
       service_frames[#service_frames]=nil
       local detached=frame.detached; frame.detached=nil
       E.check()
@@ -242,59 +243,48 @@ function M.new(context,services,shell)
     end
     -- One body per service, not a fresh closure per call.
     local function body(...)
-        E.spend(1)
-        if E.invalidate_authority and not (stable or stable_services[fn]) then E.invalidate_authority() end
-        -- Scalar arguments need no copy: charge and check them exactly like a
-        -- snapshot, then call without packing.
-        local n=select('#',...); local simple=true
-        for i=1,n do
-          local kind=type((select(i,...)))
-          if kind~='nil' and kind~='boolean' and kind~='number' and kind~='string' then simple=false; break end
-        end
-        local borrowing=not simple and borrowed[fn] and not native_input and not input_rules[fn]
-        if simple or borrowing then
-          if borrowing then
-            -- Same checks and charges, in the same order, as snapshotting each argument.
-            for i=1,n do
-              local value=select(i,...); local kind=type(value)
-              if kind=='nil' or kind=='boolean' or kind=='number' or kind=='string' then snapshot_scalar(value)
-              else snapshot(value,true) end
-            end
-          elseif not (native_input or input_rules[fn] and input_rules[fn](...)) then
-            for i=1,n do snapshot_scalar((select(i,...))) end
+      E.spend(1)
+      if E.invalidate_authority and not (stable or stable_services[fn]) then E.invalidate_authority() end
+      -- Scalar arguments need no copy: charge and check them exactly like a
+      -- snapshot, then call without packing.
+      local n=select('#',...); local simple=true
+      for i=1,n do
+        local kind=type((select(i,...)))
+        if kind~='nil' and kind~='boolean' and kind~='number' and kind~='string' then simple=false; break end
+      end
+      local borrowing=not simple and borrowed[fn] and not native_input and not input_rules[fn]
+      if simple or borrowing then
+        if borrowing then
+          -- Same checks and charges, in the same order, as snapshotting each argument.
+          for i=1,n do
+            local value=select(i,...); local kind=type(value)
+            if kind=='nil' or kind=='boolean' or kind=='number' or kind=='string' then snapshot_scalar(value)
+            else snapshot(value,true) end
           end
-          local depth=#service_frames+1
-          local frame=frame_pool[depth]; if not frame then frame={}; frame_pool[depth]=frame end
-          service_frames[depth]=frame
-          return results(frame,pcall(fn,...))
+        elseif not (native_input or input_rules[fn] and input_rules[fn](...)) then
+          for i=1,n do snapshot_scalar((select(i,...))) end
         end
-        local args=table.pack(...)
-        local direct=native_input or input_rules[fn] and input_rules[fn](...)
-        for i=1,args.n do
-          if direct then
-            local kind=type(args[i])
-            if kind=='table' then plain(args[i])
-            elseif kind~='nil' and kind~='boolean' and kind~='number' and kind~='string' then fail('invalid native request value') end
-          elseif not (handle_arguments[fn]==i and protected[args[i]]) then args[i]=E.snapshot(args[i]) end
-        end
-        local frame={}; service_frames[#service_frames+1]=frame
-        local result=table.pack(pcall(fn,table.unpack(args,1,args.n)))
-        service_frames[#service_frames]=nil
-        E.check()
-        if not result[1] then error(result[2],0) end
-        for i=2,result.n do
-          local value=result[i]; local kind=type(value)
-          if kind=='string' then string_value(value)
-          elseif kind=='number' then if not errors.finite(value) then fail('Data number must be finite') end
-          elseif kind~='nil' and kind~='boolean' and not protected[value] and value~=frame.detached then
-            result[i]=E.snapshot(value)
-          end
-        end
-        return table.unpack(result,2,result.n)
+        return fn(...)
+      end
+      local args=table.pack(...)
+      local direct=native_input or input_rules[fn] and input_rules[fn](...)
+      for i=1,args.n do
+        if direct then
+          local kind=type(args[i])
+          if kind=='table' then plain(args[i])
+          elseif kind~='nil' and kind~='boolean' and kind~='number' and kind~='string' then fail('invalid native request value') end
+        elseif not (handle_arguments[fn]==i and protected[args[i]]) then args[i]=E.snapshot(args[i]) end
+      end
+      return fn(table.unpack(args,1,args.n))
     end
     return function(...)
       E.check()
-      return scoped(host_index,host_failure,body,...)
+      local depth=#service_frames+1
+      local frame=frame_pool[depth]; if not frame then frame={}; frame_pool[depth]=frame end
+      service_frames[depth]=frame
+      local previous=string_meta.__index
+      string_meta.__index=host_index
+      return results(previous,frame,xpcall(body,host_failure,...))
     end
   end
   local function safe_error(problem,allow_handle)

@@ -2,7 +2,7 @@
 """Serial paired radar-idle windows; adapts the preserved 0.1.15 diagnostic.
 
 Unprofiled engine total-update windows and separately labeled hook profiling.
-The fixture performs real enrollment/detachment; migration is radar_upgrade.py.
+The fixture performs real enrollment and detachment.
 """
 import argparse
 import copy
@@ -18,7 +18,8 @@ import threading
 import zipfile
 
 from maintenance_benchmark import contention, distribution
-from radar_upgrade import TRACKING_SHA256
+
+TRACKING_SHA256 = '5205daa86f7fb63db4ac522144eb500603ebbd799f6c7a09d87df259628db1ab'
 
 ROOT = Path(__file__).resolve().parents[1]
 

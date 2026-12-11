@@ -5,6 +5,7 @@ local registry=require('scripts.registry')
 local scheduler=require('scripts.scheduler')
 local peripheral=require('scripts.services.peripheral')
 local lifecycle=require('scripts.lifecycle')
+local validate=require('scripts.runtime.validate')
 local M={}
 local L={keys=128,bytes=16384,key_bytes=256,value_bytes=8192,hash_fields=128,hash_bytes=8192,
   total_hash_fields=256,command_arguments=128,snapshot_bytes=65536,
@@ -82,7 +83,7 @@ local exact={get=1,set=2,type=1,hget=2,hexists=2,hgetall=1,hlen=1,expire=2,ttl=1
 local function arguments(name,...)
   local n=select('#',...)
   if n>L.command_arguments then fail('E_LIMIT','command argument limit exceeded') end
-  if exact[name] and n~=exact[name] then fail('E_ARGUMENT','unexpected argument count; use dot calls') end
+  if exact[name] then validate.arity(n,exact[name]) end
   if (name=='del' or name=='exists') and n<1 or name=='hdel' and n<2
     or name=='hset' and (n<3 or n%2~=1) then fail('E_ARGUMENT','missing/incomplete command operands') end
   return table.pack(...)
@@ -261,23 +262,14 @@ function M.snapshot(rec,tick,spend)
   M.import(snapshot,spend)
   return snapshot
 end
-local function shape(t,allowed,maximum)
-  if type(t)~='table' or getmetatable(t)~=nil then fail('E_ARGUMENT','plain snapshot table required') end
-  local count=0
-  for k in pairs(t) do
-    count=count+1
-    if count>maximum or not allowed[k] then fail('E_ARGUMENT','unknown snapshot field') end
-  end
+local function shape(t,allowed)
+  validate.fields(t,allowed,'plain snapshot table required','unknown snapshot field')
+end
+local function snapshot_index(k,n,maximum)
+  if n>maximum or not errors.integer(k,1,maximum) then fail('E_LIMIT','snapshot array limit exceeded') end
 end
 local function dense(t,maximum)
-  if type(t)~='table' or getmetatable(t)~=nil then fail('E_ARGUMENT','dense snapshot array required') end
-  local count=0
-  for k in pairs(t) do
-    count=count+1
-    if count>maximum or not errors.integer(k,1,maximum) then fail('E_LIMIT','snapshot array limit exceeded') end
-  end
-  for i=1,count do if t[i]==nil then fail('E_ARGUMENT','sparse snapshot array') end end
-  return count
+  return validate.dense_array(t,snapshot_index,maximum,'dense snapshot array required','sparse snapshot array')
 end
 function M.audit(d,spend)
   spend=spend or noop
@@ -315,12 +307,12 @@ function M.audit(d,spend)
 end
 function M.import(snapshot,spend)
   spend=spend or noop
-  shape(snapshot,{version=true,entries=true},2)
+  shape(snapshot,{version=true,entries=true})
   if snapshot.version~=1 then fail('E_UNSUPPORTED','unsupported database item snapshot; original item retained') end
   local n=dense(snapshot.entries,L.keys); local candidate=empty(); local bytes,fields=0,0
   for i=1,n do
     local item=snapshot.entries[i]
-    shape(item,{key=true,type=true,value=true,fields=true,deadline=true},5)
+    shape(item,{key=true,type=true,value=true,fields=true,deadline=true})
     local k=byte(item.key,L.key_bytes)
     if candidate.entries[k] then fail('E_ARGUMENT','duplicate snapshot key') end
     if item.deadline~=nil and not errors.integer(item.deadline,0,MAX) then fail('E_RANGE','invalid absolute snapshot deadline') end
@@ -334,7 +326,7 @@ function M.import(snapshot,spend)
       if e.count==0 then fail('E_ARGUMENT','empty stored hash') end
       e.fields={}; e.bytes=0
       for j=1,e.count do
-        local pair=item.fields[j]; shape(pair,{field=true,value=true},2)
+        local pair=item.fields[j]; shape(pair,{field=true,value=true})
         local f=byte(pair.field,L.key_bytes); local v=byte(pair.value,L.value_bytes)
         if e.fields[f]~=nil then fail('E_ARGUMENT','duplicate snapshot hash field') end
         e.fields[f]=v; e.bytes=e.bytes+#f+#v
@@ -369,39 +361,16 @@ function M.reclaim(rec,tick,spend)
   end
 end
 function M.maintenance(tick,spend)
-  local root=registry.get(); local valid,item=pcall(registry.maintenance_next,'kv')
-  if not valid then root.scheduling_diagnostic=item; return end
-  if not item or item.tick>tick then return end
-  local retry={}; local serviced=0
-  for _=1,#registry.maintenance_clock('kv').deadlines do
-    item=registry.maintenance_next('kv'); if not item or item.tick>tick then break end
-    local size,work=#registry.maintenance_clock('kv').deadlines,16
-    while size>0 do work=work+16; size=math.floor(size/2) end
-    if not scheduler.try_maintenance(function() spend(work) end) then break end
-    registry.maintenance_remove('kv',item.id)
+  local serviced=0
+  scheduler.drain_clock('kv',tick,spend,nil,function(item)
     local rec=registry.record(item.id)
     if rec==item.owner and rec.generation==item.generation and rec.kind=='kv'
       and rec.database and rec.database.version==1 and rec.mining_guard~='unsupported-database' then
-      local ok,admitted=pcall(scheduler.try_maintenance,function()
-        M.reclaim(rec,tick,spend); schedule(rec,rec.database,spend)
-      end)
-      if not ok or not admitted then retry[#retry+1]=item end
-      if not ok then
-        for _,pending in ipairs(retry) do registry.maintenance_set('kv',pending.id,pending.owner,pending.tick) end
-        error(admitted,0)
-      end
-      local position=registry.maintenance_clock('kv').deadline_positions[rec.id]
-      if admitted and position then
-        local pending=registry.maintenance_clock('kv').deadlines[position]
-        if pending.tick<=tick then
-          registry.maintenance_remove('kv',rec.id); retry[#retry+1]=pending
-        end
-      end
-      if admitted then serviced=serviced+1 end
+      M.reclaim(rec,tick,spend); schedule(rec,rec.database,spend)
+      serviced=serviced+1
+      if serviced>=L.reclaim_devices_per_tick then return 'stop' end
     end
-    if serviced>=L.reclaim_devices_per_tick then break end
-  end
-  for _,pending in ipairs(retry) do registry.maintenance_set('kv',pending.id,pending.owner,pending.tick) end
+  end)
 end
 peripheral.register_type('kv',{methods=methods})
 lifecycle.register_item_adapter('kv',{initialize=M.initialize,snapshot=M.snapshot,restore=M.restore,tag='tc_kv'})

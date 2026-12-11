@@ -16,7 +16,7 @@ class AnimationInvocationTests(unittest.TestCase):
     def test_sustained_contract_has_explicit_wall_time_without_payload_changes(self):
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as directory:
             root = Path(directory)
-            archive = build.build(root / 'package')
+            archive = build.build(root / 'package', include_tests=True)
             for layout, competition in ((layout, competition) for layout in ('four-walls', 'mixed') for competition in ('none', 'modem', 'speaker')):
                 with self.subTest(layout=layout, competition=competition):
                     with_modem = competition == 'modem'

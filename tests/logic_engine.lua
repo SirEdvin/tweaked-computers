@@ -255,16 +255,14 @@ function M.on_tick(event)
   elseif f().phase=='cessation' and event.tick-f().since>=90 then
     assert(f().dest.get_item_count('iron-plate')==f().count,'disabled inserter still transfers')
     report('actual-native-circuit-cessation')
-    -- Electrical cache changes do nothing; only the legacy upgrade requests resync.
+    -- Electrical cache changes do nothing; custom availability is physical-only.
     local sub; for _,v in pairs(c.subscriptions) do if v.event_name=='signal_changed' then sub=v end end
     assert(sub); local previous=sub.details.previous
     local owner=io.output_owner; local queued=#c.queue
     c.powered=false; logic.sample(event.tick,nop)
     assert(c.subscriptions[sub.id]==sub and sub.details.previous==previous and not sub.details.resync)
     assert(io.output_owner==owner and #c.queue==queued)
-    c.availability_version=nil; lifecycle.upgrade_existing(); logic.sample(event.tick,nop)
-    assert(c.queue[#c.queue].event.resync and c.queue[#c.queue].event.previous[1].count==120)
-    report('computer-power-free-and-legacy-upgrade-retained-baseline-current-resync')
+    report('computer-power-free-physical-availability')
     put(f().red,{}); f().phase='disappearance'; f().since=event.tick
   elseif f().phase=='disappearance' then
     assert(event.tick-f().since<30,'disappearance deadline')

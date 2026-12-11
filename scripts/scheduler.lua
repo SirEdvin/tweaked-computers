@@ -11,7 +11,7 @@ local principal = require('scripts.runtime.principal')
 local M = {}
 local migrated_root
 local function migrate(root,tick)
-  if migrated_root~=root or root.runtime_upgrade_pending then
+  if migrated_root~=root then
     if not runtime.migrate(root,tick) then return false end
     migrated_root=root
   end
@@ -104,8 +104,8 @@ function M.maintenance(root,tick,for_render)
     s.maintenance_spent=s.maintenance_spent+n
   end
 end
-function M.try_maintenance(fn)
-  local ok,result=pcall(fn)
+function M.try_maintenance(fn,...)
+  local ok,result=pcall(fn,...)
   if not ok and result~=refusal then error(result,0) end
   return ok,result
 end
@@ -236,28 +236,45 @@ function M.dispatch(rec,tick)
   if dispatched then rec.next_work_class='shell' end
   return dispatched
 end
-function M.viewer_tick(kind,tick,spend,refresh)
-  if tick%15~=0 then return end
+-- Hold refused or still-due items out of the heap so a fitting peer can run.
+function M.drain_clock(kind,tick,spend,max_items,fn)
   local root=registry.get(); local valid,item=pcall(registry.maintenance_next,kind)
   if not valid then root.scheduling_diagnostic=item; return end
   if not item or item.tick>tick then return end
-  local pending={}; local clock=registry.maintenance_clock(kind)
-  if clock.initialized~=1 then root.scheduling_diagnostic=errors.new('E_UNSUPPORTED','unsupported viewer deadlines; session retained'); return end
-  for _=1,#clock.deadlines do
-    item=registry.maintenance_next(kind); if not item or item.tick>tick then break end
-    local size,work=#clock.deadlines,16
-    while size>0 do work=work+16; size=math.floor(size/2) end
-    if not M.try_maintenance(function() spend(work) end) then break end
-    registry.maintenance_remove(kind,item.id)
-    local ok,admitted,keep=pcall(M.try_maintenance,function() return refresh(tonumber(item.id),item.owner,tick,spend) end)
-    if not ok or not admitted or keep=='pending' then pending[#pending+1]=item
-    elseif keep then registry.maintenance_set(kind,item.id,item.owner,tick-tick%15+15) end
-    if not ok then
-      for _,entry in ipairs(pending) do registry.maintenance_set(kind,entry.id,entry.owner,entry.tick) end
-      error(admitted,0)
-    end
+  local clock=registry.maintenance_clock(kind)
+  if kind=='art' and clock.initialized~=1 then return end
+  if (kind=='editor' or kind=='inspector') and clock.initialized~=1 then
+    root.scheduling_diagnostic=errors.new('E_UNSUPPORTED','unsupported viewer deadlines; session retained'); return
   end
-  for _,entry in ipairs(pending) do registry.maintenance_set(kind,entry.id,entry.owner,entry.tick) end
+  local retry={}
+  local ok,problem=pcall(function()
+    for _=1,max_items or #clock.deadlines do
+      item=registry.maintenance_next(kind); if not item or item.tick>tick then break end
+      local size,work=#clock.deadlines,16
+      while size>0 do work=work+16; size=math.floor(size/2) end
+      if not M.try_maintenance(spend,work) then break end
+      registry.maintenance_remove(kind,item.id)
+      retry[#retry+1]=item
+      local admitted,result=M.try_maintenance(fn,item,tick,spend)
+      if admitted and result~='pending' then
+        local next_item=clock.deadlines[clock.deadline_positions[item.id]]
+        if next_item and next_item.tick<=tick then
+          registry.maintenance_remove(kind,item.id); retry[#retry]=next_item
+        else retry[#retry]=nil end
+        if result=='stop' then break end
+      end
+    end
+  end)
+  for _,pending in ipairs(retry) do registry.maintenance_set(kind,pending.id,pending.owner,pending.tick) end
+  if not ok then error(problem,0) end
+end
+function M.viewer_tick(kind,tick,spend,refresh)
+  if tick%15~=0 then return end
+  M.drain_clock(kind,tick,spend,nil,function(item)
+    local keep=refresh(tonumber(item.id),item.owner,tick,spend)
+    if keep=='pending' then return keep end
+    if keep then registry.maintenance_set(kind,item.id,item.owner,tick+15) end
+  end)
 end
 function M.tick(tick)
   local root=registry.get()

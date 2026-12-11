@@ -119,11 +119,19 @@ local function refresh_maintenance(c,s,b,rec)
   c.confirm_forget.identity.caption='Permanently forget draft '..(s.forget or '')..'?'
   enable(c.danger.reset,rec.status=='stopped','Stop the computer before resetting its state.')
 end
+local search_corpus
+local function topic_search_text(i,topic)
+  if not search_corpus then search_corpus={} end
+  local cached=search_corpus[i]
+  if not cached then cached=string.lower(topic.title..'\n'..topic.text); search_corpus[i]=cached end
+  return cached
+end
 local function refresh_reference(c,s)
-  local category=s.category or 1; local query=s.search or ''; local entries={}; local names={}
+  local category=s.category or 1; local query=s.search or ''; local q=query~='' and string.lower(query) or nil
+  local entries,names={},{}
   for i,topic in ipairs(help.topics) do
     if (category==1 or topic.category==help.categories[category])
-      and (query=='' or string.find(string.lower(topic.title..'\n'..topic.text),string.lower(query),1,true)) then
+      and (not q or string.find(topic_search_text(i,topic),q,1,true)) then
       entries[#entries+1]=i; names[#names+1]=topic.title
     end
   end

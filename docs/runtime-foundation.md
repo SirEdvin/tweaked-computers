@@ -154,9 +154,9 @@ Source bytes, tokens, AST nodes, nesting, and compilation work retain their exis
 
 See [computer runtime](computer-runtime.md) for entity bindings, activation, scheduler hooks, and service registration.
 Public API and storage versions remain 1. The compiler representation is 3, and the admission ledger version is 2.
-Synchronized migration validates known older source before updating its compiler header. It does not execute startup.
+The runtime does not convert earlier compiler headers or admission ledgers.
 Active source remains separate from newer saved-but-unapplied source.
-Migration retains run IDs, queues, deadlines, shell graphs, and spent aggregate credits.
+A supported save retains run IDs, queues, deadlines, shell graphs, and spent aggregate credits.
 Unknown or malformed metadata stays unavailable with source and data retained for recovery.
 Ordinary `on_load` does not change authoritative state.
 Rollback requires the complete pre-upgrade save and matching mod archive. An in-place downgrade is not supported.
@@ -164,9 +164,9 @@ Rollback requires the complete pre-upgrade save and matching mod archive. An in-
 ## Reproducible checks
 
     lua5.2 -e 'require("tests.runtime_contract").run()'
-    python3 tools/build.py --output /absolute/artifacts
+    python3 tools/build.py --include-tests --output /absolute/artifacts
     python3 tools/smoke.py --factorio /path/to/factorio/bin/x64/factorio \
-      --archive /absolute/artifacts/tweaked-computers_0.1.20.zip \
+      --archive /absolute/artifacts/tweaked-computers_0.1.24.zip \
       --output /absolute/fresh-smoke
 
 Use Lua 5.2 for the optional quick check. Factorio remains the acceptance engine.

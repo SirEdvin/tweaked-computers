@@ -100,8 +100,17 @@ function M.run()
   local id=rec.id; local entity=rec.body
   local child=body(); registry.bind_child(id,'network',child)
   local owner,role=registry.by_entity(child); assert(owner==rec and role=='network')
+  local unit=child.unit_number
+  if game then child.destroy() else child.valid=false end
+  rec.bound_units=nil; registry.initialize()
+  assert(rec.bound_units[unit] and rec.bound_units[entity.unit_number])
+  assert(registry.unbind_child(id,'network')==child and not root.entities[unit] and not rec.bound_units[unit])
+  local next_body,next_child=body(),body()
+  registry.replace_physical(rec,next_body,{network=next_child})
+  assert(not registry.by_entity(entity) and registry.by_entity(next_child)==rec and registry.by_entity(next_body)==rec)
   local context=admission.context(root.ledger,id,3); assert(admission.reserve(context,'work',123))
-  assert(registry.remove(id)); assert(not registry.record(id) and not registry.by_entity(entity))
+  assert(registry.remove(id) and not registry.record(id) and not next(rec.bound_units))
+  assert(not root.entities[next_child.unit_number] and not root.entities[next_body.unit_number])
   assert(admission.context(root.ledger,id,3).machine.work==123)
   local replacement=registry.register('computer',entity); assert(replacement.id~=id)
   assert(cleanup_calls[#cleanup_calls].id==id)

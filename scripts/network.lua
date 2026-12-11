@@ -6,6 +6,7 @@ local errors=require('scripts.runtime.errors')
 local radar=require('scripts.radar')
 local speaker=require('scripts.speaker')
 local scheduler=require('scripts.scheduler')
+local store=require('scripts.scheduling-store')
 local M={}
 local function adoption_state()
   local s=registry.get().native_adoption
@@ -18,25 +19,16 @@ end
 local function retire_adoption(s,key)
   local item=s.entries[key]; if not item then return end
   s.entries[key]=nil
-  for i,entry in ipairs(s.order) do
-    if entry==item then
-      table.remove(s.order,i)
-      if i<s.cursor then s.cursor=s.cursor-1 end
-      if s.cursor>#s.order then s.cursor=1 end
-      break
-    end
-  end
+  store.ordered_remove(s,item)
 end
+local function adoption_key(item) return item.key end
 local function request_adoption(origin,wire,spend)
   local s=adoption_state(); local key=origin.id..'/'..wire
   if s.entries[key] then return end
   if spend then spend(#s.order*2+4) end
   local item={key=key,computer=origin,generation=origin.generation,wire=wire}
   s.entries[key]=item
-  local i=#s.order+1
-  while i>1 and s.order[i-1].key>key do i=i-1 end
-  if #s.order>0 and i<=s.cursor then s.cursor=s.cursor+1 end
-  table.insert(s.order,i,item)
+  store.ordered_insert(s,item,adoption_key)
 end
 registry.register_initializer('native-adoption',function(root)
   if not registry.supported(root) or root.native_adoption~=nil then return end

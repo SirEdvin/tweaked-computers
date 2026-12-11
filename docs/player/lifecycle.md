@@ -19,40 +19,18 @@ An infinite loop can stop the game. Temporary Lua values can use all available m
 Stop cannot interrupt code that does not return control to the host.
 Source validation, API authority, and retained-data limits still apply.
 
-Synchronized migration validates known compiler-2 active source before changing its compiler header to 3.
-The admission ledger changes from version 1 to version 2. Public API and storage versions remain 1.
-Migration preserves active and unapplied source separately, revisions, run IDs, deadlines, queues, shell graphs, and spent aggregate credits.
-It does not repeat startup or completed effects. Ordinary load does not execute player source or change authoritative state.
-Insufficient host admission leaves upgrade validation pending. Unknown or malformed metadata remains unavailable with source and data retained for recovery.
-Do not delete retained data to force migration.
+Use a new save or a save with the 0.1.24 device and runtime formats.
+This build does not convert earlier alpha formats or blueprints with obsolete device bodies or ports.
+The runtime requires compiler version 3 and admission ledger version 2. Public API and storage versions remain 1.
+The runtime does not execute programs with unsupported metadata. It keeps the source and data for recovery.
+Do not delete retained data to force conversion.
 
-The runtime removes the execution-work and guest-allocation settings. Surviving settings retain their defaults.
-The old runtime cannot automatically downgrade the new compiler or ledger data.
-For rollback, restore the complete pre-upgrade save with its matching mod archive.
+Ordinary load does not execute player source or change authoritative state.
+The mod keeps active source separate from saved source that you did not apply.
+It keeps run IDs, deadlines, queues, shell graphs and spent credits. It does not repeat startup or completed effects.
+
+For rollback, restore the complete backup with its matching mod archive.
 Do not downgrade only the mod in an upgraded save.
-
-## Upgrading from alpha 0.1.1
-
-Back up the entire save and old mod ZIP before upgrading. The redesigned devices
-use new circuit-capable shells without changing public Lua v1, logical IDs or
-recipe/item names. During the mod configuration change, existing bodies are
-converted only after preparation of replacement shells, required sockets and every role/color wire.
-Data, absolute KV deadlines, live monitor contents, active runs and
-unsaved recovery drafts stay unchanged. Conversion does not run startup again.
-Existing editor sessions must be reopened against the new physical body.
-
-Computer items are plain hardware, including old tagged items. Ordinary placement
-is blank and stopped with a new identity. KV contents/deadlines and monitor tile
-settings retain their existing item policy. Old blueprints still restore saved
-source/settings and native wires, not application state or database contents.
-No extra socket items are required.
-
-If conversion is refused, the old device/data/wires remain and an upgrade
-refusal diagnostic is logged. Keep the backup. Report the error. Do not mine,
-delete or reset retained data to force conversion. After the underlying cause is
-repaired, conversion can be retried by a synchronized host action or a subsequent
-mod configuration change. Rollback means restoring the complete backup with the
-old mod, not loading an upgraded save in the old version.
 
 ## What survives?
 

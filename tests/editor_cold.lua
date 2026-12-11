@@ -8,6 +8,7 @@ local scheduler=require('scripts.scheduler')
 local lifecycle=require('scripts.lifecycle')
 local admission=require('scripts.runtime.admission')
 local limits=require('scripts.runtime.limits')
+local defs=require('scripts.device-definitions')
 local M={}
 local loaded=false
 local old_source=[[function start(e)
@@ -28,7 +29,7 @@ end
 local function snapshot()
   local f=storage.tc06_fixture; local r=registry.get(); local rec=registry.record(f.id)
   local s,b=model.session(f.player); local d=b.documents[rec.id]; local m=r.ledger.machines[rec.id]
-  return {id=rec.id,unit=rec.body.unit_number,port=rec.children.network.unit_number,run=rec.run_id,
+  return {id=rec.id,unit=rec.body.unit_number,port=lifecycle.endpoint(rec,'network').unit_number,run=rec.run_id,
     active_source=rec.active.source,active_revision=rec.active.revision,saved_source=rec.saved_source,
     saved_revision=rec.saved_revision,draft=d.source,base_source=d.base_source,base_revision=d.base_revision,
     token=s.token,boots=rec.state.boots,ledger_tick=r.ledger.tick,total=r.ledger.total,compile=m.compile,
@@ -49,7 +50,7 @@ function M.run()
   contracts.run()
   storage.tweaked_computers=nil; registry.initialize()
   local surface=game.surfaces[1]
-  local body=assert(surface.create_entity{name='tc-computer',position={0,0},force='player'})
+  local body=assert(surface.create_entity{name=defs.devices.computer.entity_name,position={0,0},force='player'})
   local rec=assert(lifecycle.build(body))
   assert(surface.create_entity{name='substation',position={0,4},force='player'})
   local supply=assert(surface.create_entity{name='electric-energy-interface',position={3,4},force='player'})

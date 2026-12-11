@@ -145,7 +145,7 @@ class SchedulingBenchmarkTests(unittest.TestCase):
     def test_prepared_archive_and_optional_dependency_are_exact(self):
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as directory:
             root = Path(directory)
-            archive = build.build(root / 'package')
+            archive = build.build(root / 'package', include_tests=True)
             case = bench.matrix(['ui/dashboard-chart-static'], True)[0]
             original = bench.sha(archive.read_bytes())
             for lane in bench.LANES:

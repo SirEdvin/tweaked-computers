@@ -35,7 +35,7 @@ performance default, redesign sampling, or raise any other default.
   reservations and independent 160000 whole-commit ceiling. Reservation decisions
   stay frozen for the current tick. Larger maintenance does not increase cell,
   object, topology, guest or commit capacities.
-- `tools/build.py` already packages settings, runtime, localization, docs and
+- `tools/build.py --include-tests` packages settings, runtime, localization, docs and
   fixtures with exact per-file hashes. Its common limits inventory still records
   defaults. `tools/test_build.py` additionally checks exact packaged settings,
   localization, budget fixture and player-limit documentation bytes.
@@ -90,7 +90,7 @@ HEADLESS=/home/siredvin/tools/factorio/bin/x64/factorio
 WORK=$(mktemp -d "${TMPDIR:?}/tc-maintenance-XXXXXX")
 python tools/test_build.py > "$WORK/package-tests.log" 2>&1
 python tools/player_docs.py --check --report "$WORK/player-docs.json"
-python tools/build.py --output "$WORK/package" > "$WORK/build.json"
+python tools/build.py --include-tests --output "$WORK/package" > "$WORK/build.json"
 ARCHIVE=$(jq -er .path "$WORK/build.json")
 python tools/smoke.py --factorio "$HEADLESS" --archive "$ARCHIVE" \
   --output "$WORK/runtime-budgets" --mode both \

@@ -25,11 +25,12 @@ class PackageInventoryTests(unittest.TestCase):
                 files = {n[len(prefix):] for n in package.namelist()}
                 self.assertEqual({n for n in files if n.startswith('api/')}, expected)
                 receipt = json.loads(package.read(prefix + 'package-manifest.json'))
+                self.assertFalse(receipt['include_tests'])
                 for name in expected | {'scripts/ui/api-reference.lua'}:
                     data = package.read(prefix + name)
                     self.assertEqual(data, (build.ROOT / name).read_bytes())
                     self.assertEqual(hashlib.sha256(data).hexdigest(), receipt['payload_sha256'][name])
-                self.assertFalse(any(n.startswith(('tools/', 'gameitself/', 'openspec/changes/', 'openspec/api/')) for n in files))
+                self.assertFalse(any(n.startswith(('tools/', 'gameitself/', 'tests/', 'docs/', 'openspec/')) for n in files))
                 self.assertFalse(any(n.endswith(('lua-api.md', 'buffering-api.md', 'base-globals-api.md')) for n in files))
         self.assertFalse(list((build.ROOT / 'openspec/specs').rglob('*api.md')))
         for p in (build.ROOT / 'scripts').rglob('*.lua'):
@@ -43,7 +44,7 @@ class PackageInventoryTests(unittest.TestCase):
         with zipfile.ZipFile(path) as charts:
             self.assertEqual(charts.read('factorio-charts_1.2.0/LICENSE'),path.with_name('LICENSE').read_bytes())
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as output:
-            with zipfile.ZipFile(build.build(output)) as package:
+            with zipfile.ZipFile(build.build(output, include_tests=True)) as package:
                 self.assertFalse(any('/.github/' in name or name.endswith('.zip') for name in package.namelist()))
                 contracts={'openspec/specs/dashboard-interface/spec.md','api/dashboard.d.lua'}
                 self.assertTrue({p for p in contracts if p.startswith('openspec/')}.issubset(build.CONTRACT_FILES))
@@ -257,10 +258,10 @@ getLimits()''',
             *(f'examples/speaker-{name}.lua' for name in ('alarm', 'melody', 'catalogue')),
             *(f'tests/speaker_{name}.lua' for name in (
                 'engine', 'native_cases', 'admission', 'catalogue_contract', 'data', 'data_final',
-                'client_engine', 'competition_engine', 'upgrade_engine')),
+                'client_engine', 'competition_engine')),
         }
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as output:
-            archive = build.build(output)
+            archive = build.build(output, include_tests=True)
             with zipfile.ZipFile(archive) as package:
                 prefix = next(n[:-len('info.json')] for n in package.namelist() if n.endswith('/info.json'))
                 for relative in required:
@@ -280,8 +281,8 @@ getLimits()''',
         }
         self.assertTrue({p for p in contracts if p.startswith('openspec/')}.issubset(build.CONTRACT_FILES))
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as output:
-            first = build.build(Path(output) / 'first')
-            second = build.build(Path(output) / 'second')
+            first = build.build(Path(output) / 'first', include_tests=True)
+            second = build.build(Path(output) / 'second', include_tests=True)
             self.assertEqual(first.read_bytes(), second.read_bytes())
             with zipfile.ZipFile(first) as package:
                 prefix = next(n[:-len('info.json')] for n in package.namelist() if n.endswith('/info.json'))
@@ -296,7 +297,7 @@ getLimits()''',
         import re
         import player_docs
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as output:
-            archive = build.build(output)
+            archive = build.build(output, include_tests=True)
             with zipfile.ZipFile(archive) as package:
                 prefix = next(n[:-len('info.json')] for n in package.namelist() if n.endswith('/info.json'))
                 source = package.read(prefix + 'examples/function-program.lua')
@@ -337,7 +338,13 @@ getLimits()''',
 
     def test_portal_payload_keeps_notices_not_python_tools(self):
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as output:
-            archive = build.build(output)
+            release = build.build(Path(output) / 'release')
+            with zipfile.ZipFile(release) as package:
+                rnames = package.namelist()
+                rprefix = next(name[:-len('info.json')] for name in rnames if name.endswith('/info.json'))
+                rfiles = {n[len(rprefix):] for n in rnames}
+                self.assertFalse(any(n.startswith(('tests/', 'docs/', 'openspec/')) for n in rfiles))
+            archive = build.build(Path(output) / 'tests', include_tests=True)
             with zipfile.ZipFile(archive) as package:
                 names = package.namelist()
                 self.assertFalse(any(Path(name).suffix.lower() in
@@ -790,7 +797,7 @@ class CanonicalContractTests(unittest.TestCase):
         import re
         from urllib.parse import unquote, urlsplit
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as output:
-            with zipfile.ZipFile(build.build(output)) as package:
+            with zipfile.ZipFile(build.build(output, include_tests=True)) as package:
                 prefix = next(n[:-len('info.json')] for n in package.namelist() if n.endswith('/info.json'))
                 files = {n[len(prefix):] for n in package.namelist()}
         for name in build.CONTRACT_FILES:
@@ -812,7 +819,7 @@ class ShellClientSceneTests(unittest.TestCase):
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as output:
             root = Path(output)
-            archive = build.build(root / 'package')
+            archive = build.build(root / 'package', include_tests=True)
             client = root / 'client'
             (client / 'config').mkdir(parents=True)
             (client / 'config/config.ini').write_text(

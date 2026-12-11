@@ -104,17 +104,19 @@ Checks compare public methods and aliases with independent implementation export
 They preserve old example identities and resolve types, HTML links, and anchors.
 They reject missing or changed outputs without rewriting them.
 `tools/build.py` checks input and output hashes before packaging matching inert declarations and generated data.
+The release ZIP excludes `tests/`, `docs/` and `openspec/`.
+Use `--include-tests` for a separate verification ZIP.
 A full `--check` exercises the pinned parser.
 The hash check alone does not prove parser, runtime, or native-client behavior.
 
 For changed Lua examples, reuse the existing exact-engine compile path:
 
-    python3 tools/build.py --output /outside/repo/docs-package
+    python3 tools/build.py --include-tests --output /outside/repo/docs-package
     python3 tools/player_docs.py --check \
-      --fixture-archive /outside/repo/docs-package/tweaked-computers_0.1.0.zip \
-      --fixture-output /outside/repo/docs-syntax/tweaked-computers_0.1.0.zip
+      --fixture-archive /outside/repo/docs-package/tweaked-computers_0.1.24.zip \
+      --fixture-output /outside/repo/docs-syntax/tweaked-computers_0.1.24.zip
     python3 tools/smoke.py --factorio /path/to/factorio/bin/x64/factorio \
-      --archive /outside/repo/docs-syntax/tweaked-computers_0.1.0.zip \
+      --archive /outside/repo/docs-syntax/tweaked-computers_0.1.24.zip \
       --output /outside/repo/new-docs-syntax-run --mode base \
       --fixture tests.player_documentation
 
@@ -150,7 +152,8 @@ Run these checks from the repository root:
     python tools/configuration_catalog.py --check
     python tools/website.py --site "$WORK/site"
     python tools/player_docs.py --check --site "$WORK/site" --report "$WORK/player-docs.json"
-    python tools/build.py --output "$WORK/package" > "$WORK/package.json"
+    python tools/build.py --output "$WORK/release" > "$WORK/release.json"
+    python tools/build.py --include-tests --output "$WORK/package" > "$WORK/package.json"
 
 For artwork changes, install `assets/requirements.txt` on Python 3.13+ and run
 `python assets/check.py --output "$WORK/art"`. Use the same unchanged artwork
@@ -159,15 +162,14 @@ checks before a release.
 For runtime changes, test the exact built archive with the relevant existing
 `tools/smoke.py` fixtures and specialized harnesses in base and Space Age, including
 separate-process cold reload where applicable. Current source pins Factorio
-**2.1.23** in the harness (the manifest accepts all 2.1 patches); old-save migration checks additionally need their original
-engine and immutable old mod archive. The current local engines are:
+**2.1.23** in the harness (the manifest accepts all 2.1 patches). The current local engines are:
 
 - Headless: `gameitself/headless-2.1.23/factorio/bin/x64/factorio`.
 - Base client: `gameitself/base-2.1.23/factorio/bin/x64/factorio`.
 - Space Age client: `gameitself/space-age-2.1.23/factorio/bin/x64/factorio`.
 
 Confirm `--version` and `--help`, then follow the isolated-run procedures in
-[AGENTS.md](../AGENTS.md), substituting these paths for its historical 2.0.77 paths.
+[AGENTS.md](../AGENTS.md).
 The optional chart ZIP remains under `.github/fixtures/factorio-charts/` for
 present/absent dependency tests; it is not shipped in the mod.
 

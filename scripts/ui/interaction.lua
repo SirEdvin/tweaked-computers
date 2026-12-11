@@ -28,7 +28,7 @@ function M.on_opened(event)
   -- alternate configuration UIs. Never replace a different already-open GUI.
   local kind=defs.by_name[entity.name]
   if kind and kind~='computer' and kind~='dashboard' and not inspector.supports(kind) then return end
-  if not kind and not defs.port_role(entity.name) and not defs.power_kind(entity.name) then return end
+  if not kind and not defs.port_role(entity.name) then return end
   local player=game.get_player(event.player_index)
   if player and player.valid and player.opened==entity then
     player.opened=nil

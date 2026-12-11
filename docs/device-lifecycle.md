@@ -12,28 +12,11 @@ The undo snapshot format reuses the existing 131072 conservative byte-unit envel
 
 KV items preserve all accepted contents and absolute simulation-tick deadlines, including carried time. No timer restarts on replacement. A synchronized retained-state audit requires the key index and content inventory to match one-to-one. Corrupt data stays inert. It is never reclaimed or mined through a partial index. Monitor items preserve scale, palette, foreground/background colors and blink setting, not an obsolete merged-screen image or cursor. New grouping creates a blank image. Existing ordinary saves preserve live display models and logical identities.
 
-## Upgrading from alpha 0.1.1
+## Save compatibility
 
-Back up the entire save and old mod ZIP before upgrading. The redesigned devices
-use new circuit-capable shells without changing public Lua v1, logical IDs or
-recipe/item names. During the mod configuration change, existing bodies are
-converted only after preparation of replacement shells, required sockets and every role/color wire.
-Data, absolute KV deadlines, live monitor contents, active runs and
-unsaved recovery drafts stay unchanged. Conversion does not run startup again.
-Existing editor sessions must be reopened against the new physical body.
-
-Old computer-item contents are ignored on use. There is no item-data migration or
-recovery. Placed records, active programs and private drafts remain intact. Old
-blueprints still restore saved source/settings and native wires, not application
-state or database contents. KV contents/deadlines and monitor tile settings retain
-their existing item behavior. No extra socket items are required.
-
-If conversion is refused, the old device/data/wires remain and an upgrade
-refusal diagnostic is logged. Keep the backup. Report the error. Do not mine,
-delete or reset retained data to force conversion. After the underlying cause is
-repaired, conversion can be retried by a synchronized host action or a subsequent
-mod configuration change. Rollback means restoring the complete backup with the
-old mod, not loading an upgraded save in the old version.
+Use a new save or a save with the 0.1.24 device layout.
+The mod does not convert earlier electrical bodies, power helpers or ports.
+Keep the complete save and its matching mods for rollback.
 
 ## Blueprints, clones and settings copy
 
@@ -60,9 +43,9 @@ Force changes and force merging revoke prior run authority and stop affected com
 
 ## Verification
 
-Use the deterministic archive with the existing harness:
+Build the test archive with `tools/build.py --include-tests`. Use the test archive with the existing harness:
 
-    python3 tools/smoke.py --factorio /path/to/factorio-2.1.23 --archive /outside/repo/tweaked-computers_0.1.16.zip --output /outside/repo/fresh-lifecycle --fixture tests.lifecycle_engine --data-fixture tests.candidate_data --production-context --cold --mode both
+    python3 tools/smoke.py --factorio /path/to/factorio-2.1.23 --archive /outside/repo/tweaked-computers_0.1.24.zip --output /outside/repo/fresh-lifecycle --fixture tests.lifecycle_engine --data-fixture tests.candidate_data --production-context --cold --mode both
 
 Production-context mode loads this fixed fixture at control parsing. It loads only when the isolated tc-smoke mod and its explicit startup setting are present. Exactly one mod registry owns the native build/clone/revival events. No guest loader or remote API is added. Ordinary gameplay has no on_load handler and executes no player source on load. The fixture's on_load only checks retained aliases/counters.
 

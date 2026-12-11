@@ -16,12 +16,6 @@ for i=0,15 do local d=model.DIGIT[i]; NOT[d]='[^'..d..']' end
 scheduler.reserve_render_work(60000)
 -- Every monitor-owned native object is counted against render_object_limit (D6).
 local function destroy(o) if o and o.valid then o.destroy(); graphics.count(-1) end end
-local function clear_cell(c,staged) -- Legacy per-cell fronts and staging only.
-  if c then
-    if not staged or not c.shared_background then destroy(c.background) end
-    if not staged or not c.shared_glyph then destroy(c.glyph) end
-  end
-end
 M.retire=buffered.retire
 local function tags(s)
   local t={}
@@ -108,7 +102,7 @@ local function valid(F,r)
   end
   return true
 end
-buffered.install{clear_cell=clear_cell,destroy=destroy,row=row,cursor=cursor,new_front=new_front,apply=apply,valid=valid,
+buffered.install{destroy=destroy,row=row,cursor=cursor,new_front=new_front,apply=apply,valid=valid,
   frame_cost=function() return 32 end,
   frame=function(c,front)
     local m=c.model
@@ -116,7 +110,7 @@ buffered.install{clear_cell=clear_cell,destroy=destroy,row=row,cursor=cursor,new
       scale=m.scale,front=front,data={},tags=tags(m)}
     -- A matching row front takes only the damaged rows; anything else rebuilds all rows.
     if m.mode=='graphics' then r.graphics=true
-    elseif front and front.row_version==1 and not m.damage_full and m.damage then r.indices=m.damage end
+    elseif front and not m.damage_full and m.damage then r.indices=m.damage end
     return r
   end}
 M.tick=buffered.tick

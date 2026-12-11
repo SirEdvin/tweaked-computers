@@ -37,7 +37,7 @@ end
 local function copy(t) if type(t)~='table' then return t end; local r={}; for k,v in pairs(t) do r[k]=copy(v) end; return r end
 local function atomic(m,code,fn) local old=copy(m); error_is(code,fn); assert(value_equal(old,m),'rejected terminal call mutated state') end
 local function build(kind,x,y,direction,force)
-  local body=assert(game.surfaces[1].create_entity{name=defs.devices[kind].name,position={x,y},direction=direction or 0,force=force or 'player'})
+  local body=assert(game.surfaces[1].create_entity{name=defs.devices[kind].entity_name,position={x,y},direction=direction or 0,force=force or 'player'})
   local r=assert(lifecycle.build(body)); assert(not r.children.power and lifecycle.available(r)); return r
 end
 local function connect(a,b,wire) assert(lifecycle.connector(a,'network',wire).connect_to(lifecycle.connector(b,'network',wire))) end

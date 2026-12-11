@@ -9,6 +9,7 @@ local data=require('scripts.runtime.data')
 local principal=require('scripts.runtime.principal')
 local graphics=require('scripts.monitor-graphics')
 local M={}; local backend; local authority
+local validate=require('scripts.runtime.validate')
 local L=model.limits
 function M.install(b) assert(not backend); backend=b end
 function M.bind(a) assert(not authority); authority=a end
@@ -16,30 +17,19 @@ local function slots(r) return r.slots or r.width*r.height end
 function M.supported(p)
   if p==nil then return true end
   if type(p)~='table' then return false end
-  local legacy=p.demand_version==nil
-  return p.version==1 and type(p.lanes)=='table' and type(p.jobs)=='table'
-    and type(p.orphans)=='table' and type(p.retired)=='table' and (legacy or p.demand_version==1)
-    and (type(p.work)=='table' or legacy and p.work==nil)
-    and (type(p.members)=='table' or legacy and p.members==nil)
-    and (type(p.shells)=='table' or legacy and p.shells==nil)
+  return p.version==1 and p.demand_version==1 and type(p.lanes)=='table' and type(p.jobs)=='table'
+    and type(p.orphans)=='table' and type(p.retired)=='table'
+    and type(p.work)=='table' and type(p.members)=='table' and type(p.shells)=='table'
 end
 local function state(s)
   if s.presentation~=nil then
     local p=s.presentation
     return M.supported(p) and p or nil
   end
-  local p={version=1,lanes={},jobs={},orphans={},retired={},front_cells=0,front_frames=0,
-    staging_cells=0,staging_frames=0,retired_cells=0,retired_frames=0,pending_cells=0,cursor=1}
+  local p={version=1,demand_version=1,lanes={},jobs={},orphans={},retired={},work={},members={},shells={},
+    front_cells=0,front_frames=0,staging_cells=0,staging_frames=0,retired_cells=0,retired_frames=0,pending_cells=0,cursor=1,layout_dirty=true}
   s.presentation=p
-  local function account(r)
-    if r and not r.accounted then
-      r.slots=r.slots or r.width and r.height and r.width*r.height or #r.cells
-      r.accounted='front'; p.front_cells=p.front_cells+r.slots; p.front_frames=p.front_frames+1
-    end
-  end
-  for _,g in pairs(s.groups) do account(g.render) end
-  for _,r in ipairs(s.retired or {}) do account(r); p.orphans[#p.orphans+1]=r end
-  s.retired=nil; return p
+  return p
 end
 function M.matches(g,r)
   local c=r and r.context
@@ -51,7 +41,7 @@ function M.retire(s,r)
   if not r then return end
   local p=state(s); if not p then return end
   if r.orphaned then return end
-  r.slots=r.slots or r.width and r.height and r.width*r.height or #r.cells
+  r.slots=slots(r)
   if not r.accounted then r.accounted='front'; p.front_cells=p.front_cells+r.slots; p.front_frames=p.front_frames+1 end
   r.orphaned=true; p.orphans[#p.orphans+1]=r
   if r.context then r.context.group=nil end -- Do not retain a removed group's live model through its old front.
@@ -64,9 +54,20 @@ local function cancel(p,lane)
     lane.job=nil
   end
 end
-local function wake(p,lane)
-  if p.demand_version==1 then p.work[lane.key]=lane end
-end
+local function wake(p,lane) p.work[lane.key]=lane end
+registry.register_monitor_observer(function(root,rec,topology)
+  if topology then root.monitor_topology_dirty=true end
+  local s=root.monitors
+  local g=s and s.version==1 and s.groups[s.membership[rec.id]]
+  if not g then return end
+  g.observation_dirty=true
+  s.availability_dirty=true
+  local p=s.presentation
+  if p and M.supported(p) then
+    local lane=p.members[g.id] or p.lanes[g.id]
+    if type(lane)=='table' and p.lanes[lane.key]==lane then wake(p,lane) end
+  end
+end)
 local function release(c,reason,execution)
   execution=execution or principal.program(c)
   if type(execution.id)~='string' then return end
@@ -78,11 +79,9 @@ local function release(c,reason,execution)
   if p and M.supported(p) then
     local lane=p.lanes[key]
     if lane and lane.owner==c.id and lane.run_id==execution.id and (lane.owner_kind or 'program')==execution.kind then
-      if p.demand_version==1 then
-        p.work[key]=nil; p.shells[key]=nil
-        for _,ref in ipairs(lane.members) do p.members[ref.name]=nil end
-        p.layout_dirty=true
-      end
+      p.work[key]=nil; p.shells[key]=nil
+      for _,ref in ipairs(lane.members) do p.members[ref.name]=nil end
+      p.layout_dirty=true
       cancel(p,lane); p.lanes[key]=nil
     end
   end
@@ -91,23 +90,16 @@ local function release(c,reason,execution)
   end
 end
 M.release=release
-local function owner_of(p,id)
-  if p.demand_version==1 then return p.members[id] end
-  for _,lane in pairs(p.lanes) do if lane.owner then
-    for _,ref in ipairs(lane.members) do if ref.name==id then return lane end end
-  end end
+local function owner_of(p,id) return p.members[id] end
+local reference_fields={name=true,wire=true}
+local function reference_index(k,n)
+  if not errors.integer(k,1,1024) then errors.raise('E_ARGUMENT','dense bounded monitor references required') end
+  if n>L.sync_group_refs then errors.raise('E_LIMIT','too many supplied references') end
 end
 function M.select(c,tick,spend,input,execution)
   execution=execution or principal.program(c)
   local owner=principal.selection(c,execution)
-  if type(input)~='table' or getmetatable(input) then errors.raise('E_ARGUMENT','dense monitor references required') end
-  local n=0
-  for k in pairs(input) do
-    n=n+1
-    if not errors.integer(k,1,1024) then errors.raise('E_ARGUMENT','dense bounded monitor references required') end
-    if n>L.sync_group_refs then errors.raise('E_LIMIT','too many supplied references') end
-  end
-  for i=1,n do if input[i]==nil then errors.raise('E_ARGUMENT','sparse monitor references') end end
+  local n=validate.dense_array(input,reference_index,nil,'dense monitor references required','sparse monitor references')
   if n==0 then spend(L.tiles*8+128); release(c,nil,execution); return end
   local s=registry.get().monitors
   if not s or s.version~=1 or s.job then errors.raise('E_NETWORK_PENDING','monitor topology pending') end
@@ -115,9 +107,7 @@ function M.select(c,tick,spend,input,execution)
   local refs={}; local count,total=0,0
   for i=1,n do
     local ref=input[i]
-    if type(ref)~='table' or getmetatable(ref) then errors.raise('E_ARGUMENT','plain monitor reference required') end
-    local fields=0
-    for k in pairs(ref) do fields=fields+1; if k~='name' and k~='wire' then errors.raise('E_ARGUMENT','unknown monitor reference key') end end
+    local fields=validate.fields(ref,reference_fields,'plain monitor reference required','unknown monitor reference key')
     if fields~=2 or type(ref.name)~='string' or #ref.name==0 or #ref.name>64 then errors.raise('E_ARGUMENT','exact monitor name and wire required') end
     network.wire(ref.wire)
     local g,path=authority.lookup(c,ref.name,ref.wire,spend)
@@ -149,16 +139,13 @@ function M.select(c,tick,spend,input,execution)
   -- Selecting a display cancels its unpublished singleton epoch, not its front.
   for _,ref in ipairs(members) do
     local single=p.lanes[ref.name]; if single then
-      cancel(p,single); p.lanes[ref.name]=nil
-      if p.demand_version==1 then p.work[ref.name]=nil end
+      cancel(p,single); p.lanes[ref.name]=nil; p.work[ref.name]=nil
     end
   end
   p.lanes[key]=lane; owner.monitor_sync={key=key,run_id=execution.id,members=members}
-  if p.demand_version==1 then
-    for _,ref in ipairs(members) do p.members[ref.name]=lane end
-    p.shells[key]=lane
-    wake(p,lane)
-  end
+  for _,ref in ipairs(members) do p.members[ref.name]=lane end
+  p.shells[key]=lane
+  wake(p,lane)
 end
 function M.status(c,spend,execution)
   local owner=principal.selection(c,execution or principal.program(c))
@@ -201,7 +188,7 @@ function M.leave_group(g)
   if selection and selection.key==lane.key and selection.members~=lane.members then
     for i,ref in ipairs(selection.members) do if ref.name==g.id then table.remove(selection.members,i); break end end
   end
-  if p.demand_version==1 then p.members[g.id]=nil end
+  p.members[g.id]=nil
   cancel(p,lane); lane.participation={}; lane.last=nil; lane.last_epoch=nil
   if #lane.members==0 and c then release(c,nil,execution) end
   p.layout_dirty=true; wake(p,lane)
@@ -211,19 +198,12 @@ function M.regroup(s,groups)
   p.layout_dirty=true
   for id,g in pairs(s.groups) do if groups[id]~=g then M.changed(g) end end
 end
--- Row fronts hold text rows; legacy cell fronts and staging come from older saves.
-local function count(r) return r.row_version and 2*r.height+2 or 2*#r.cells+2 end
+local function count(r) return 2*r.height+2 end
 local function content(r,fn)
   if r.cursor then fn(r.cursor) end
-  if r.row_version then
-    for y=1,r.height do local o=r.rows[y]; if o then
-      if o.bg then fn(o.bg) end; if o.glyph then fn(o.glyph) end
-    end end
-  else
-    for _,c in ipairs(r.cells) do if c then
-      if c.background then fn(c.background) end; if c.glyph then fn(c.glyph) end
-    end end
-  end
+  for y=1,r.height do local o=r.rows[y]; if o then
+    if o.bg then fn(o.bg) end; if o.glyph then fn(o.glyph) end
+  end end
 end
 local function set_visible(r)
   -- Text draws above native feedback: a marked display shows only its panel.
@@ -248,24 +228,15 @@ end
 local function cleanup(p,spend,remaining)
   while remaining>0 and #p.retired>0 do
     local r=p.retired[1]; local i=r.cleanup_cursor or 1
-    local count=r.row_version and r.height or r.cleanup_indices and #r.cleanup_indices or #r.cells
-    while i<=count and remaining>0 do
+    local rows=r.height
+    while i<=rows and remaining>0 do
       spend(8)
-      if r.row_version then
-        local o=r.rows[i]; if o then backend.destroy(o.bg); backend.destroy(o.glyph); r.rows[i]=nil end
-      else
-        local index=r.cleanup_indices and r.cleanup_indices[i] or i
-        local reused=r.reused and r.reused[index]
-        if reused==nil then reused=r.reused_all end
-        if r.is_front or not reused then backend.clear_cell(r.cells[index],not r.is_front) end
-        r.cells[index]=false
-      end
+      local o=r.rows[i]; if o then backend.destroy(o.bg); backend.destroy(o.glyph); r.rows[i]=nil end
       i=i+1; r.cleanup_cursor=i; remaining=remaining-1
     end
-    if i>count then
+    if i>rows then
       spend(#p.retired+12)
-      if r.is_front or not r.shared_panel then backend.destroy(r.panel) end
-      if r.is_front or not r.shared_cursor then backend.destroy(r.cursor) end
+      backend.destroy(r.panel); backend.destroy(r.cursor)
       p.retired_cells=p.retired_cells-slots(r); p.retired_frames=p.retired_frames-1
       table.remove(p.retired,1)
     else break end
@@ -282,10 +253,9 @@ local function invalidate(p,spend)
   end
   for index=#p.jobs,1,-1 do local job=p.jobs[index]; if job.cancelled then
     for i,r in ipairs(job.frames) do if r then
-      if r.row_version then -- Prepared row data owns no native object.
-        p.staging_cells=p.staging_cells-slots(r); p.staging_frames=p.staging_frames-1
-        job.frames[i]=false; job.captures[i]=false; job.slots=job.slots-slots(r)
-      elseif enqueue(p,r,'staging') then job.frames[i]=false; job.captures[i]=false; job.slots=job.slots-slots(r) end
+      -- Prepared row data owns no native object.
+      p.staging_cells=p.staging_cells-slots(r); p.staging_frames=p.staging_frames-1
+      job.frames[i]=false; job.captures[i]=false; job.slots=job.slots-slots(r)
     end end
     if job.slots==0 then spend(#p.jobs+8); table.remove(p.jobs,index) end
   end end
@@ -424,22 +394,19 @@ local function commit(s,p,job,tick,spend,proofs)
       if s.membership[ref.path[#ref.path]]~=ref.name then release(c,errors.new('E_UNREACHABLE','selected endpoint regrouped'),execution); return false end
     end
   end
-  -- Row fronts are updated in place. A legacy cell front is hidden and retired
-  -- in the publication tick; a missing front is created then.
-  local oldcells,oldframes,newcells,newframes=0,0,0,0
-  for _,c in ipairs(job.captures) do local old=c.group.render
-    if old and not old.row_version then oldcells=oldcells+slots(old); oldframes=oldframes+1 end
-    if not old or not old.row_version then newcells=newcells+c.model.width*c.model.height; newframes=newframes+1 end
+  -- Row fronts are updated in place; a missing front is created at publication.
+  local newcells,newframes=0,0
+  for _,c in ipairs(job.captures) do
+    if not c.group.render then newcells=newcells+c.model.width*c.model.height; newframes=newframes+1 end
   end
-  if p.retired_cells+oldcells>L.render_retired_cells or p.retired_frames+oldframes>L.render_retired_frames then return false end
-  if p.front_cells-oldcells+newcells>L.aggregate_cells or p.front_frames-oldframes+newframes>L.tiles then return false end
+  if p.front_cells+newcells>L.aggregate_cells or p.front_frames+newframes>L.tiles then return false end
   -- Prepay the complete bounded native inventory, validity reads and writes before
   -- any visibility or ownership change. No fallible admission inside the publication.
   local operations,damage=0,0
   for _,r in ipairs(job.frames) do
     local old=r.context.group.render
     if r.indices and r.front~=old then job.invalid=true; return false end
-    operations=operations+(r.graphics and 2*r.height or 2*#r.data)+3+(old and not old.row_version and count(old) or 0)
+    operations=operations+(r.graphics and 2*r.height or 2*#r.data)+3
     damage=damage+model.acknowledge_cost(r.context.group.model,r.snapshot)
   end
   local work=operations*3+damage+#job.frames*16+#p.jobs+8
@@ -449,22 +416,13 @@ local function commit(s,p,job,tick,spend,proofs)
   if (s.native_objects or 0)+operations>graphics.limit() then return false end
   for _,r in ipairs(job.frames) do
     local old=r.context.group.render
-    if old and old.row_version and not backend.valid(old,r) then job.invalid=true; return false end
-    if old and not old.row_version then
-      local ok=true; content(old,function(o) if not o.valid then ok=false end end)
-      if not ok or old.panel and not old.panel.valid then job.invalid=true; return false end
-    end
+    if old and not backend.valid(old,r) then job.invalid=true; return false end
   end
   spend(work)
   for i,r in ipairs(job.frames) do
-    local g=job.captures[i].group; local old=g.render; local F=old
-    if not old or not old.row_version then
+    local g=job.captures[i].group; local F=g.render
+    if not F then
       F=backend.new_front(r.context,true); F.marked=M.marked_now(g) or nil
-      if old then
-        old.hidden=true; set_visible(old)
-        old.cleanup_indices=nil; old.reused=nil; old.reused_all=nil -- A front destroys everything it holds.
-        enqueue(p,old,'front')
-      end
       p.front_cells=p.front_cells+r.slots; p.front_frames=p.front_frames+1; F.accounted='front'
     end
     backend.apply(F,r,not F.hidden and not F.marked)
@@ -486,15 +444,7 @@ local function enroll(s,p,spend)
     p.shells[lane.key]=lane
   end end
   for _,id in ipairs(s.order) do
-    local g=s.groups[id]; local front=g.render
-    if front and not front.version and front.layer_version==2 and front.presented_revision==g.model.revision
-      and front.cursor_revision==g.model.revision and not front.sweep_cursor
-      and front.width==g.model.width and front.height==g.model.height and front.scale==g.model.scale
-      and front.panel and front.panel.valid then
-      spend(100)
-      local snap=model.capture(g.model,function() end)
-      front.version=1; front.layer_version=3; front.snapshot=snap; front.context=context(g,snap); front.is_front=true
-    end
+    local g=s.groups[id]
     if not p.members[id] and not p.lanes[id] then
       p.lanes[id]={key=id,members={{name=id,generation=g.generation}},participation={},sequence=0,presented_sequence=0,status='waiting'}
     end
@@ -507,14 +457,14 @@ local function enroll(s,p,spend)
       for _,ref in ipairs(lane.members) do if p.members[ref.name]==lane then p.members[ref.name]=nil end end
     else lane.visited=nil end
   end
-  p.demand_version=1; p.layout_dirty=nil
+  p.layout_dirty=nil
 end
 function M.tick(tick,spend)
   local s=registry.get().monitors; if not s or s.version~=1 then return end
   if not M.supported(s.presentation) then return end
   if s.presentation and s.presentation.tick==tick and registry.get().scheduler.last_tick==tick then return end
   local p=state(s); if not p then return end
-  if not p.demand_version or p.layout_dirty then enroll(s,p,spend) end
+  if p.layout_dirty then enroll(s,p,spend) end
   p.tick=tick
   -- This non-yielding render pass cannot change physical members. Share only
   -- positive all-member proofs inside it; never cache them by simulation tick.
@@ -605,34 +555,14 @@ function M.marked(event)
     if front.marked~=marked then front.marked=marked; set_visible(front) end
   end
 end
--- Row model upgrade (D7): one synchronized pass after configuration change. Legacy
--- jobs are cancelled (their staging retires); legacy fronts stay until the first row commit.
-registry.register_initializer('monitor-rows',function(r)
-  local s=r.monitors
-  if type(s)~='table' or s.version~=1 or type(s.groups)~='table' then return end
+registry.register_initializer('monitor-rows',function(root)
+  local s=root.monitors
+  if not s or s.version~=1 or type(s.groups)~='table' then return end
   for _,g in pairs(s.groups) do
-    if model.shape(g.model)=='cells' then model.convert(g.model) end
-  end
-  local p=s.presentation
-  if type(p)=='table' and M.supported(p) and p.row_version~=1 then
-    for _,lane in pairs(p.lanes) do cancel(p,lane); lane.participation={}; lane.last=nil; lane.last_epoch=nil end
-    p.layout_dirty=true; p.row_version=1
-  end
-  -- Shared object count (D6), computed once from every retained monitor object.
-  if s.native_objects==nil then
-    local seen,n={},0
-    local function add(o) if o and o.valid and not seen[o.id] then seen[o.id]=true; n=n+1 end end
-    local function frame(r) if r then add(r.panel); content(r,add) end end
-    for _,g in pairs(s.groups) do
-      frame(g.render)
-      if g.graphics then for _,o in pairs(g.graphics.objects) do add(o.native) end end
+    if model.shape(g.model)~='rows' or g.render and g.render.row_version~=1 then
+      root.scheduling_diagnostic=errors.new('E_UNSUPPORTED','unsupported monitor rows; data retained')
+      return
     end
-    if type(p)=='table' and M.supported(p) then
-      for _,r in ipairs(p.orphans) do frame(r) end
-      for _,r in ipairs(p.retired) do frame(r) end
-      for _,job in ipairs(p.jobs) do for _,r in ipairs(job.frames) do if r then frame(r) end end end
-    end
-    s.native_objects=n
   end
 end)
 registry.register_initializer('monitor-selected-owners',function(r)

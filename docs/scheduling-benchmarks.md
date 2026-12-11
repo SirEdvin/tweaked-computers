@@ -15,7 +15,7 @@ the report or committed.
 
 ```sh
 WORK=$(mktemp -d "${TMPDIR:?}/tc-scheduling-XXXXXX")
-python3 tools/build.py --output "$WORK/package" > "$WORK/build.json"
+python3 tools/build.py --include-tests --output "$WORK/package" > "$WORK/build.json"
 ARCHIVE=$(jq -er .path "$WORK/build.json")
 python3 tools/scheduling_benchmark.py \
   --factorio gameitself/headless-2.1.23/factorio/bin/x64/factorio \

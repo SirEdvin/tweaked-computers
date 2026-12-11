@@ -22,12 +22,14 @@ M.devices={
     ingredients={{'iron-plate',4},{'copper-plate',2},{'electronic-circuit',5}}}
 }
 M.by_name={}
+M.pad_roles={}
 for kind,def in pairs(M.devices) do
   def.technology=def.technology or 'tc-circuit-computers'
-  -- Keep the alpha EEI names loadable. Items keep their names; new placements
-  -- use a different native prototype, never a same-name type substitution.
-  def.entity_name=def.name..'-shell'; def.power_name=def.name..'-power'
+  def.entity_name=def.name..'-shell'
   M.by_name[def.name]=kind; M.by_name[def.entity_name]=kind
+  for _,role in ipairs(def.roles) do
+    if role~='network' then M.pad_roles[def.name..'-'..role..'-socket']=role end
+  end
 end
 M.role_order={'input','network','output','targets'}
 M.colors={input={1,0.6,0.2},network={0.25,0.8,1},output={0.55,1,0.25},targets={0.75,0.4,1}}
@@ -44,19 +46,7 @@ function M.offset(kind,index,direction)
   return M.transform(x,0,direction)
 end
 function M.pad_name(kind,role) return M.devices[kind].name..'-'..role..'-socket' end
-function M.port_role(name)
-  if type(name)~='string' then return nil end
-  local legacy=name:match('^tc%-port%-(%a+)$')
-  if legacy then return legacy end
-  for _,kind in ipairs(M.order) do
-    for _,role in ipairs(M.devices[kind].roles) do
-      if role~='network' and name==M.pad_name(kind,role) then return role end
-    end
-  end
-end
-function M.power_kind(name)
-  for _,kind in ipairs(M.order) do if name==M.devices[kind].power_name then return kind end end
-end
+function M.port_role(name) return M.pad_roles[name] end
 -- Antenna ring centres of the CC-style models (art/model-points.json): north frame,
 -- x east, y south, z up, in tiles. assets/generate.py rejects drift from the models.
 M.antennas={computer={network={green={-0.445,-0.18,1.075},red={-0.445,-0.18,1.035}}},

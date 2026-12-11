@@ -11,11 +11,8 @@ local defs=require('scripts.device-definitions')
 local M={}
 local signal_prototypes={item='item',fluid='fluid',virtual='virtual_signal',recipe='recipe',entity='entity',
   ['space-location']='space_location',['asteroid-chunk']='asteroid_chunk',quality='quality'}
-local function arity(n,want) if n~=want then errors.raise('E_ARGUMENT','unexpected argument count; use dot calls') end end
-local function fields(value,allowed)
-  if type(value)~='table' or getmetatable(value) then errors.raise('E_ARGUMENT','plain table required') end
-  for k in pairs(value) do if not allowed[k] then errors.raise('E_ARGUMENT','unknown field') end end
-end
+local validate=require('scripts.runtime.validate')
+local arity,fields=validate.arity,validate.fields
 local function signal(s,spend)
   fields(s,{type=true,name=true,quality=true})
   local kind=s.type==nil and 'item' or s.type
@@ -33,18 +30,12 @@ local function selection(input)
   if input~='red' and input~='green' then errors.raise('E_ARGUMENT','explicit red or green input required') end
   return input
 end
-local function array(t,spend)
-  if type(t)~='table' or getmetatable(t) then errors.raise('E_ARGUMENT','dense array required') end
-  local n=0
-  for k in pairs(t) do
-    spend(1); n=n+1
-    if not errors.integer(k,1,9007199254740991) then errors.raise('E_ARGUMENT','dense array required') end
-  end
-  for i=1,n do if t[i]==nil then errors.raise('E_ARGUMENT','dense array required') end end
-  return n
+local function signal_index(k,n,spend)
+  spend(1)
+  if not errors.integer(k,1,9007199254740991) then errors.raise('E_ARGUMENT','dense array required') end
 end
 local function validate_output(signals,spend)
-  local n=array(signals,spend); local result,seen={},{}
+  local n=validate.dense_array(signals,signal_index,spend); local result,seen={},{}
   for i=1,n do
     local entry=signals[i]; fields(entry,{signal=true,count=true})
     local s=signal(entry.signal,spend); local k=key(s)
@@ -171,7 +162,7 @@ local function subscribe(c,rec,wire,tick,spend,options,handler)
   if options.initial~=nil and type(options.initial)~='boolean' then errors.raise('E_ARGUMENT','initial must be boolean') end
   local filter
   if options.signals~=nil then
-    local n=array(options.signals,spend); if n==0 then errors.raise('E_ARGUMENT','filter cannot be empty') end
+    local n=validate.dense_array(options.signals,signal_index,spend); if n==0 then errors.raise('E_ARGUMENT','filter cannot be empty') end
     filter={}; local seen={}
     for _,s in ipairs(options.signals) do local normalized=signal(s,spend); local k=key(normalized); if seen[k] then errors.raise('E_ARGUMENT','duplicate filter identity') end; seen[k]=true; filter[#filter+1]=normalized end
   end

@@ -10,12 +10,7 @@ end
 for _,kind in ipairs(defs.order) do
   local def=defs.devices[kind]; local shell=data.raw['constant-combinator'][def.entity_name]
   assert(def.watts==nil and shell.energy_source==nil,'custom shell consumes electricity')
-  for _,name in ipairs({def.name,def.power_name}) do
-    local legacy=data.raw['electric-energy-interface'][name]
-    assert(legacy.energy_usage=='0W' and legacy.energy_production=='0W')
-    assert(legacy.energy_source.input_flow_limit=='0W' and legacy.energy_source.drain=='0W')
-    assert(legacy.energy_source.render_no_power_icon==false and legacy.energy_source.render_no_network_icon==false)
-  end
+  assert(not (data.raw['electric-energy-interface'] and data.raw['electric-energy-interface'][def.name]),'retired legacy EEI prototype still defined')
   assert(equal(shell.circuit_wire_connection_points,defs.points(kind,'network',false)))
   for _,role in ipairs(def.roles) do if role~='network' then
     local pad=data.raw['constant-combinator'][defs.pad_name(kind,role)]
@@ -26,7 +21,6 @@ for _,kind in ipairs(defs.order) do
     local x,y=defs.contact(kind,'network',color,d)
     if kind=='monitor' then assert(math.max(math.abs(x),math.abs(y))==0.48,'monitor contact must be on its bezel') end
   end end
-  assert(data.raw['electric-energy-interface'][def.name],'legacy prototype required for upgrade')
   assert(data.raw['item-with-tags'][def.name] and data.raw['item-with-tags'][def.name].place_result==def.entity_name
     or data.raw.item[def.name] and data.raw.item[def.name].place_result==def.entity_name)
 end

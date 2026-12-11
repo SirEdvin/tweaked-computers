@@ -17,7 +17,7 @@ class PerformanceInvocationTests(unittest.TestCase):
     def invoke(self, scene='all', modes=('base', 'space-age'), samples=600, markers=1, extra=(), check=None):
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as directory:
             root = Path(directory)
-            archive = build.build(root / 'package')
+            archive = build.build(root / 'package', include_tests=True)
             output = root / 'result'
 
             def simulate(command, **kwargs):

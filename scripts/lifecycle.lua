@@ -5,7 +5,6 @@ local runtime=require('scripts.runtime.computer')
 local scheduler=require('scripts.scheduler')
 local limits=require('scripts.runtime.limits')
 local errors=require('scripts.runtime.errors')
-local wires=require('scripts.physical-wires')
 local radar=require('scripts.radar')
 local speaker=require('scripts.speaker')
 local M={}
@@ -13,9 +12,8 @@ local RED,GREEN=defines.wire_connector_id.circuit_red,defines.wire_connector_id.
 local checked_port -- Defined with connector(); shared by available().
 local function physical_supported(rec)
   return rec and rec.schema_version==1 and rec.physical_version==1
-    and (rec.layout_version==nil or rec.layout_version==2)
     and (rec.native_carrier=='speaker' or rec.native_carrier=='radar'
-      or defs.devices[rec.kind] and (rec.availability_version==nil or rec.availability_version==1))
+      or defs.devices[rec.kind] and rec.layout_version==2 and rec.availability_version==1)
 end
 function M.request_observation(rec,tick)
   if not physical_supported(rec) or rec.kind=='radar' or rec.physical_error and rec.body.valid or registry.record(rec.id)~=rec then return end
@@ -51,18 +49,19 @@ local function protect(port)
   port.minable_flag=false; port.destructible=false; port.operable=false; port.rotatable=false
 end
 local function create_port(body,role,pos,direction,token)
+  local pad=defs.pad_name(defs.by_name[body.name],role)
   local port
   if token then
     for _,ghost in ipairs(body.surface.find_entities_filtered{area={{pos.x-0.25,pos.y-0.25},{pos.x+0.25,pos.y+0.25}},type='entity-ghost',force=body.force}) do
       local tag=ghost.tags and ghost.tags.tc_port
-      if ghost.ghost_name==(body.type=='constant-combinator' and defs.pad_name(defs.by_name[body.name],role) or 'tc-port-'..role) and type(tag)=='table' and tag.version==1 and tag.token==token
+      if ghost.ghost_name==pad and type(tag)=='table' and tag.version==1 and tag.token==token
         and tag.role==role and tag.body==body.name and ghost.position.x==pos.x and ghost.position.y==pos.y then
         -- create_entity at the same spot would delete this ghost and its wires.
         local _; _,port=ghost.revive{raise_revive=false}; if port then break end
       end
     end
   end
-  port=port or body.surface.create_entity{name=(body.type=='constant-combinator' and defs.pad_name(defs.by_name[body.name],role) or 'tc-port-'..role),position=pos,direction=direction,
+  port=port or body.surface.create_entity{name=pad,position=pos,direction=direction,
     force=body.force,quality=body.quality,create_build_effect_smoke=false}
   if not port then errors.raise('E_ENGINE','could not create owned '..role..' port') end
   local ok,e=pcall(function()
@@ -78,15 +77,14 @@ local function create_port(body,role,pos,direction,token)
   return port
 end
 function M.endpoint(rec,role)
-  if (rec.native_carrier=='radar' or rec.native_carrier=='speaker') and role=='network' then return rec.body end
-  if rec.layout_version==2 and role=='network' then return rec.body end
+  if role=='network' then return rec.body end
   return rec.children[role]
 end
 function M.available(rec)
   if not registry.supported(registry.get()) or not rec or not rec.body or not rec.body.valid then return false end
   if rec.native_carrier=='radar' then return radar.available(rec) end
   if rec.native_carrier=='speaker' then return speaker.available(rec) end
-  if not defs.devices[rec.kind] or rec.availability_version~=1 then return false end
+  if not defs.devices[rec.kind] or rec.layout_version~=2 or rec.availability_version~=1 then return false end
   if rec.physical_version~=1 or rec.physical_error then return false end
   -- One placement proof per role, then both color connectors (as connector() twice).
   for _,role in ipairs(defs.devices[rec.kind].roles) do
@@ -143,18 +141,16 @@ function M.build(body,token)
   local ok,e=pcall(function()
     -- Allocate every physical part before publishing the new registry identity.
     for index,role in ipairs(defs.devices[kind].roles) do
-      if body.type~='constant-combinator' or role~='network' then
+      if role~='network' then
         local x,y=defs.offset(kind,index,body.direction)
         local port=create_port(body,role,{x=body.position.x+x,y=body.position.y+y},body.direction,token)
         staged[#staged+1]={role=role,entity=port}
       end
     end
-    if body.type=='constant-combinator' then
-      passive(body)
-    end
+    passive(body)
     rec=registry.register(kind,body)
     for _,child in ipairs(staged) do registry.bind_child(rec.id,child.role,child.entity) end
-    rec.physical_version=1; rec.layout_version=body.type=='constant-combinator' and 2 or nil; rec.direction=body.direction
+    rec.physical_version=1; rec.layout_version=2; rec.direction=body.direction
     rec.position={x=body.position.x,y=body.position.y}
     rec.availability_version=1; rec.powered=M.available(rec)
     if kind=='computer' and initialize_computer then initialize_computer(rec)
@@ -206,12 +202,11 @@ function M.connector(rec,role,color)
 end
 -- Live body/port placement, ownership and scope proof shared by both colors.
 function checked_port(rec,role)
+  if rec.layout_version~=2 then return nil end
   local body=rec.body; local direction=body.direction; local at=body.position
   if direction~=rec.direction or at.x~=rec.position.x or at.y~=rec.position.y then return nil end
-  -- endpoint() returns the body itself exactly for a layout-2 network role; knowing
-  -- that avoids native validity/equality reads that the body checks already cover.
-  local is_body=rec.layout_version==2 and role=='network'
-  local port=M.endpoint(rec,role)
+  local is_body=role=='network'
+  local port=is_body and body or rec.children[role]
   if not port or not is_body and not port.valid then return nil end
   local index
   for i,r in ipairs(defs.devices[rec.kind].roles) do if r==role then index=i; break end end
@@ -239,7 +234,7 @@ function M.rotate(rec,previous_direction)
   local moved={}
   local ok,e=pcall(function()
     for index,role in ipairs(defs.devices[rec.kind].roles) do
-      if rec.layout_version~=2 or role~='network' then
+      if role~='network' then
         local port=assert(rec.children[role]); assert(port.valid,'owned port missing')
         moved[#moved+1]={entity=port,position=port.position,direction=port.direction}
         assert(port.teleport(position(rec,index,direction),nil,false,false),'owned port teleport refused')
@@ -294,125 +289,6 @@ local function consumed(event,body)
     end
   elseif event.stack and event.stack.valid_for_read and event.stack.name==defs.devices[defs.by_name[body.name]].name then return event.stack end
 end
--- A legacy body remains authoritative until every replacement and native wire
--- has been staged successfully. Never call runtime activation or snapshot import.
-local function upgrade_availability(rec)
-  if rec.physical_version~=1 or rec.layout_version~=2 or not rec.body.valid then return false end
-  if rec.availability_version==nil then
-    local power=rec.children.power
-    local owner,role
-    if power and power.valid then owner,role=registry.by_entity(power) end
-    if power and power.valid and (owner~=rec or role~='power' or power.name~=defs.devices[rec.kind].power_name) then
-      rec.physical_error='legacy electrical helper ownership invalid; data retained for recovery'
-      registry.art_changed(rec)
-      return false
-    end
-    if power then
-      registry.unbind_child(rec.id,'power')
-      if power.valid then power.destroy() end
-    end
-    if rec.kind=='computer' and rec.status=='running' and rec.powered==false then rec.needs_input_resync=true end
-    rec.powered=true; rec.power_checked_tick=nil; rec.outage_start_tick=nil; rec.power_revision=nil
-    rec.availability_version=1
-  elseif rec.availability_version~=1 then
-    rec.physical_error='unsupported availability representation; data retained for recovery'
-    registry.art_changed(rec)
-    return false
-  end
-  M.reset_network(rec)
-  registry.art_changed(rec)
-  return true
-end
-function M.upgrade(rec)
-  if rec.native_carrier then return true end
-  if rec.layout_version==2 then return upgrade_availability(rec) end
-  local old=rec.body; local children=rec.children; local staged={}; local body
-  local ok,e=pcall(function()
-    assert(rec.layout_version==nil,'unsupported legacy physical layout')
-    assert(rec.physical_version==1 and not rec.physical_error and old.valid,'legacy physical record unavailable')
-    assert(old.name==defs.devices[rec.kind].name and defs.cardinal(old.direction),'unsupported legacy body')
-    assert(old.direction==rec.direction and old.position.x==rec.position.x and old.position.y==rec.position.y,'legacy body moved')
-    local snapshots={}
-    for _,role in ipairs(defs.devices[rec.kind].roles) do
-      assert(M.connector(rec,role,'red') and M.connector(rec,role,'green'),'legacy role unavailable')
-      snapshots[role]=wires.snapshot(children[role])
-    end
-    for role,child in pairs(children) do
-      assert(role=='power' or snapshots[role],'unsupported legacy child role')
-      if child.valid then
-        local owner,bound=registry.by_entity(child)
-        assert(owner==rec and bound==role,'legacy child ownership invalid')
-        if role=='power' then assert(child.name==defs.devices[rec.kind].power_name,'legacy electrical helper prototype invalid') end
-      end
-    end
-    body=assert(old.surface.create_entity{name=defs.devices[rec.kind].entity_name,position=old.position,
-      direction=old.direction,force=old.force,quality=old.quality,create_build_effect_smoke=false},'shell allocation refused')
-    staged[#staged+1]=body; passive(body)
-    assert(body.position.x==old.position.x and body.position.y==old.position.y,'shell placement moved')
-    body.health=old.health; body.minable_flag=old.minable_flag; body.destructible=old.destructible; body.rotatable=old.rotatable
-    local parts={}
-    local remap={}
-    for i,role in ipairs(defs.devices[rec.kind].roles) do
-      local endpoint=body
-      if role~='network' then
-        endpoint=create_port(body,role,position(rec,i,rec.direction),rec.direction)
-        parts[role]=endpoint; staged[#staged+1]=endpoint
-        if role=='output' then
-          local from=children[role].get_or_create_control_behavior()
-          local to=endpoint.get_or_create_control_behavior()
-          assert(from.sections_count<=limits.network_edges,'legacy output section capacity exceeded')
-          for section_index=1,from.sections_count do
-            local section=from.get_section(section_index)
-            assert(section.filters_count<=limits.network_edges,'legacy output filter capacity exceeded')
-            local copy=assert(to.add_section(),'output section allocation refused')
-            copy.filters=section.filters; copy.multiplier=section.multiplier; copy.active=section.active
-          end
-          to.enabled=from.enabled
-        end
-      end
-      remap[children[role].unit_number]=endpoint
-    end
-    for _,role in ipairs(defs.devices[rec.kind].roles) do
-      wires.apply(snapshots[role],role=='network' and body or parts[role],remap)
-    end
-    if old.to_be_deconstructed(old.force) then assert(body.order_deconstruction(old.force),'deconstruction handoff refused') end
-    -- Atomic logical publication after all fallible physical preparation.
-    registry.replace_physical(rec,body,parts)
-  end)
-  if not ok then
-    for i=#staged,1,-1 do if staged[i].valid then staged[i].destroy() end end
-    rec.migration_error=errors.new('E_ENGINE','physical conversion refused; legacy data/wires retained: '..tostring(e):sub(1,180))
-    return false,rec.migration_error
-  end
-  rec.migration_error=nil
-  if rec.status_art and rec.status_art.object.valid then rec.status_art.object.destroy() end
-  rec.status_art=nil
-  local monitors=registry.get().monitors
-  if monitors and monitors.version==1 then
-    for _,g in pairs(monitors.groups) do if g.anchor==rec.id then g.body=body end end
-  end
-  -- Sessions bind the previous exact unit and now fail closed; drafts survive.
-  for _,p in pairs(registry.get().player_drafts) do
-    if p.session and p.session.id==rec.id then p.session=nil end
-  end
-  for _,child in pairs(children) do if child.valid then child.destroy() end end
-  old.destroy()
-  return upgrade_availability(rec)
-end
-function M.upgrade_existing()
-  local root=registry.get(); if not registry.supported(root) then return end
-  root.monitor_topology_dirty=true
-  for _,id in ipairs(root.order) do
-    local rec=registry.record(id)
-    if rec and not rec.native_carrier and rec.physical_version==1 and rec.layout_version~=2 then
-      local ok,e=M.upgrade(rec)
-      if not ok then log('TC physical upgrade '..rec.id..': '..e.message) end
-    end
-    if rec and not rec.native_carrier and rec.physical_version==1 and rec.layout_version==2 and rec.body.valid then
-      upgrade_availability(rec)
-    end
-  end
-end
 function M.on_built(event)
   local body=event.entity
   -- Native bodies acquire identities only from a computer-rooted physical proof.
@@ -454,7 +330,6 @@ function M.on_built(event)
       rec.powered=false; e=err
     end
   end
-  if rec and rec.layout_version~=2 then M.upgrade(rec) end
   if not rec then
     if not retained then
       local recovery=undo_adapter and undo_adapter.recovery(event,body)
@@ -494,9 +369,6 @@ function M.on_cloned(event)
     local source,role=registry.by_entity(event.source)
     local rec=M.build(body)
     if rec and source and role=='body' and blueprint_adapter then blueprint_adapter.clone(rec,source) end
-  elseif defs.power_kind(body.name) then
-    local source,role=registry.by_entity(event.source)
-    if source and role=='power' and not registry.by_entity(body) then body.destroy() end
   elseif defs.port_role(body.name) and blueprint_adapter then
     blueprint_adapter.clone_port(event)
   end
@@ -599,36 +471,17 @@ local function observe(rec,tick,spend)
         end
       end
 end
-function M.reconcile(tick,spend)
-  local root=registry.get(); local valid,item=pcall(registry.maintenance_next,'physical')
-  if not valid then root.scheduling_diagnostic=item; return end
-  if not item or item.tick>tick then return end
-  local clock=registry.maintenance_clock('physical'); local retry={}
-  while item and item.tick<=tick do
-    if not scheduler.try_maintenance(function()
-      local size,work=#clock.deadlines,16
-      while size>0 do work=work+16; size=math.floor(size/2) end
-      spend(work)
-    end) then break end
-    registry.maintenance_remove('physical',item.id)
-    local rec=registry.record(item.id)
-    if rec==item.owner and physical_supported(rec) and rec.generation==item.generation then
-      local ok,admitted=pcall(scheduler.try_maintenance,function() observe(rec,tick,spend) end)
-      if not ok then
-        registry.maintenance_set('physical',rec.id,rec,item.tick)
-        for _,pending in ipairs(retry) do registry.maintenance_set('physical',pending.id,pending.owner,pending.tick) end
-        error(admitted,0)
-      end
-      if not admitted then retry[#retry+1]=item
-      elseif registry.record(rec.id)==rec and not rec.physical_error then
-        M.request_observation(rec,tick+(rec.monitor_repair and 1 or limits.topology_latency_ticks))
-      end
-    elseif rec==item.owner and physical_supported(rec) then M.request_observation(rec,tick+1)
-    end
-    item=registry.maintenance_next('physical')
+local function observe_due(item,tick,spend)
+  local rec=registry.record(item.id)
+  if rec~=item.owner or not physical_supported(rec) then return end
+  if rec.generation~=item.generation then M.request_observation(rec,tick+1); return end
+  observe(rec,tick,spend)
+  if registry.record(rec.id)==rec and not rec.physical_error then
+    M.request_observation(rec,tick+(rec.monitor_repair and 1 or limits.topology_latency_ticks))
   end
-  -- Keep refused owners' original due ticks without blocking fitting peers.
-  for _,pending in ipairs(retry) do registry.maintenance_set('physical',pending.id,pending.owner,pending.tick) end
+end
+function M.reconcile(tick,spend)
+  scheduler.drain_clock('physical',tick,spend,nil,observe_due)
 end
 -- Change detection only: later calls and publication still prove live authority.
 function M.observe_monitor(rec,tick)

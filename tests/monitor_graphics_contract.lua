@@ -20,7 +20,7 @@ local function error_is(code,fn,...)
   local ok,e=pcall(fn,...); assert(not ok and type(e)=='table' and e.code==code,'expected '..code..', got '..serpent.line(e))
 end
 local function build(kind,x,y,direction)
-  local body=assert(game.surfaces[1].create_entity{name=defs.devices[kind].name,position={x,y},direction=direction or 0,force='player'})
+  local body=assert(game.surfaces[1].create_entity{name=defs.devices[kind].entity_name,position={x,y},direction=direction or 0,force='player'})
   local r=assert(lifecycle.build(body)); assert(not r.children.power and lifecycle.available(r)); return r
 end
 local function connect(a,b) assert(lifecycle.connector(a,'network','red').connect_to(lifecycle.connector(b,'network','red'))) end

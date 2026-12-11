@@ -13,168 +13,20 @@ local function initialize_services(root)
   local names={}; for name in pairs(initializers) do names[#names+1]=name end; table.sort(names)
   for _,name in ipairs(names) do initializers[name](root) end
 end
-function M.scheduling_supported(root)
-  local s=root and root.scheduler
-  return type(s)=='table' and s.work_version==1 and type(s.ready)=='table'
-    and type(s.deadlines)=='table' and type(s.deadline_positions)=='table'
-    and errors.integer(s.ready_count,0,limits.registry_entries)
-    and (s.ready_head==nil and s.ready_count==0 or type(s.ready_head)=='string' and s.ready_count>0)
-end
-local function work_state()
-  local root=M.get()
-  local s=root and root.scheduler
-  if not M.scheduling_supported(root) then errors.raise('E_UNSUPPORTED','unsupported scheduling membership; source/data retained') end
-  return s
-end
-local function ready_remove(s,id)
-  local item=s.ready[id]
-  if not item then return end
-  if item.next==id then s.ready_head=nil
-  else
-    s.ready[item.previous].next=item.next
-    s.ready[item.next].previous=item.previous
-    if s.ready_head==id then s.ready_head=item.next end
-  end
-  s.ready[id]=nil
-  s.ready_count=s.ready_count-1
-end
-function M.retire_ready(item)
-  local s=work_state()
-  if s.ready[item.id]==item then ready_remove(s,item.id) end
-end
-function M.ready_changed(rec)
-  local s=work_state()
-  local shell=rec.shell
-  local pending=shell and shell.version==1 and type(shell.pending)=='table' and #shell.pending>0
-  local wanted=rec.kind=='computer' and rec.status~='removed'
-    and (rec.status=='running' and #rec.queue>0 or pending)
-  local old=s.ready[rec.id]
-  if old and (old.generation~=rec.generation or old.run_id~=rec.run_id
-    or old.shell_id~=(shell and shell.id)) then ready_remove(s,rec.id); old=nil end
-  if not wanted then ready_remove(s,rec.id); return end
-  if old then return end
-  local id=rec.id
-  local item={id=id,generation=rec.generation,run_id=rec.run_id,shell_id=shell and shell.id}
-  if s.ready_head then
-    local head=s.ready[s.ready_head]; local tail=s.ready[head.previous]
-    item.previous=tail.id; item.next=head.id; tail.next=id; head.previous=id
-  else s.ready_head=id; item.previous=id; item.next=id end
-  s.ready[id]=item
-  s.ready_count=s.ready_count+1
-end
-function M.ready_round(admit)
-  local s=work_state(); local head=s.ready_head; local result={}
-  if not head then return result end
-  local id=head
-  repeat
-    if not admit(1) then s.ready_head=id; return result end
-    local item=s.ready[id]
-    if #result>=s.ready_count or type(item)~='table' or item.id~=id
-      or type(item.next)~='string' or type(item.previous)~='string'
-      or type(s.ready[item.next])~='table' or s.ready[item.next].previous~=id
-      or type(s.ready[item.previous])~='table' or s.ready[item.previous].next~=id then
-      errors.raise('E_UNSUPPORTED','invalid retained ready links; source/queues retained')
-    end
-    result[#result+1]=item; id=item.next
-  until id==head
-  if #result~=s.ready_count then errors.raise('E_UNSUPPORTED','incomplete retained ready rotation; source/queues retained') end
-  -- Advance independently of walking the complete round, including refusals.
-  s.ready_head=s.ready[head].next
-  return result
-end
-local function deadline_before(a,b)
-  if type(a)~='table' or type(b)~='table' or type(a.id)~='string' or type(b.id)~='string'
-    or not errors.integer(a.tick,0,9007199254740991) or not errors.integer(b.tick,0,9007199254740991) then
-    errors.raise('E_UNSUPPORTED','invalid retained deadline; source/timers retained')
-  end
-  return a.tick<b.tick or a.tick==b.tick and a.id<b.id
-end
-local function deadline_peek(s)
-  local item=s.deadlines[1]
-  if item~=nil then
-    deadline_before(item,item)
-    if s.deadline_positions[item.id]~=1 then errors.raise('E_UNSUPPORTED','invalid retained deadline index; source/timers retained') end
-  end
-  return item
-end
-function M.next_timer() return deadline_peek(work_state()) end
-local function deadline_swap(s,a,b)
-  local h=s.deadlines; h[a],h[b]=h[b],h[a]
-  s.deadline_positions[h[a].id]=a; s.deadline_positions[h[b].id]=b
-end
-local function deadline_fix(s,i)
-  local h=s.deadlines
-  while i>1 do
-    local parent=math.floor(i/2)
-    if not deadline_before(h[i],h[parent]) then break end
-    deadline_swap(s,i,parent); i=parent
-  end
-  while i*2<=#h do
-    local child=i*2
-    if child<#h and deadline_before(h[child+1],h[child]) then child=child+1 end
-    if not deadline_before(h[child],h[i]) then break end
-    deadline_swap(s,i,child); i=child
-  end
-end
-local function deadline_remove(s,id)
-  local i=s.deadline_positions[id]
-  if not i then return end
-  if not errors.integer(i,1,#s.deadlines) or type(s.deadlines[i])~='table' or s.deadlines[i].id~=id then
-    errors.raise('E_UNSUPPORTED','invalid retained deadline position; source/timers retained')
-  end
-  local h=s.deadlines; local last=table.remove(h)
-  s.deadline_positions[id]=nil
-  if i<=#h then h[i]=last; s.deadline_positions[last.id]=i; deadline_fix(s,i) end
-end
-local function deadline_put(s,item)
-  deadline_before(item,item)
-  local id=item.id; local i=s.deadline_positions[id]
-  if i and (not errors.integer(i,1,#s.deadlines) or type(s.deadlines[i])~='table' or s.deadlines[i].id~=id) then
-    errors.raise('E_UNSUPPORTED','invalid retained deadline position; data retained')
-  end
-  if not i then i=#s.deadlines+1; s.deadline_positions[id]=i end
-  s.deadlines[i]=item; deadline_fix(s,i)
-end
-function M.timer_remove(id) return deadline_remove(work_state(),id) end
-function M.timers_changed(rec)
-  local s=work_state(); local tick
-  if rec.status=='running' then
-    for _,timer in pairs(rec.timers) do if not tick or timer.deadline<tick then tick=timer.deadline end end
-  end
-  if not tick then M.timer_remove(rec.id); return end
-  deadline_put(s,{id=rec.id,generation=rec.generation,run_id=rec.run_id,tick=tick})
-end
--- Fixed host lanes share the timer heap operations, not another dispatcher.
-local clock_kinds={'physical','kv','art','editor','inspector','dashboard'}
-function M.maintenance_clock(kind)
-  local s=work_state().due_work
-  if type(s)~='table' or s.version~=1 then errors.raise('E_UNSUPPORTED','unsupported service deadlines; data retained') end
-  local known=false; for _,name in ipairs(clock_kinds) do if kind==name then known=true; break end end
-  local clock=known and s[kind]
-  if type(clock)~='table' or type(clock.deadlines)~='table' or type(clock.deadline_positions)~='table' then
-    errors.raise('E_UNSUPPORTED','unsupported service deadline lane; data retained')
-  end
-  return clock
-end
-function M.maintenance_next(kind)
-  local item=deadline_peek(M.maintenance_clock(kind))
-  if item and type(item.owner)~='table' then errors.raise('E_UNSUPPORTED','invalid service deadline owner; data retained') end
-  return item
-end
--- Scheduler readiness: no validation, no allocation; unknown shapes report due.
-function M.clock_due(root,kind,tick)
-  local s=type(root)=='table' and type(root.scheduler)=='table' and root.scheduler.due_work
-  local clock=type(s)=='table' and s[kind]
-  if type(clock)~='table' or type(clock.deadlines)~='table' then return true end
-  local item=clock.deadlines[1]
-  if item==nil then return false end
-  return type(item)~='table' or type(item.tick)~='number' or item.tick<=tick
-end
-function M.maintenance_set(kind,id,owner,tick)
-  assert(type(owner)=='table','service deadline owner required')
-  deadline_put(M.maintenance_clock(kind),{id=id,owner=owner,generation=owner.generation,tick=tick})
-end
-function M.maintenance_remove(kind,id) return deadline_remove(M.maintenance_clock(kind),id) end
+local store=require('scripts.scheduling-store')
+M.scheduling_supported=store.scheduling_supported
+M.retire_ready=store.retire_ready
+M.ready_changed=store.ready_changed
+M.ready_round=store.ready_round
+M.next_timer=store.next_timer
+M.timer_remove=store.timer_remove
+M.timers_changed=store.timers_changed
+M.maintenance_clock=store.maintenance_clock
+M.maintenance_next=store.maintenance_next
+M.clock_due=store.clock_due
+M.maintenance_set=store.maintenance_set
+M.maintenance_remove=store.maintenance_remove
+M.register_initializer('00-service-deadlines',store.initialize)
 function M.viewer_changed(kind,index,session)
   local ok,problem=pcall(function()
     if M.maintenance_clock(kind).initialized~=1 then errors.raise('E_UNSUPPORTED','unsupported viewer deadlines; session retained') end
@@ -192,11 +44,6 @@ function M.art_changed(rec,tick)
   if clock.initialized~=1 then return end
   M.maintenance_set('art',rec.id,rec,tick or game.tick)
 end
-M.register_initializer('00-service-deadlines',function(root)
-  if not M.scheduling_supported(root) or root.scheduler.due_work~=nil then return end
-  local s={version=1}; root.scheduler.due_work=s
-  for _,kind in ipairs(clock_kinds) do s[kind]={deadlines={},deadline_positions={}} end
-end)
 function M.owned_outputs()
   local s=M.get().output_owners
   if type(s)~='table' or s.version~=1 or type(s.order)~='table' or type(s.records)~='table' or type(s.computers)~='table' then
@@ -239,18 +86,6 @@ M.register_initializer('output-owners',function(root)
   end
 end)
 
-local function migrate_work(root)
-  local s=root.scheduler
-  if s.work_version~=nil then return end
-  s.work_version=1; s.ready={}; s.ready_count=0; s.ready_head=nil
-  s.deadlines={}; s.deadline_positions={}
-  for _,id in ipairs(root.order) do
-    local rec=root.computers[id]
-    if rec and rec.schema_version==1 and type(rec.queue)=='table' and type(rec.timers)=='table' then
-      M.ready_changed(rec); M.timers_changed(rec)
-    end
-  end
-end
 local function track_destruction(root,rec)
   if rec.body.valid then
     local registration=script.register_on_object_destroyed(rec.body)
@@ -271,71 +106,39 @@ function M.track_physical(rec)
     if binding and binding.id==rec.id and binding.role==role then binding.destruction_registration=script.register_on_object_destroyed(entity) end
   end
 end
-local function migrate_tracking(root)
-  if root.tracking_version~=nil then return end
-  if type(root.computers)~='table' or type(root.devices)~='table' or type(root.entities)~='table' then return end
-  local order,count={},0
-  for _,records in ipairs({root.computers,root.devices}) do
-    for id,rec in pairs(records) do
-      if type(rec)~='table' or rec.id~=id or type(rec.kind)~='string' or not rec.body then return end
-      count=count+1
-    end
-  end
-  for _,id in ipairs(root.order) do
-    local rec=root.computers[id] or root.devices[id]
-    if rec and rec.kind~='radar' then order[#order+1]=id end
-  end
-  root.order=order; root.retained_count=count; root.radar_destructions={}; root.tracking_version=1
-  for _,key in ipairs({'cursor','maintenance_cursor','physical_cursor','art_cursor','kv_cursor'}) do
-    if root.scheduler[key] then root.scheduler[key]=math.max(1,math.min(root.scheduler[key],#order)) end
-  end
-  root.scheduler.radar_cursor=nil
-  local lost={}
-  for id,rec in pairs(root.devices) do
-    track_destruction(root,rec)
-    if rec.kind=='radar' and not rec.body.valid then lost[#lost+1]=id end
-  end
-  table.sort(lost)
-  for _,id in ipairs(lost) do M.remove(id,'native_body_lost') end
-end
 function M.initialize()
   local root=storage.tweaked_computers
   if root then
-    -- Unsupported roots remain inert and readable; never reset an unknown schema.
-    if root.schema_version~=limits.storage_version then return root end
-    -- Upgrade the TC01 empty/bootstrap root only in synchronized initialization.
-    root.order=root.order or {}; root.next_sequence=root.next_sequence or 1
-    root.ledger=root.ledger or admission.new()
-    root.scheduler=root.scheduler or {cursor=1,last_tick=-1}
-    migrate_work(root)
-    migrate_tracking(root)
+    -- Unsupported or pre-0.1.24 roots remain inert and readable; never reset or migrate them.
+    if not M.supported(root) or not M.scheduling_supported(root) then return root end
+    -- Canonical saves can contain invalid children; the binding still knows their unit numbers.
+    for unit,binding in pairs(root.entities) do
+      local rec=M.record(binding.id)
+      if rec then
+        rec.bound_units=rec.bound_units or {}
+        rec.bound_units[unit]=true
+      end
+    end
     initialize_services(root)
     return root
   end
   root={schema_version=limits.storage_version,next_id=1,next_sequence=1,
     entities={},computers={},devices={},player_drafts={},order={},ledger=admission.new(),
-    scheduler={cursor=1,last_tick=-1},tracking_version=1,retained_count=0,radar_destructions={}}
+    scheduler={cursor=1,last_tick=-1,work_version=1,ready={},ready_count=0,ready_head=nil,deadlines={},deadline_positions={}},
+    tracking_version=1,retained_count=0,radar_destructions={}}
   storage.tweaked_computers=root
-  migrate_work(root)
   initialize_services(root)
   return root
 end
 function M.get() return storage.tweaked_computers end
+local monitor_observer
+function M.register_monitor_observer(fn)
+  assert(type(fn)=='function' and not monitor_observer)
+  monitor_observer=fn
+end
 function M.monitor_changed(rec,topology)
-  local root=M.get()
-  if topology then root.monitor_topology_dirty=true end
   M.art_changed(rec)
-  local s=root.monitors
-  local g=s and s.version==1 and s.groups[s.membership[rec.id]]
-  if not g then return end
-  g.observation_dirty=true
-  s.availability_dirty=true
-  local p=s.presentation
-  if type(p)=='table' and p.version==1 and p.demand_version==1 and type(p.lanes)=='table'
-    and type(p.members)=='table' and type(p.work)=='table' then
-    local lane=p.members[g.id] or p.lanes[g.id]
-    if type(lane)=='table' and p.lanes[lane.key]==lane then p.work[lane.key]=lane end
-  end
+  if monitor_observer then monitor_observer(M.get(),rec,topology) end
 end
 function M.supported(root)
   return root and root.schema_version==limits.storage_version and root.tracking_version==1
@@ -381,7 +184,7 @@ function M.register(kind,body)
   if root.retained_count>=limits.registry_entries then errors.raise('E_CAPACITY','placed identity capacity reached') end
   if not errors.integer(root.next_id,1,9007199254740990) then errors.raise('E_CAPACITY','identity capacity exhausted') end
   local id='tc-'..string.format('%.0f',root.next_id); root.next_id=root.next_id+1
-  local rec={schema_version=1,id=id,generation=1,kind=kind,body=body,children={},
+  local rec={schema_version=1,id=id,generation=1,kind=kind,body=body,children={},bound_units={[body.unit_number]=true},
     force_index=body.force.index,surface_index=body.surface.index,powered=true}
   track_destruction(root,rec)
   if kind=='computer' then
@@ -412,20 +215,22 @@ function M.bind_child(id,role,entity)
   if entity.force.index~=rec.force_index or entity.surface.index~=rec.surface_index then errors.raise('E_ARGUMENT','child force/surface mismatch') end
   rec.children[role]=entity; root.entities[entity.unit_number]={id=id,role=role,generation=rec.generation,
     destruction_registration=script.register_on_object_destroyed(entity)}
+  rec.bound_units[entity.unit_number]=true
+end
+local function unbind(root,rec,role)
+  for unit in pairs(rec.bound_units) do
+    local binding=root.entities[unit]
+    if binding and binding.id==rec.id and (not role or binding.role==role) then
+      root.entities[unit]=nil
+      rec.bound_units[unit]=nil
+    end
+  end
 end
 function M.unbind_child(id,role)
   local root=writable(); local rec=M.record(id)
   if not rec or not rec.children[role] then return nil end
   local entity=rec.children[role]; rec.children[role]=nil
-  if entity.valid then
-    local binding=root.entities[entity.unit_number]
-    if binding and binding.id==id and binding.role==role then root.entities[entity.unit_number]=nil end
-  else
-    -- Invalid LuaEntities cannot be queried. Remove only this precise owner/role.
-    for unit,binding in pairs(root.entities) do
-      if binding.id==id and binding.role==role then root.entities[unit]=nil end
-    end
-  end
+  unbind(root,rec,role)
   return entity
 end
 -- Publish a fully staged physical replacement without replacing logical data,
@@ -435,11 +240,15 @@ function M.replace_physical(rec,body,children)
   M.maintenance_clock('physical')
   assert(M.record(rec.id)==rec and body.valid and not root.entities[body.unit_number])
   for _,child in pairs(children) do assert(child.valid and not root.entities[child.unit_number]) end
-  for unit,binding in pairs(root.entities) do if binding.id==rec.id then root.entities[unit]=nil end end
+  unbind(root,rec)
   rec.body=body; rec.children=children; rec.layout_version=2
   if rec.kind=='monitor' then M.monitor_changed(rec,true) end
   root.entities[body.unit_number]={id=rec.id,role='body',generation=rec.generation}
-  for role,child in pairs(children) do root.entities[child.unit_number]={id=rec.id,role=role,generation=rec.generation} end
+  rec.bound_units[body.unit_number]=true
+  for role,child in pairs(children) do
+    root.entities[child.unit_number]={id=rec.id,role=role,generation=rec.generation}
+    rec.bound_units[child.unit_number]=true
+  end
   M.track_physical(rec)
   M.maintenance_set('physical',rec.id,rec,game.tick+1)
 end
@@ -486,7 +295,7 @@ function M.remove(id,reason)
   if rec.kind~='radar' then M.maintenance_remove('physical',rec.id) end
   if rec.kind=='kv' then M.maintenance_remove('kv',rec.id) end
   if not rec.native_carrier then M.maintenance_remove('art',rec.id) end
-  for unit,binding in pairs(root.entities) do if binding.id==id then root.entities[unit]=nil end end
+  unbind(root,rec)
   root.computers[id]=nil; root.devices[id]=nil
   root.retained_count=root.retained_count-1
   if rec.destruction_registration then root.radar_destructions[rec.destruction_registration]=nil end

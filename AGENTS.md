@@ -35,11 +35,11 @@ Consult the official standard: https://www.asd-ste100.org/assets/files/ASD-STE10
 
 ## Local Factorio verification
 
-Use headless runs for contracts/save–reload and the full client for visible UI/rendering. The locally provided engines are **2.0.77 (build 84539)**; confirm `--version` and `--help` before using a different installation.
+Use headless runs for contracts/save–reload and the full client for visible UI/rendering. The locally provided engines are **2.1.23 (build 87750)**; confirm `--version` and `--help` before using a different installation.
 
-- Headless: `/home/siredvin/tools/factorio/bin/x64/factorio`.
-- Base client: `gameitself/base-2.0.77/factorio/bin/x64/factorio`.
-- Space Age client: `gameitself/space-age-2.0.77/factorio/bin/x64/factorio`.
+- Headless: `gameitself/headless-2.1.23/factorio/bin/x64/factorio`.
+- Base client: `gameitself/base-2.1.23/factorio/bin/x64/factorio`.
+- Space Age client: `gameitself/space-age-2.1.23/factorio/bin/x64/factorio`.
 - **Never commit Factorio distributions, original archives, binaries or game data.** Keep them under the gitignored `/gameitself/`; preserve the supplied archives and never force-add that directory. Keep saves, logs, recordings and test outputs outside the repository too. Before staging, check `git ls-files -- gameitself` and `git diff --cached --name-only`; the first must be empty. `git check-ignore -v -- gameitself/` must identify the ignore rule.
 
 ### Packaged headless checks
@@ -47,9 +47,9 @@ Use headless runs for contracts/save–reload and the full client for visible UI
 Run from the repository root. Use a fresh directory under the configured scratch directory, never an existing player save/config or a source symlink in place of the built archive:
 
 ```sh
-HEADLESS=/home/siredvin/tools/factorio/bin/x64/factorio
+HEADLESS=gameitself/headless-2.1.23/factorio/bin/x64/factorio
 WORK=$(mktemp -d "${TMPDIR:?}/tc-check-XXXXXX")
-python tools/build.py --output "$WORK/package" > "$WORK/build.json"
+python tools/build.py --include-tests --output "$WORK/package" > "$WORK/build.json"
 ARCHIVE=$(jq -er .path "$WORK/build.json")
 python tools/smoke.py --factorio "$HEADLESS" --archive "$ARCHIVE" --output "$WORK/smoke" --mode both
 python tools/monitor_animation.py --factorio "$HEADLESS" --archive "$ARCHIVE" --output "$WORK/animation" --mode both --layout four-walls
