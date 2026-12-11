@@ -40,9 +40,8 @@ The [player guide](https://siredvin.github.io/tweaked-computers/),
 [installation/wiring instructions](https://siredvin.github.io/tweaked-computers/getting-started/)
 and [complete Lua reference](https://siredvin.github.io/tweaked-computers/api/common/)
 cover the actual devices and controls. Immutable
-[release source](https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.2) and
-[source-grounded developer OpenWiki](https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.2/openwiki)
-are separate from the player site. The default branch and implementation PR are
+[release source](https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.2)
+is separate from the player site. The default branch and implementation PR are
 not merged by this release; OpenSpec remains unarchived.
 
 ## Focused verification and honest limits

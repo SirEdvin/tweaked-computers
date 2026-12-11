@@ -43,7 +43,7 @@ Non-goals:
 - No in-game language server, autocomplete, hover editor, browser, Markdown framework or online documentation service.
 - No new documentation UI window, draft-insertion actions, separate release pipeline or automatic publication.
 - No promise that general LuaLS diagnostics validate this project's restricted saved-program grammar. The actual compiler remains the authority for executable examples.
-- No rewriting archived changes or generated OpenWiki pages by hand. No globally installed OpenSpec schema or another project's workflow changes.
+- No rewriting archived changes by hand. No globally installed OpenSpec schema or another project's workflow changes.
 
 ## Decisions
 
@@ -124,7 +124,7 @@ Before deleting sources, record each old section/example and its destination in 
 
 An existing Markdown claim that conflicts with current behavior is a discrepancy, not automatically a new requirement. Use actual implementation, accepted behavioral specs and focused existing tests to resolve obsolete descriptions. Preserve unresolved material conflicts as blockers rather than modifying runtime policy inside this migration.
 
-The active `function-only-programs` and `demand-driven-device-scheduling` changes contain API prose and/or companion files. During apply, read their current state, reconcile proposed semantics with canonical definitions, remove their obsolete maintained companion authority and update references. Do not mark the scheduling change's unfinished acceptance complete, rewrite its unrelated design, or automatically archive either change. Archived changes remain untouched; all live generation/check discovery excludes `openspec/changes/archive/` and other historical reports. Generated OpenWiki is not an API source; refresh it only through its normal authorized workflow if needed, not by hand.
+The active `function-only-programs` and `demand-driven-device-scheduling` changes contain API prose and/or companion files. During apply, read their current state, reconcile proposed semantics with canonical definitions, remove their obsolete maintained companion authority and update references. Do not mark the scheduling change's unfinished acceptance complete, rewrite its unrelated design, or automatically archive either change. Archived changes remain untouched; all live generation/check discovery excludes `openspec/changes/archive/` and other historical reports.
 
 ### 6. Future OpenSpec changes carry typed API artifacts
 

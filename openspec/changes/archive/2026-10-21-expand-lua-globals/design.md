@@ -87,7 +87,7 @@ At implementation, reconcile the explicit exclusions/inventories in `openspec/ap
 
 Change `examples/function-program.lua` and the matching `scripts/ui/help.lua` template together to teach multi-argument `print`; `tools/player_docs.py` checks their exact equality. Regenerate only the existing maintained example/document outputs as needed. `tools/planning_examples.py` extracts main-spec Lua blocks into `examples/planning-programs.lua`, and `tests/runtime_contract.lua` currently asserts an exact example count. Avoid silently changing that inventory or treating newly generated examples as already executed.
 
-No generated OpenWiki page is hand-edited. The separate inspector and radar proposals are outside this change.
+The separate inspector and radar proposals are outside this change.
 
 ## Risks / Trade-offs
 

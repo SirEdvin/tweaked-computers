@@ -86,10 +86,9 @@ The welcome page links to the complete reference for these contracts.
 Do not remove that reference until the stock renderer passes all conformance checks.
 
 Strict validation rejects broken internal page links, missing anchors, and omitted navigation pages.
-MkDocs does not crawl external source, issue, or wiki URLs.
+MkDocs does not crawl external source or issue URLs.
 The complete guide and public Lua reference are in `docs/player/`.
-The developer OpenWiki remains separate under `openwiki/`.
-Do not copy implementation or Claim metadata into player pages.
+Do not copy implementation metadata into player pages.
 
     python3 tools/configuration_catalog.py --check
     python3 tools/player_docs.py --check --site "$WORK/site" --report "$WORK/docs-inventory.json"
@@ -176,13 +175,8 @@ present/absent dependency tests; it is not shipped in the mod.
 Keep package hashes, command exits, summaries, and complete failure logs outside git.
 Local tooling and headless passes do not prove native UI, rendering, audibility, connected multiplayer, or representative GPU performance.
 Run the affected checks. Report checks that you did not run.
-Historical release reports and generated OpenWiki can describe the former CI setup.
+Historical release reports can describe the former CI setup.
 This section gives the current policy.
-
-The optional model-backed OpenWiki workflow remains dormant unless repository
-variable `OPENWIKI_ENABLED` is explicitly `true`. Configure its provider secrets
-and review its model settings before enabling it. This is not a required check
-and does not affect reading the already-generated developer wiki.
 
 ## Hosted workflow
 
@@ -301,15 +295,14 @@ The publication job does not run LuaLS, mod tests, or regeneration of tracked re
 Regenerate tracked references before publication. Run complete local checks.
 These tools do not change the ref allowlist or authorize deployment.
 
-The user authorized a public repository, full player docs, separate developer
-OpenWiki and actual Factorio alpha. This supersedes the original local-ZIP-only
+The user authorized a public repository, full player docs and a public
+Factorio alpha. This supersedes the original local-ZIP-only
 endpoint. A ZIP remains the upload artifact. Publishing an alpha does not by
 itself authorize merging its implementation PR or archiving OpenSpec; merge only
 after explicit maintainer authorization, review and passing relevant local checks.
 
 - TC14 / `t_6534a3be`: public repository and documentation infrastructure.
 - TC15 / `t_0645d3ca`: complete player guide and public API reference.
-- TC16 / `t_8d2c465c`: developer OpenWiki.
 - TC17 / `t_e6cbf814`: consolidated PR, live full docs and public Factorio alpha.
 
 Remote: `git@github.com:SirEdvin/tweaked-computers.git`; default branch: `main`.

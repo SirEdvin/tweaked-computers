@@ -1,20 +1,3 @@
-<!-- OPENWIKI:START -->
-
-## OpenWiki
-
-This repository has a generated `openwiki/` evidence index. It is optional just-in-time context, not required startup reading.
-
-- Do not enumerate, preload, or search wikis at task start. Use retrieval when the user asks for it, when unfamiliar architecture or dependency behavior materially affects the task, or when source inspection leaves an important uncertainty. Stop once the question is grounded.
-- When those conditions apply and OpenWiki retrieval tools are available, use `openwiki_search` for just-in-time context and `openwiki_read` for the relevant complete sections. If search returns `workspace_required`, ask which listed workspace to use and retry with its ID.
-- Use `openwiki_list_workspaces` or `openwiki_list_wikis` when workspace membership itself needs to be discovered.
-- If the retrieval tools are unavailable, read `openwiki/quickstart.md` and follow its links to the relevant pages.
-- Treat source code and tests as authoritative. A brief's unknowns and review items are verification gaps, not automatic requirements.
-- Prefer the narrowest quiet validation that proves the changed behavior. Preserve complete failure output.
-
-The scheduled OpenWiki GitHub Actions workflow refreshes the repository wiki. Do not hand-edit generated OpenWiki pages unless explicitly asked; prefer updating source code/docs and letting OpenWiki regenerate.
-
-<!-- OPENWIKI:END -->
-
 ## Documentation language
 
 Use ASD-STE100 Simplified Technical English, Issue 9, for maintained mod documentation.
@@ -30,7 +13,7 @@ Consult the official standard: https://www.asd-ste100.org/assets/files/ASD-STE10
 - Preserve warnings, limitations, return arity, optionality, errors, and persistence rules.
 - Change the source of generated prose. Regenerate its outputs with the existing tools.
 - Review vocabulary, grammar, and technical meaning. A word-count check alone does not prove compliance.
-- Do not rewrite historical evidence, third-party notices, or generated OpenWiki as part of a language change.
+- Do not rewrite historical evidence or third-party notices as part of a language change.
 - Do not change OpenSpec unless the user separately requests it.
 
 ## Local Factorio verification

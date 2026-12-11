@@ -106,7 +106,7 @@ TC12 is the inspected pre-created child, merging logic/KV/monitor/configurator a
 finishing source/data snapshots, cloning/blueprints/mining and full lifecycle.
 Preserve empty output/no owner on new/clone records. Current computer/KV mining
 safety guard remains, pending TC12; no destructive plain mining was added.
-Public documentation/OpenWiki/alpha publication stay in TC15/TC16/TC17, not this
+Public documentation and alpha publication stay in TC15 and TC17, not this
 partial milestone. Merge this branch normally and retain all sibling control imports.
 
 Hotspots: control.lua (logic import + fixed inspector registration),

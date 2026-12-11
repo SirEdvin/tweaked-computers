@@ -78,7 +78,6 @@ Merge this card's verified head, not just its dependency edge. Preserve the thre
 added native GUI event registrations in `control.lua`. `tests.integration_engine`
 and `tests.logic_engine` only change GUI paths to `content.editor` / `title.close`
 and the contextual `activate` button. Preserve RD1's physical fixture changes too.
-Developer `openwiki/` is deliberately untouched: RD5 owns its integrated refresh.
 General lifecycle documentation still has an old “Recover Active Source” phrase;
 reconcile that with Maintenance / Review active snapshot during RD5's cross-stream
 documentation pass. Public Lua v1 and original vendor/art bytes remain unchanged.

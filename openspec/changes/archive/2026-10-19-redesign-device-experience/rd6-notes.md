@@ -12,7 +12,6 @@ OpenSpec archival or newly passed native-client claim is part of this release.
 - Portal: https://mods.factorio.com/mod/tweaked-computers
 - GitHub prerelease: https://github.com/SirEdvin/tweaked-computers/releases/tag/alpha-0.1.2
 - Source: https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.2
-- Developer wiki: https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.2/openwiki
 - Player site: https://siredvin.github.io/tweaked-computers/
 - Filename/root: `tweaked-computers_0.1.2.zip` / `tweaked-computers_0.1.2/`.
 - SHA-256: `bc67a2b8a0b9fedd308ef7b635019804eb6a3b5ceaa4d6f9ddc26db942774bd8`.
@@ -42,9 +41,8 @@ prerelease with `latest=false`.
   fixture, prototype and parser files match the pinned upgrade baseline exactly.
 - Three package unit tests; strict asset/provenance checks and byte-exact regeneration
   of 147 PNGs/64 contacts; generated example/configuration/player-contract checks.
-- Strict MkDocs: 20 built pages, 823 internal links. The RD5 source-grounded managed
-  OpenWiki was retained, not rewritten as a publication report; immutable raw wiki
-  source files were read back byte-exact from the release tag.
+- Strict MkDocs: 20 built pages, 823 internal links. The checked RD5 developer
+  documentation files matched the release tag byte for byte.
 
 Hosted exact-head `Mod validation` passed for the released source:
 https://github.com/SirEdvin/tweaked-computers/actions/runs/38743287607
