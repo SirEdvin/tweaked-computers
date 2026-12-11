@@ -31,7 +31,7 @@
 
 - [x] 6.1 Refresh `Reviewed-source` in `proposal.md` after final implementation review and verify `python3 tools/player_docs.py --check --change refactor-mod-architecture-and-runtime-hotpaths` and `python3 -m unittest discover -s tools -p 'test_*.py'` pass cleanly.
 - [x] 6.2 Build both default release and `--include-tests` archives outside the checkout, verify release ZIP excludes `tests/`, `docs/`, and `openspec/`, and run Factorio 2.1.23 headless verification (`tools/smoke.py` across affected fixtures + `tools/monitor_animation.py` for `four-walls` and `mixed`) in both base and Space Age.
-- [ ] 6.3 Commit all changes on the feature branch, push to origin, and open a pull request summarizing the changes and exact local verification results.
+- [x] 6.3 Commit all changes on the feature branch, push to origin, and open a pull request summarizing the changes and exact local verification results.
 
 ## Workflow follow-up
 
