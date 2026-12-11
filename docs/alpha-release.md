@@ -33,8 +33,7 @@ Computer Core or Redis compatibility.
    for signatures, errors, limits, wiring and lifecycle rules.
 
 [Public source](https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.1)
-and [developer OpenWiki](https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.1/openwiki)
-are separate from the player guide. The consolidated feature PR remains open for
+is separate from the player guide. The consolidated feature PR remains open for
 review; publication is not a merge or an OpenSpec archive.
 
 ## Evidence and limitations

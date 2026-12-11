@@ -86,6 +86,6 @@ the structured Kanban handoff; no self-referential archive hash is embedded here
 Earlier failed candidate fixtures/example-budget evidence remains retained outside
 git. The final rebuilt ZIP must compare byte-identically with the tested candidate.
 
-Existing TC15/TC16 children own full public player documentation and developer
-OpenWiki, joining TC17's actual public alpha delivery. Complete this implementation
-card to release them; do not create duplicate review lanes or publish a partial mod.
+TC15 owns full public player documentation for TC17's public alpha delivery.
+Complete this implementation card to release TC15; do not create duplicate
+review lanes or publish a partial mod.

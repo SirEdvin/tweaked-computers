@@ -157,6 +157,6 @@ npm exec --yes --package=@fission-ai/openspec -- openspec validate recipe-search
 The explicit package inventory includes the two new API/capability contract files,
 example, player guide and exact generated art bytes, but excludes proposal/design/
 tasks, Python tools, licensed game distributions and display credentials.
-Generated OpenWiki pages are untouched. Keep saves/backups and matching old ZIPs:
+Keep saves/backups and matching old ZIPs:
 downgrading a factory containing the new device is not lossless; restore a
 pre-upgrade backup instead.

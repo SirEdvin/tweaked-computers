@@ -87,5 +87,4 @@ audible playback and arbitrary busy-factory smoothness remain unverified.
 
 The [implementation fixture guide](console-shell-validation.md) documents the
 reproducible packaged/client procedures. The player guide and complete Lua API
-remain the authoritative user-facing reference; generated developer OpenWiki is
-not manually refreshed by this release.
+remain the authoritative user-facing reference.
