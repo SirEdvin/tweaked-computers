@@ -2,9 +2,9 @@ local peripheral=require('scripts.services.peripheral')
 local targets=require('scripts.configuration.targets')
 local adapters=require('scripts.configuration.adapters')
 local data=require('scripts.runtime.data')
-local errors=require('scripts.runtime.errors')
 local common_limits=require('scripts.runtime.limits')
 local sections=require('scripts.configuration.sections')
+local arity=require('scripts.runtime.validate').arity
 local M={}
 -- Host-only identity summary; do not load adapters or configuration schemas.
 function M.inspect(rec,tick,spend)
@@ -43,7 +43,7 @@ end
 local methods={}
 local function method(name,n,fn)
   methods[name]=function(c,rec,wire,tick,spend,...)
-    if select('#',...)~=n then errors.raise('E_ARGUMENT','unexpected argument count; use dot calls') end
+    arity(select('#',...),n)
     return fn(rec,spend,...)
   end
 end

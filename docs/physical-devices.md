@@ -146,25 +146,9 @@ The graph admits a body only when its exact connector is the layout-2 Network
 endpoint. It never grants discovery merely because an entity is a body or shares
 a native circuit-network ID.
 
-`upgrade(rec)` and `upgrade_existing()` perform synchronized staged conversion
-from the retained old named EEI prototypes. They snapshot every native role/color
-wire, including unsupported and ghost connections. They allocate distinct shells and
-required role pads. They copy current output sections and validate all connections before
-`registry.replace_physical` publishes ownership. Only then are old components
-retired. Logical record/state/database/model/run/generation/queue/timer aliases
-remain intact. No guest activation occurs. Monitor anchor body references are
-updated, stale editor sessions invalidated, and drafts retained. Refused conversion
-keeps the old data and physical wires with a `migration_error` diagnostic. Repair
-the cause. Retry only in a synchronized host context or another configuration
-change. There is no destructive automatic reset or on_load conversion.
-
-Legacy prototype `placeable_by` still accepts the logical item so old blueprint
-EEI ghosts can revive. New blueprints wire the shell directly and add only the
-required auxiliary ghosts. Both new and old rotated/mirrored helper wires transfer
-onto the already-owned endpoint. No generic helper is adopted into the new layout.
-No power helper is created by blueprints. Only clones of exactly owned obsolete
-electrical helpers are removed. Unrelated inert entities remain. Unmatched role
-socket clones are handled without replacing the new owner's parts.
+The mod no longer converts old electrical bodies, power helpers or ports.
+Use a new save or a save with the 0.1.24 device layout.
+Blueprints connect wires directly to the shell. They add only the necessary auxiliary ghosts.
 
 ## Focused verification boundaries
 
@@ -175,14 +159,6 @@ mark/cancel state and allocation/wire rollback. `tests.network_engine` retains
 its real graph, authority and compiled facade contracts. `tests.lifecycle_engine`
 exercises snapshots, rotation, native clones/blueprints, destruction, force/surface
 changes, actual construction-robot mining and cold reload using new shells.
-
-`tools/rd1_upgrade.py` constructs an old save from pinned alpha source in an
-isolated scratch checkout. It injects only the opt-in fixture. Then it cold-loads the
-unchanged candidate ZIP in a new process with a test-mod configuration change.
-It preserves a copy of the old save and exercises running source/state/KV/deadlines/
-monitor/output/wires/drafts plus old blueprints/tagged items, including both
-preflight and staged-allocation conversion refusal. Fixtures have explicit
-synthetic host-only fault injection, not a player-created corrupt-save claim.
 
 Historical `tests/device_engine` describes the earlier TC04/interim checkpoint.
 It is not the RD1 acceptance command. No graphical client, multiplayer-join,

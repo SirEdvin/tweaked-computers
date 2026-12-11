@@ -42,10 +42,9 @@ local function report(player)
   end end end
   local gallery={}; local owned={}; local names={}
   for kind,def in pairs(defs.devices) do
-    for _,name in ipairs({def.entity_name,def.power_name,def.name}) do names[name]=true end
+    names[def.entity_name]=true
     for _,role in ipairs(def.roles) do if role~='network' then names[defs.pad_name(kind,role)]=true end end
   end
-  for _,role in ipairs(defs.role_order) do names['tc-port-'..role]=true end
   for _,id in ipairs(setup().gallery or {}) do local r=registry.record(id)
     if r then
       local connections={}; for _,role in ipairs(defs.devices[r.kind].roles) do

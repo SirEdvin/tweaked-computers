@@ -193,7 +193,7 @@ Build outside the checkout, then run baseline and candidate **serially**, with
 identical engine, layout, workload, producer bytes and budgets:
 
 ```sh
-python tools/build.py --output /path/outside/checkout/candidate
+python tools/build.py --include-tests --output /path/outside/checkout/candidate
 python tools/monitor_performance.py \
   --factorio /path/to/factorio/bin/x64/factorio \
   --archive /path/outside/checkout/candidate/tweaked-computers_0.1.6.zip \

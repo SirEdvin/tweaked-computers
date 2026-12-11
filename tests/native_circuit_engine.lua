@@ -127,7 +127,7 @@ end
 function M.run()
   local surface=game.surfaces[1]
   local function build(kind,x,y)
-    return assert(lifecycle.build(assert(surface.create_entity{name=defs.devices[kind].name,position={x,y},force='player'})))
+    return assert(lifecycle.build(assert(surface.create_entity{name=defs.devices[kind].entity_name,position={x,y},force='player'})))
   end
   local c=build('computer',0,0); local io=build('logic',4,0)
   assert(lifecycle.connector(c,'network','red').connect_to(lifecycle.connector(io,'network','red')))

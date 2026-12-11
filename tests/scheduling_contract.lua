@@ -49,6 +49,12 @@ function M.run()
     scheduler.viewer_tick('editor',due,function(n) paid(n==100 and 1000000000 or n) end,viewer)
     assert(not calls[1001] and calls[1002]==1,'refused viewer blocked a fitting peer')
     assert(registry.maintenance_next('editor').tick==due,'viewer refusal lost due age')
+    local ok,problem=pcall(scheduler.viewer_tick,'editor',due+15,function() end,function(index)
+      if index==1001 then return 'pending' end
+      error('injected viewer failure',0)
+    end)
+    assert(not ok and problem=='injected viewer failure')
+    assert(#registry.maintenance_clock('editor').deadlines==2 and registry.maintenance_next('editor').tick==due)
     scheduler.viewer_tick('editor',due+15,function() end,viewer)
     assert(calls[1001]==1 and calls[1002]==2,'viewer deadline/cadence lost accepted session')
     assert(registry.viewer_changed('editor',1001) and registry.viewer_changed('editor',1002))
@@ -171,11 +177,10 @@ function M.run()
     root.scheduler.work_version=nil; root.scheduler.ready=nil
     root.scheduler.deadlines=nil; root.scheduler.deadline_positions=nil
     assert(registry.initialize()==root and rec.queue==queue and rec.timers==timers and root.ledger==ledger)
-    assert(root.next_sequence==sequence and root.scheduler.ready_count==1 and #root.scheduler.deadlines==1)
-    local ready,deadlines=root.scheduler.ready,root.scheduler.deadlines
-    assert(registry.initialize()==root and root.scheduler.ready==ready and root.scheduler.deadlines==deadlines)
-    scheduler.tick(0); assert(rec.state.calls==1)
-    report('one-time-legacy-membership-without-queue-timer-or-ledger-reset')
+    scheduler.tick(0)
+    assert(root.next_sequence==sequence and not root.scheduler.ready and not root.scheduler.deadlines)
+    assert(not rec.state.calls and rec.queue==queue and rec.timers==timers and root.scheduling_diagnostic.code=='E_UNSUPPORTED')
+    report('missing-membership-retains-queues-timers-and-credits')
 
     root=fresh()
     rec=computer('function event(e) error("unsupported membership executed") end')

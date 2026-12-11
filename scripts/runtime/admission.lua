@@ -7,7 +7,7 @@ function M.new()
 end
 local function plain(value) return type(value)=='table' and getmetatable(value)==nil end
 function M.upgrade(ledger)
-  if not plain(ledger) or (ledger.version~=1 and ledger.version~=2)
+  if not plain(ledger) or ledger.version~=2
     or not errors.integer(ledger.tick,-1,9007199254740991)
     or not errors.integer(ledger.total,0,1000000000) or not plain(ledger.machines) then return false end
   local count,total,seen=0,0,{}
@@ -15,20 +15,11 @@ function M.upgrade(ledger)
     count=count+1
     if count>limits.active_computers or type(id)~='string' or #id==0 or not plain(machine)
       or seen[machine] or not errors.integer(machine.work,0,1000000000)
-      or not errors.integer(machine.compile,0,1000000000) then return false end
+      or not errors.integer(machine.compile,0,1000000000) or machine.allocations~=nil then return false end
     seen[machine]=true
-    if ledger.version==1 then
-      if not errors.integer(machine.allocations,0,1000000000) then return false end
-      total=total+machine.allocations
-    elseif machine.allocations~=nil then return false end
     total=total+machine.work+machine.compile
   end
-  if total>ledger.total then return false end
-  if ledger.version==1 then
-    for _,machine in pairs(ledger.machines) do machine.work=0; machine.allocations=nil end
-    ledger.version=2 -- Keep all historical charges in the aggregate until the next tick.
-  end
-  return true
+  return total<=ledger.total
 end
 function M.context(ledger, id, tick)
   assert(ledger.version == 2, 'unsupported admission ledger')

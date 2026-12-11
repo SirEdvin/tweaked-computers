@@ -188,8 +188,13 @@ for _,entry in ipairs(M.topics) do structure(entry) end
 local api=require('scripts.ui.api-reference')
 for _,entry in ipairs(api.topics) do M.topics[#M.topics+1]=entry end
 M.type_topics=api.locations
-local complete={}; for _,entry in ipairs(M.topics) do complete[#complete+1]=entry.text end
-M.text=table.concat(complete,'\n\n')
+local text_topic_count=#M.topics
+M.text=nil -- Discard the authored input so the first read builds the complete reference.
+setmetatable(M,{__index=function(t,k)
+  if k~='text' then return nil end
+  local complete={}; for i=1,text_topic_count do complete[i]=t.topics[i].text end
+  local built=table.concat(complete,'\n\n'); rawset(t,'text',built); return built
+end})
 for _,id in ipairs({'starter','speaker','logic','recipe','factory','shared','statistics','dashboard','dashboard_charts','graphics'}) do
   local tutorial=tutorials[id]
   local entry={id='tutorial.'..id,title=tutorial.title,category='Examples',blocks={},text=''}

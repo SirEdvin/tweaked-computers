@@ -67,6 +67,7 @@ local function clear(c) c.queue={}; c.queue_bytes=0 end
 local function unsubscribe_all(c)
   local ids={}; for id in pairs(c.subscriptions) do ids[#ids+1]=id end
   for _,id in ipairs(ids) do assert(runtime.unsubscribe(c,id)) end
+  assert(not registry.get().modem_subscribers[c.id])
 end
 function M.run()
   storage.modem_fixture={groups=0,phase='armed'}
@@ -103,6 +104,7 @@ function M.run()
     ok,e=pcall(computer.setState,'facade',m); assert(not ok and e.code=='E_ARGUMENT')
     m.closeAll()
   end]])
+  assert(not next(registry.get().modem_channels))
   report('compiled-seven-method-arity-channel-boundaries-capacity-sharing-and-metadata')
   r.body.energy=0; r.powered=false
   guest(c,[[function start(e)
@@ -113,9 +115,27 @@ function M.run()
   r.body.energy=1000000; r.powered=true
   report('compiled-unpowered-metadata-limits-and-live-method-refusal')
   subscribe(d); call(d,s,'open',42); call(c,r,'open',42)
+  local root=registry.get()
+  root.modem_subscribers=nil; root.modem_channels=nil
+  registry.initialize()
+  assert(root.modem_subscribers[d.id] and not root.modem_subscribers[c.id])
+  assert(root.modem_channels[42][r.id] and root.modem_channels[42][s.id])
   -- Include the real facade/service return boundary, not just the
   -- provider body. A refused current invocation cannot enqueue or spend a send.
-  local root=registry.get(); local previous=root.modem_transport
+  local previous=root.modem_transport
+  do
+    local inventory=peripheral.inventory; local wires={}
+    peripheral.inventory=function(computer,wire,spend)
+      assert(computer==d,'unsubscribed computer visited')
+      wires[#wires+1]=wire
+      return inventory(computer,wire,spend)
+    end
+    call(c,r,'transmit',43,17,nil)
+    assert(#wires==0 and root.modem_transport.total==1 and #d.queue==0)
+    call(c,r,'transmit',42,17,nil)
+    assert(table.concat(wires,',')=='red,green' and #d.queue==1)
+    peripheral.inventory=inventory; root.modem_transport=previous; clear(d)
+  end
   do
     local kind='work'
     local function setup()
@@ -158,6 +178,7 @@ local function traffic(c,r,d,s)
   assert(e.message.value==false and e.message.nested.text=='original')
   call(d,s,'closeAll'); assert(#d.queue==1)
   conn(d,'red').disconnect_from(conn(s,'red')); conn(d,'green').disconnect_from(conn(s,'green'))
+  assert(not registry.get().modem_channels[42][s.id])
   assert(#d.queue==1)
   connect(d,s,'red'); connect(d,s,'green'); call(d,s,'open',42)
   clear(d); call(c,r,'transmit',42,17,nil); assert(#d.queue==1 and d.queue[1].event.message==nil)
@@ -183,6 +204,7 @@ local function failures(c,r,d,s)
   local healthy=build('computer',d.body.surface,1000,-6); connect(healthy,s,'red'); subscribe(healthy)
   for _=1,limits.event_queue_entries do assert(runtime.enqueue(d,'received',{name='modem_message'},game.tick)) end
   call(c,r,'transmit',42,17,'overflow'); assert(d.status=='faulted' and d.diagnostic.code=='E_CAPACITY' and #d.queue==0)
+  assert(not registry.get().modem_subscribers[d.id])
   assert(healthy.status=='running' and #healthy.queue==1 and healthy.queue[1].event.message=='overflow')
   lifecycle.remove(healthy.id,'fixture-cleanup',true)
   subscribe(d)
@@ -197,6 +219,7 @@ local function duplicates(c,r,d,s)
   d.queue[1].event.message.value=99
   for i=2,4 do assert(d.queue[i].event.message.value==1) end
   lifecycle.remove(second.id,'fixture',true)
+  assert(not registry.get().modem_channels[42][second.id])
   assert(#d.queue==4,'removing a receiving radar must not recall accepted snapshots')
   clear(d); lifecycle.remove(relay.id,'fixture',true)
   -- Fanout counts subscriptions, not computers. No prefix at nine handlers.
@@ -211,6 +234,7 @@ function M.on_load()
   if f().phase=='frozen' then
     local d=registry.record(f().receiver); local s=registry.record(f().remote)
     assert(#d.queue==1 and s.modem.channels[42] and registry.get().modem_transport==f().credits)
+    assert(registry.get().modem_channels[42][s.id] and registry.get().modem_subscribers[d.id])
     assert(d.queue[1].event.message=='cold-once'); log('TC_MODEM_LOAD_UNCHANGED')
   end
 end
@@ -362,7 +386,7 @@ local function additional_scope_cases(c,r,d,s)
     local ok,problem=pcall(peripheral.call,name,'red','get','secret')
     assert(not ok and problem.code=='E_UNREACHABLE')
   end]],'received',d.queue[1].event)
-  clear(d); d.subscriptions={}; subscribe(d)
+  clear(d); unsubscribe_all(d); subscribe(d)
   lifecycle.remove(database.id,'fixture-cleanup',true)
   -- Actual radar outage retains channels, misses traffic, then resumes without
   -- replay. Use another authorized computer for the third send this tick.
@@ -406,6 +430,7 @@ local function candidates_setup(c,r,d,s)
   assert(merged.body.valid and merged.body.force.index==f().merged_force and not radar.available(merged))
   radar.reconcile(merged,nop)
   assert(merged.modem.count==0 and radar.available(merged))
+  assert(not registry.get().modem_channels[42][merged.id])
   lifecycle.remove(merged.id,'fixture-cleanup',true)
   local ids={}; local dormant={}
   for i=1,64 do
@@ -435,10 +460,11 @@ local function candidates_cleanup(c,r,d,s)
   report('dormant-not-visited-connected-sixty-four-candidates-and-native-origin-isolation')
   local pending=assert(d.body.surface.create_entity{name='radar',position={1012,0},force='player'})
   assert(conn(d,'red').connect_to(pending.get_wire_connector(defines.wire_connector_id.circuit_red,true),false))
-  local subs=d.subscriptions; d.subscriptions={}
+  unsubscribe_all(d)
   call(c,r,'transmit',42,17,'no-listener'); assert(#d.queue==0)
-  d.subscriptions=subs; pending.destroy()
+  runtime.subscribe(d,'modem_message','received',nil,nop)
   call(c,r,'transmit',999,17,'no-open-channel'); assert(#d.queue==0)
+  pending.destroy()
   report('no-listener-skips-unresolved-graph-and-no-recipient-successful-no-op')
 end
 function M.on_tick(event)

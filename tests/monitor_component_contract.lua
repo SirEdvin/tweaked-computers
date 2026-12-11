@@ -60,20 +60,30 @@ function M.run()
   settings.monitor.scale=1; snapshots.apply_settings(tile,settings); settle()
   log('TC_COMPONENT_SETTINGS_OK paste-resize-and-presentation-without-guest-participation')
   local p=state.presentation
-  for _,legacy in ipairs({false,true}) do
-    for _,field in ipairs({'demand_version','work','members','shells','lanes','jobs','orphans','retired'}) do
-      if not legacy or field~='demand_version' then
-        local saved,version=p[field],p.demand_version; local front=g.render; local tick=p.tick
-        if legacy then p.demand_version=nil end
-        p[field]=field=='demand_version' and 99 or false
-        local ok,problem=pcall(monitor.resolve,tile)
-        assert(not ok and problem.code=='E_UNSUPPORTED','unsupported demand state authorized a service: '..field..' legacy='..tostring(legacy))
-        renderer.tick(game.tick,nop)
-        assert(g.render==front and p.tick==tick and p[field]~=saved,'unsupported demand state was reset')
-        p[field]=saved; p.demand_version=version
-      end
-    end
+  for _,field in ipairs({'demand_version','work','members','shells','lanes','jobs','orphans','retired'}) do
+    local saved=p[field]; local front=g.render; local tick=p.tick
+    p[field]=field=='demand_version' and 99 or false
+    local ok,problem=pcall(monitor.resolve,tile)
+    assert(not ok and problem.code=='E_UNSUPPORTED','unsupported demand state authorized a service: '..field)
+    renderer.tick(game.tick,nop)
+    assert(g.render==front and p.tick==tick and p[field]~=saved,'unsupported demand state was reset')
+    p[field]=saved
   end
+  -- Missing demand_version (legacy pre-0.1.24 save) also fails closed without mutation.
+  local saved_v=p.demand_version; local front=g.render; local tick=p.tick
+  p.demand_version=nil
+  local ok,problem=pcall(monitor.resolve,tile)
+  assert(not ok and problem.code=='E_UNSUPPORTED','legacy nil demand_version authorized a service')
+  renderer.tick(game.tick,nop)
+  assert(g.render==front and p.tick==tick and p.demand_version==nil,'legacy nil demand_version was mutated')
+  p.demand_version=saved_v
+  local saved_rows=g.model.rows; local cells={{65,0,1}}
+  g.model.rows=nil; g.model.cells=cells
+  registry.initialize()
+  ok,problem=pcall(monitor.resolve,tile)
+  assert(not ok and problem.code=='E_UNSUPPORTED' and registry.get().scheduling_diagnostic.code=='E_UNSUPPORTED')
+  assert(g.model.cells==cells and not g.model.rows and g.render==front)
+  g.model.cells=nil; g.model.rows=saved_rows; registry.get().scheduling_diagnostic=nil
   log('TC_COMPONENT_DEMAND_UNSUPPORTED_OK recoverable-format-and-index-refusal')
   local function glyphs(text) return (string.gsub(text,'.',function(c) local b=c:byte(); return string.char(0xEE,0x80+math.floor(b/64),0x80+b%64) end)) end
   local function tag(v) return string.format('[color=%.5f',v) end

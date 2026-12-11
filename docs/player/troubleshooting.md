@@ -64,7 +64,7 @@ For unexpected output check native downstream condition, supply/destination,
 in-flight settling, electricity, owner path and diagnostics. Stop/fault/disconnect
 clears only the still-owned bank. Newer writers keep theirs. getOutput reports
 this bank, not all native network contributors. Do not accidentally wire INPUT
-back to OUTPUT. A required legacy-upgrade resync is current input, not replay.
+back to OUTPUT.
 
 ## Monitor
 

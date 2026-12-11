@@ -36,30 +36,15 @@ local function refresh(rec,tick,spend)
     rec.monitor_art_dirty=nil
   end
 end
-function M.tick(tick,spend)
-  local root=registry.get(); local valid,item=pcall(registry.maintenance_next,'art')
-  if not valid then root.scheduling_diagnostic=item; return end
-  local clock=registry.maintenance_clock('art')
-  if clock.initialized~=1 or not item or item.tick>tick then return end
-  local retry={}
-  for _=1,128 do
-    item=registry.maintenance_next('art'); if not item or item.tick>tick then break end
-    local size,work=#clock.deadlines,16
-    while size>0 do work=work+16; size=math.floor(size/2) end
-    if not scheduler.try_maintenance(function() spend(work) end) then break end
-    registry.maintenance_remove('art',item.id)
-    local rec=registry.record(item.id)
-    if rec==item.owner and rec.generation==item.generation then
-      local ok,admitted,deadline=pcall(scheduler.try_maintenance,function() return refresh(rec,tick,spend) end)
-      if not ok or not admitted then retry[#retry+1]=item end
-      if not ok then
-        for _,pending in ipairs(retry) do registry.maintenance_set('art',pending.id,pending.owner,pending.tick) end
-        error(admitted,0)
-      end
-      if admitted and deadline then registry.maintenance_set('art',rec.id,rec,deadline) end
-    end
+local function refresh_due(item,tick,spend)
+  local rec=registry.record(item.id)
+  if rec==item.owner and rec.generation==item.generation then
+    local deadline=refresh(rec,tick,spend)
+    if deadline then registry.maintenance_set('art',rec.id,rec,deadline) end
   end
-  for _,pending in ipairs(retry) do registry.maintenance_set('art',pending.id,pending.owner,pending.tick) end
+end
+function M.tick(tick,spend)
+  scheduler.drain_clock('art',tick,spend,128,refresh_due)
 end
 registry.register_initializer('device-status-art',function(root)
   if not registry.supported(root) or not registry.scheduling_supported(root) then return end

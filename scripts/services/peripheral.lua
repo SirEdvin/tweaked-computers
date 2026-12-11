@@ -8,6 +8,8 @@ local limits=require('scripts.runtime.limits')
 local errors=require('scripts.runtime.errors')
 local data=require('scripts.runtime.data')
 local principal=require('scripts.runtime.principal')
+local store=require('scripts.scheduling-store')
+local arity=require('scripts.runtime.validate').arity
 local M={}
 local types={dashboard='dashboard',kv='kv_database',monitor='monitor',logic='logic_handler',configurator='configurator',recipe_searcher='recipe_searcher',factoriopedia_interface='factoriopedia_interface',production_statistics='production_statistics',radar='modem',speaker='speaker'}
 local bindings={}; local revocations={}
@@ -206,7 +208,7 @@ function M.services(computer,tick,guard,execution)
   local function method(name,n,fn)
     api[name]=function(...)
       current()
-      if select('#',...)~=n then errors.raise('E_ARGUMENT','unexpected argument count; use dot calls') end
+      arity(select('#',...),n)
       return fn(...)
     end
   end
@@ -314,16 +316,10 @@ local function remove_binding(s,binding)
   local owner=binding.owner
   if owner.bindings[binding.wire]~=binding then return end
   owner.bindings[binding.wire]=nil
-  for i,item in ipairs(s.order) do
-    if item==binding then
-      table.remove(s.order,i)
-      if i<s.cursor then s.cursor=s.cursor-1 end
-      if s.cursor>#s.order then s.cursor=1 end
-      break
-    end
-  end
+  store.ordered_remove(s,binding)
   if not next(owner.bindings) and not next(owner.subscriptions) and s.computers[owner.computer.id]==owner then s.computers[owner.computer.id]=nil end
 end
+local function binding_key(item) return item.owner.computer.id..'/'..item.wire end
 local function binding(c,wire,spend)
   local s=topology_state(); local owner=s.computers[c.id]
   if owner and (owner.computer~=c or owner.run_id~=c.run_id or owner.generation~=c.generation) then
@@ -335,10 +331,7 @@ local function binding(c,wire,spend)
     owner={computer=c,run_id=c.run_id,generation=c.generation,bindings={},subscriptions={}}; s.computers[c.id]=owner
   end
   local item={owner=owner,wire=wire}; owner.bindings[wire]=item
-  local i=#s.order+1; local key=c.id..'/'..wire
-  while i>1 and s.order[i-1].owner.computer.id..'/'..s.order[i-1].wire>key do i=i-1 end
-  if #s.order>0 and i<=s.cursor then s.cursor=s.cursor+1 end
-  table.insert(s.order,i,item)
+  store.ordered_insert(s,item,binding_key)
   return item
 end
 local function retire_interests(c)
@@ -363,7 +356,8 @@ local function topology_subscription(c,sub,adding,spend)
     end
   end
 end
-for _,event in ipairs({'peripheral_attach','peripheral_detach','modem_message','dashboard_click'}) do
+M.topology_subscription=topology_subscription
+for _,event in ipairs({'peripheral_attach','peripheral_detach','dashboard_click'}) do
   runtime.register_subscription_lifecycle(event,topology_subscription)
 end
 registry.register_initializer('topology-interests',function(root)

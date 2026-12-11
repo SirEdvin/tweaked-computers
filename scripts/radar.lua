@@ -44,6 +44,17 @@ function M.state(rec,spend)
   if count~=s.count then errors.raise('E_UNSUPPORTED','invalid modem count; retained') end
   return s
 end
+function M.unindex(rec,ch)
+  local index=registry.get().modem_channels
+  local members=index and index[ch]
+  if members then
+    members[rec.id]=nil
+    if not next(members) then index[ch]=nil end
+  end
+end
+function M.unindex_all(rec)
+  for ch in pairs(rec.modem.channels) do M.unindex(rec,ch) end
+end
 function M.pending(body)
   if not M.supports(body) then return end
   local rec=registry.by_entity(body)
@@ -69,6 +80,7 @@ function M.reconcile(rec,spend)
       if type(diagnostic)~='table' or not diagnostic.code then error(diagnostic,0) end
       rec.modem_diagnostic=diagnostic; rec.powered=false; return
     end
+    M.unindex_all(rec)
     rec.force_index=b.force.index; rec.surface_index=b.surface.index
     rec.generation=rec.generation+1
     registry.get().entities[b.unit_number].generation=rec.generation

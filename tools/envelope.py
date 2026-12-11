@@ -38,7 +38,7 @@ def combined_replacements(package, prefix, native=False):
     source = "local envelope_observer=require('tests.envelope_observer')\n" + package.read(prefix + 'scripts/monitor-presentation.lua').decode()
     probes = {
         'spend(48+r.width); backend.row(c,r,y);': 'spend(48+r.width); backend.row(c,r,y); envelope_observer.prepare();',
-        '      spend(8)\n      if r.row_version then': '      spend(8); envelope_observer.cleanup()\n      if r.row_version then',
+        '      spend(8)\n      local o=r.rows[i];': '      spend(8); envelope_observer.cleanup()\n      local o=r.rows[i];',
         '  spend(work)\n  for i,r in ipairs(job.frames) do': '  envelope_observer.commit(operations,work); spend(work)\n  for i,r in ipairs(job.frames) do',
     }
     for old, new in probes.items():

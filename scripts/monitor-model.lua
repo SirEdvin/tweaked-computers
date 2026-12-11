@@ -55,22 +55,9 @@ end
 function M.cell(m,x,y)
   local r=m.rows[y]; return {byte(r[1],x),HEX[byte(r[2],x)],HEX[byte(r[3],x)]}
 end
--- Retained shape: 'rows' (current), 'cells' (before row presentation) or nil (unsupported).
 function M.shape(m)
   if type(m)~='table' or not errors.integer(m.width,1,M.limits.cells) or not errors.integer(m.height,1,M.limits.cells) then return nil end
   if type(m.rows)=='table' and m.cells==nil then return 'rows' end
-  if type(m.cells)=='table' and m.rows==nil then return 'cells' end
-end
--- Legacy {byte,fg,bg} cells to rows; the caller charges width*height.
-function M.convert(m)
-  local cells,w=m.cells,m.width; local rows={}
-  local t,f,b={},{},{}
-  for y=1,m.height do
-    for x=1,w do local c=cells[(y-1)*w+x]; t[x]=string.char(c[1]); f[x]=DIGIT[c[2]]; b[x]=DIGIT[c[3]] end
-    rows[y]={table.concat(t,'',1,w),table.concat(f,'',1,w),table.concat(b,'',1,w)}
-  end
-  m.rows=rows; m.cells=nil; m.cells_shared=nil; m.rows_shared=nil
-  full_damage(m)
 end
 function M.capture(m,spend)
   spend(80+(m.damage_count or 0)*2)

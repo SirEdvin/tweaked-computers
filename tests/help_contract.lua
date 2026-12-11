@@ -4,6 +4,7 @@ local inventory=require('tests.api_inventory')
 local api_reference=require('scripts.ui.api-reference')
 local M={}
 function M.run()
+  assert(rawget(help,'text')==nil,'combined help was built before first use')
   for _,topic in ipairs(help.topics) do
     assert(topic.blocks and #topic.blocks>1,'every topic needs structured, copyable sections: '..topic.title)
     assert(topic.blocks[1].kind=='heading')
@@ -89,6 +90,7 @@ function M.run()
   end
   assert(mon:find('monitor_touch',1,true) and mon:find('monitor_resize',1,true))
   assert(help.text:find('modem_message',1,true) and help.text:find('signal_changed',1,true))
+  assert(rawget(help,'text')==help.text,'combined help was not cached')
   assert(help.text:find('xpcall',1,true) and help.text:find('Reset Shell',1,true))
   local by_id={}
   for _,topic in ipairs(help.topics) do if topic.id then assert(not by_id[topic.id]); by_id[topic.id]=topic end end

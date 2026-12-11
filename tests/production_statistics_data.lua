@@ -12,8 +12,6 @@ local body=data.raw['constant-combinator'][def.entity_name]
 assert(body.tile_width==1 and body.tile_height==1 and body.minable.result==def.name)
 assert(equal(body.circuit_wire_connection_points,defs.points('production_statistics','network',false)))
 assert(not body.inventory_size and not body.fluid_boxes)
-local power=data.raw['electric-energy-interface'][def.power_name]
-assert(not power.selectable_in_game and not power.minable and power.energy_usage=='0W')
 assert(data.raw.item[def.name].stack_size==50)
 local recipe=data.raw.recipe[def.name]
 assert(recipe.energy_required==2 and recipe.enabled==false)

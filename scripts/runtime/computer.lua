@@ -131,10 +131,10 @@ function M.activate(id,tick,expected_revision)
   return rec.run_id
 end
 local active_fields={source=true,revision=true,api_version=true,compiler_version=true,storage_version=true,handlers=true}
-function M.check_active(rec,legacy)
+function M.check_active(rec)
   local a=rec.active
   if rec.schema_version~=1 or type(a)~='table' or getmetatable(a) or a.api_version~=1
-    or not (a.compiler_version==limits.compiler_version or legacy and a.compiler_version==2)
+    or a.compiler_version~=limits.compiler_version
     or a.storage_version~=limits.storage_version or type(a.source)~='string' or #a.source>limits.source_bytes
     or not errors.integer(a.revision,1,MAX) or type(a.handlers)~='table' or getmetatable(a.handlers)
     or type(rec.run_id)~='string' or #rec.run_id==0 or #rec.run_id>128 then return false end
@@ -162,22 +162,10 @@ function M.migrate(r,tick)
   end
   for _,id in ipairs(r.order) do
     local rec=r.computers[id]
-    if rec and rec.status=='running' then
-      if not M.check_active(rec,true) then
-        M.fault(rec,errors.new('E_UNSUPPORTED','unsupported active source metadata; review and activate saved source; accepted data retained'),tick,true)
-      elseif rec.active.compiler_version~=limits.compiler_version then
-        local ok,ctx=pcall(M.context,rec,tick)
-        if not ok and type(ctx)=='table' and ctx.code=='E_BUSY' then r.runtime_upgrade_pending=true; return false end
-        local plan,problem
-        if ok then plan,problem=compiler.compile(rec.active.source,ctx) end
-        if not plan and problem and problem.code=='E_BUDGET' then r.runtime_upgrade_pending=true; return false end
-        if not plan or not compiler.same_handlers(rec.active.handlers,plan.handlers) then
-          M.fault(rec,errors.new('E_UNSUPPORTED','invalid retained source or exports; review and activate saved source; accepted data retained'),tick,true)
-        else rec.active.compiler_version=limits.compiler_version end
-      end
+    if rec and rec.status=='running' and not M.check_active(rec) then
+      M.fault(rec,errors.new('E_UNSUPPORTED','unsupported active source metadata; review and activate saved source; accepted data retained'),tick,true)
     end
   end
-  r.runtime_upgrade_pending=nil
   return true
 end
 registry.register_initializer('zz-native-runtime',M.migrate)

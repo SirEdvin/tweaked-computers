@@ -10,6 +10,7 @@ import tempfile
 import unittest
 
 import player_docs
+import api_reference
 import api_migration
 from lua_api import public_fields, validate_api_inventory
 from limit_docs import declarations as limit_declarations
@@ -91,6 +92,11 @@ class TypedDocumentationTests(unittest.TestCase):
         self.assertEqual(constant['value'], 'Lua 5.2')
         self.assertIn('Lua 5.2', player_docs.api_markdown(player_docs.api_blocks(constant)))
         self.assertIn('[integer]', self.records['TC.Tuple']['fields'])
+
+    def test_compact_reference_keys_and_escapes(self):
+        self.assertEqual(api_reference.lua({'title': 'a"b', 'end': 'c\\d'}),
+                         r'{[ "end" ]="c\\d",title="a\"b"}')
+        self.assertEqual(api_reference.lua({'a\nb': 'x'}), '{[ [=[\na\nb]=] ]="x"}')
 
     def test_both_projections_preserve_contract_content(self):
         read = self.records['TC.Probe']['fields']['read']

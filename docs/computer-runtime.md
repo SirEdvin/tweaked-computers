@@ -163,9 +163,9 @@ Background discovery and retained bindings never replace current authority. Nati
 
 The active header stores exact source, revision, API/storage/compiler versions
 and declared handler names, not executable functions/generated text. Compiler
-representation is 3. Known compiler-2 headers receive synchronized source validation before scheduler checks, timer advancement, or queue consumption.
-Migration preserves run IDs, active revisions, source, queues, deadlines, and accepted data. It does not execute startup.
-Host-work refusal leaves unvalidated upgrade work pending. Malformed or unknown metadata stays unavailable with source and data retained.
+representation is 3. The runtime does not convert earlier compiler headers or version 1 admission ledgers.
+A supported save keeps run IDs, active revisions, source, queues, deadlines and accepted data.
+The runtime does not execute programs with unsupported metadata. It keeps the source and data for recovery.
 Reconstruction retains identical warm/cold admission. No `on_load` handler runs guest code, mutates queues, changes credits, or recreates startup registrations.
 Public API and storage versions remain 1. The exact active source remains authoritative after later saved-but-unapplied edits.
 Back up the complete save and matching mod archive before changing runtimes. Restore both for rollback, not an in-place downgrade.

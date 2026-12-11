@@ -117,7 +117,7 @@ New built-ins are reserved public/private top-level declaration names, not ordin
 locals/parameters. An older colliding active
 source faults only on synchronized reconstruction, with exact source/state retained.
 Rename it. Select Save. Then select Run.
-Synchronized migration validates supported compiler-2 source before updating its compiler header to 3, without startup replay.
+The runtime requires compiler version 3. It does not convert earlier compiler headers.
 Public API and storage versions remain 1. A colliding old Console root reports named
 `E_UNSUPPORTED` before command effects and retains its graph. Confirm Reset Shell
 only when you are ready to discard scratch values. Nested fields are unaffected.

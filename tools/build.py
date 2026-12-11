@@ -10,7 +10,8 @@ from api_reference import check_freshness
 
 ROOT = Path(__file__).resolve().parents[1]
 TOP = ('info.json', 'data.lua', 'data-final-fixes.lua', 'control.lua', 'settings.lua', 'README.md', 'LICENSE', 'changelog.txt')
-DIRS = ('scripts', 'prototypes', 'locale', 'vendor', 'assets', 'docs', 'examples', 'tests')
+DIRS = ('scripts', 'prototypes', 'locale', 'vendor', 'assets', 'examples')
+TEST_DIRS = ('docs', 'tests')
 CONTRACT_FILES = (
     'openspec/specs/computer-runtime/spec.md',
     'openspec/specs/console-shell/spec.md',
@@ -35,7 +36,7 @@ CONTRACT_FILES = (
     'openspec/specs/speaker-peripheral/spec.md',
 )
 
-def build(destination):
+def build(destination, include_tests=False):
     check_freshness(ROOT)
     info = json.loads((ROOT / 'info.json').read_text())
     prefix = f"{info['name']}_{info['version']}"
@@ -75,14 +76,15 @@ def build(destination):
             raise ValueError(f'missing required package file: {name}')
     files = [ROOT / name for name in TOP]
     files += [ROOT / 'api/README.md', *sorted((ROOT / 'api').rglob('*.d.lua'))]
-    for name in DIRS:
+    dirs = DIRS + TEST_DIRS if include_tests else DIRS
+    for name in dirs:
         directory = ROOT / name
         if directory.exists():
             files += [p for p in directory.rglob('*') if p.is_file() and '__pycache__' not in p.parts and p.suffix not in ('.py', '.pyc')]
 
-    # Ship authoritative source/API contracts too; their relative links remain
-    # valid. Exclude orchestration reports, research caches and agent context.
-    files += [ROOT / name for name in CONTRACT_FILES]
+    # Test archives also carry authoritative OpenSpec contracts for verification harnesses.
+    if include_tests:
+        files += [ROOT / name for name in CONTRACT_FILES]
     for p in files:
         if p.suffix.lower() in ('.exe', '.bat', '.ps1', '.sh', '.py'):
             raise ValueError(f'Mod Portal forbids executable payloads: {p}')
@@ -93,7 +95,7 @@ def build(destination):
         raise ValueError('duplicate package inventory')
     limit_source = (ROOT / 'scripts/runtime/limits.lua').read_text()
     manifest = {'format_version': 1, 'mod': info['name'], 'version': info['version'],
-        'engine': '2.1.23', 'stage': 'alpha-candidate',
+        'engine': '2.1.23', 'stage': 'alpha-candidate', 'include_tests': bool(include_tests),
         'client_verified': False, 'limits_status': 'provisional; work units are not real-time latency guarantees',
         'common_limits': {k: int(v) for k, v in re.findall(r'(\w+)\s*=\s*(\d+)', limit_source)},
         'payload_sha256': dict(sorted(payload.items()))}
@@ -107,11 +109,14 @@ def build(destination):
         entry.compress_type = zipfile.ZIP_DEFLATED
         entry.external_attr = 0o100644 << 16
         archive.writestr(entry, json.dumps(manifest, sort_keys=True, indent=2).encode()+b'\n')
-    result = {'path': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(), 'files': len(files)+1}
+    result = {'path': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+              'files': len(files)+1, 'include_tests': bool(include_tests)}
     print(json.dumps(result))
     return path
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--output', type=Path, required=True)
-    build(ap.parse_args().output)
+    ap.add_argument('--include-tests', action='store_true', help='Include tests/, docs/, and openspec/specs/ for packaged verification harnesses')
+    args = ap.parse_args()
+    build(args.output, include_tests=args.include_tests)

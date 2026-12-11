@@ -205,7 +205,7 @@ a new guest API.
   enforce pinned write-only LuaStyle size aliases and text-only rich-text style use.
   These checks still are not actual graphical widget construction.
 
-Build with `python3 tools/build.py --output <outside-repo-dir>`. Run the existing
+Build with `python3 tools/build.py --include-tests --output <outside-repo-dir>`. Run the existing
 `tools/smoke.py` against the exact ZIP with fixture `tests.editor_workspace`. Then run it with
 `tests.editor_cold --cold`. Use base and Space Age for both fixtures. Do not substitute a checkout source
 loader for the packaged GUI. `tests.integration_engine` and `tests.logic_engine`

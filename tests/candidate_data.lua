@@ -3,13 +3,13 @@ local art=require('assets.sprites')
 local defs=require('scripts.device-definitions')
 local count=0
 for _,kind in ipairs(defs.order) do
-  local def=defs.devices[kind]; local entity=data.raw['electric-energy-interface'][def.name]
+  local def=defs.devices[kind]; local entity=data.raw['constant-combinator'][def.entity_name]
   local item=data.raw['item-with-tags'][def.name] or data.raw.item[def.name]
   assert(item.stack_size==((kind=='computer' or kind=='kv' or kind=='dashboard') and 1 or 50),'public device stack size '..kind)
   assert(item.type==((kind=='computer' or kind=='kv' or kind=='monitor' or kind=='dashboard') and 'item-with-tags' or 'item'))
   assert(entity.icon==art.devices[kind].icon and item.icon==entity.icon)
   for _,direction in ipairs({'north','east','south','west'}) do
-    local images=art.devices[kind][direction]; local layers=entity.pictures[direction].layers
+    local images=art.devices[kind][direction]; local layers=entity.sprites[direction].layers
     assert(#layers==2 and layers[1].filename==images.shadow.filename and layers[1].draw_as_shadow)
     assert(layers[2].filename==images.body.filename and layers[2].scale==0.5)
     for _,state in ipairs({'off','unpowered','powered','fault','blinking'}) do

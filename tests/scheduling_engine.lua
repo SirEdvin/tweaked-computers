@@ -69,61 +69,25 @@ local function snapshot()
     last_dispatch_tick=c.last_dispatch_tick}
 end
 function M.run()
-  local legacy={}; local surface=game.surfaces[1]
-  local body=assert(surface.create_entity{name=defs.devices.kv.name,position={44,8},force='player'})
-  local rec=assert(lifecycle.build(body)); local port=rec.children.network
-  kv.methods.set(nil,rec,nil,game.tick,function() end,'migration','retained')
-  local database=rec.database
-  local foreign=assert(surface.create_entity{name=defs.devices.kv.power_name,position=body.position,force='player'})
-  rec.children.power=foreign
-  assert(not lifecycle.upgrade(rec) and body.valid and port.valid and foreign.valid,'legacy conversion destroyed an unowned electrical helper')
-  assert(rec.database==database and database.entries.migration.value=='retained')
-  rec.children.power=nil; rec.layout_version=99
-  assert(not lifecycle.upgrade(rec) and body.valid and port.valid,'unknown physical layout was converted')
-  rec.layout_version=nil; assert(lifecycle.upgrade(rec) and lifecycle.available(rec) and foreign.valid)
-  assert(rec.database==database and database.entries.migration.value=='retained')
-  rec.physical_version=99; rec.availability_version=nil; registry.bind_child(rec.id,'power',foreign)
-  lifecycle.upgrade_existing()
-  assert(foreign.valid and rec.children.power==foreign and rec.availability_version==nil and not lifecycle.available(rec),'unknown physical record was mutated')
-  rec.physical_version=1; lifecycle.upgrade_existing()
-  assert(not foreign.valid and not rec.children.power and lifecycle.available(rec) and rec.database==database)
-  assert(lifecycle.remove(rec.id,'fixture',true))
+  local surface=game.surfaces[1]; local kv_rec
   for i,kind in ipairs(defs.order) do
     local body=assert(surface.create_entity{name=defs.devices[kind].entity_name,position={i*4,8},force='player'})
     local rec=assert(lifecycle.build(body))
+    if kind=='kv' then kv_rec=rec end
     assert(not rec.children.power,'custom device created an electrical helper: '..kind)
     assert(lifecycle.available(rec),'valid custom device unavailable without electricity: '..kind)
-    local roles={}
     for _,role in ipairs(defs.devices[kind].roles) do
-      roles[role]=lifecycle.endpoint(rec,role)
       assert(lifecycle.connector(rec,role,'red') and lifecycle.connector(rec,role,'green'))
     end
     body.direction=4; assert(not lifecycle.available(rec),'same-event rotation trusted stale availability')
     body.direction=0; assert(lifecycle.available(rec))
     rec.availability_version=99; assert(not lifecycle.available(rec),'unknown availability metadata authorized a device')
+    rec.availability_version=nil; assert(not lifecycle.available(rec),'legacy nil availability authorized a device')
     rec.availability_version=1; assert(lifecycle.available(rec))
-    local power=assert(surface.create_entity{name=defs.devices[kind].power_name,position=body.position,force='player'})
-    local unrelated=assert(surface.create_entity{name=power.name,position=body.position,force='player'})
-    registry.bind_child(rec.id,'power',power); rec.availability_version=nil; rec.powered=false
-    local owned_clone=assert(power.clone{position={body.position.x+8,body.position.y},surface=surface,force='player'})
-    lifecycle.on_cloned{source=power,destination=owned_clone}
-    assert(not owned_clone.valid,'owned obsolete electrical clone survived')
-    legacy[#legacy+1]={rec=rec,body=body,roles=roles,power=power,unrelated=unrelated,
-      database=rec.database,settings=rec.monitor_settings,dashboard=rec.dashboard}
+    rec.layout_version=nil; assert(not lifecycle.available(rec),'legacy nil layout authorized a device')
+    rec.layout_version=2; assert(lifecycle.available(rec))
   end
-  lifecycle.upgrade_existing()
-  for _,saved in ipairs(legacy) do
-    local rec=saved.rec
-    assert(not saved.power.valid and saved.unrelated.valid,'migration did not remove only the owned helper')
-    assert(not rec.children.power and rec.body==saved.body and lifecycle.available(rec))
-    assert(rec.database==saved.database and rec.monitor_settings==saved.settings and rec.dashboard==saved.dashboard)
-    for role,entity in pairs(saved.roles) do assert(lifecycle.endpoint(rec,role)==entity) end
-    local unrelated_clone=assert(saved.unrelated.clone{position={saved.body.position.x+10,saved.body.position.y},surface=surface,force='player'})
-    lifecycle.on_cloned{source=saved.unrelated,destination=unrelated_clone}
-    assert(unrelated_clone.valid,'unrelated electrical clone was deleted'); unrelated_clone.destroy()
-    saved.unrelated.destroy()
-  end
-  assert(#surface.find_entities_filtered{type='item-entity'}==0,'helper migration created item drops')
+  assert(#surface.find_entities_filtered{type='item-entity'}==0,'device placement created item drops')
   local root=registry.get(); local computers=root.computers; local signal_visits=0
   root.computers=setmetatable({},{__index=function(_,id) signal_visits=signal_visits+1; return computers[id] end})
   local sampled,failure=pcall(logic.sample,game.tick,function() end)
@@ -187,7 +151,7 @@ function M.run()
   assert(kv_work==0,'persistent-only databases acquired reclamation discovery work: '..kv_work)
   assert(art_work==0,'settled devices acquired art discovery work: '..art_work)
   local nop=function() end
-  for _,saved in ipairs(legacy) do if saved.rec.kind=='kv' then rec=saved.rec end end
+  local rec=kv_rec
   assert(registry.record(rec.id)==rec and rec.kind=='kv')
   kv.methods.set(nil,rec,nil,game.tick,nop,'future','old')
   kv.methods.expire(nil,rec,nil,game.tick,nop,'future',1000)

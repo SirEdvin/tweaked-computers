@@ -302,7 +302,7 @@
     },
     {
       "path": "scripts/device-definitions.lua",
-      "sha256": "8eec13ab6dda11f0c0ae073e3b5969a73838aed9191dadd8795a256ebdcc3ddb"
+      "sha256": "8e549fa36285167f0fc19921bd180e036efd065be28f93338946755221521dd6"
     }
   ],
   "deferred": [

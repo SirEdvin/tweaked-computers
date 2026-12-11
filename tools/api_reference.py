@@ -20,16 +20,34 @@ PAGES = {
 }
 
 
+LUA_KEYWORDS = frozenset({
+    'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function',
+    'goto', 'if', 'in', 'local', 'nil', 'not', 'or', 'repeat', 'return',
+    'then', 'true', 'until', 'while',
+})
+LUA_IDENT = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
+
+
+def lua_str(value):
+    if '\n' not in value and '\r' not in value and '\0' not in value:
+        return '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    eq = '='
+    while ']' + eq + ']' in value:
+        eq += '='
+    return '[' + eq + '[\n' + value + ']' + eq + ']'
+
+
 def lua(value):
     if isinstance(value, str):
-        eq = '='
-        while ']' + eq + ']' in value:
-            eq += '='
-        return '[' + eq + '[\n' + value + ']' + eq + ']'
+        return lua_str(value)
     if isinstance(value, list):
-        return '{\n' + ',\n'.join(lua(v) for v in value) + '\n}'
+        return '{' + ','.join(lua(v) for v in value) + '}'
     if isinstance(value, dict):
-        return '{\n' + ',\n'.join('[ ' + lua(k) + ' ]=' + lua(v) for k, v in sorted(value.items())) + '\n}'
+        items = []
+        for k, v in sorted(value.items()):
+            key = k if LUA_IDENT.fullmatch(k) and k not in LUA_KEYWORDS else '[ ' + lua_str(k) + ' ]'
+            items.append(key + '=' + lua(v))
+        return '{' + ','.join(items) + '}'
     raise ValueError('unsupported native documentation value: ' + type(value).__name__)
 
 

@@ -13,13 +13,47 @@ local M={methods={}}
 local limits={channel_min=0,channel_max=65535,open_channels=128,
   message_bytes=4096,message_nodes=256,message_depth=8,routing_candidates=64,
   deliveries_per_transmit=8,transmits_per_computer_tick=2,transmits_per_tick=16}
-local function arity(n,want) if n~=want then errors.raise('E_ARGUMENT','unexpected argument count; use dot calls') end end
+local arity=require('scripts.runtime.validate').arity
 local function channel(value)
   if type(value)~='number' then errors.raise('E_ARGUMENT','numeric channel required') end
   if not errors.integer(value,0,65535) then errors.raise('E_RANGE','channel must be an integer from 0 to 65535') end
   return value
 end
 local function state(rec,spend) return radar.state(rec,spend) end
+local function index_channel(index,id,ch)
+  local members=index[ch]
+  if not members then members={}; index[ch]=members end
+  members[id]=true
+end
+local function subscribed(c,except)
+  for _,sub in pairs(c.subscriptions) do
+    if sub~=except and type(sub)=='table' and sub.event_name=='modem_message' then return true end
+  end
+end
+local function noop() end
+registry.register_initializer('modem-routing',function(root)
+  -- Rebuild both derived sets together, only at synchronized initialization.
+  local subscribers,channels={},{}
+  for id,c in pairs(root.computers) do
+    if c.status=='running' and type(c.subscriptions)=='table' and subscribed(c) then subscribers[id]=true end
+  end
+  for id,r in pairs(root.devices) do
+    if r.native_carrier=='radar' then
+      local ok,s=pcall(state,r,noop)
+      if ok then for ch in pairs(s.channels) do index_channel(channels,id,ch) end
+      else r.modem_diagnostic=s end
+    end
+  end
+  root.modem_subscribers,root.modem_channels=subscribers,channels
+end)
+runtime.register_subscription_lifecycle('modem_message',function(c,sub,adding,spend)
+  peripheral.topology_subscription(c,sub,adding,spend)
+  registry.get().modem_subscribers[c.id]=adding or subscribed(c,sub)
+end)
+registry.register_cleanup('modem-routing',function(rec,run,reason,removing)
+  if rec.kind=='computer' then registry.get().modem_subscribers[rec.id]=nil
+  elseif removing and rec.native_carrier=='radar' then radar.unindex_all(rec) end
+end)
 function M.methods.getLimits(c,r,w,t,spend,...)
   arity(select('#',...),0)
   local result={}; for k,v in pairs(limits) do result[k]=v end
@@ -34,6 +68,7 @@ function M.methods.open(c,r,w,t,spend,...)
   arity(select('#',...),1); local ch=channel(...); local s=state(r,spend)
   if s.channels[ch] then return end
   if s.count==limits.open_channels then errors.raise('E_CAPACITY','open modem channel capacity reached') end
+  index_channel(registry.get().modem_channels,r.id,ch)
   s.channels[ch]=true; s.count=s.count+1
 end
 function M.methods.isOpen(c,r,w,t,spend,...)
@@ -41,10 +76,11 @@ function M.methods.isOpen(c,r,w,t,spend,...)
 end
 function M.methods.close(c,r,w,t,spend,...)
   arity(select('#',...),1); local ch=channel(...); local s=state(r,spend)
-  if s.channels[ch] then s.channels[ch]=nil; s.count=s.count-1 end
+  if s.channels[ch] then radar.unindex(r,ch); s.channels[ch]=nil; s.count=s.count-1 end
 end
 function M.methods.closeAll(c,r,w,t,spend,...)
-  arity(select('#',...),0); local s=state(r,spend); s.channels={}; s.count=0
+  arity(select('#',...),0); local s=state(r,spend)
+  radar.unindex_all(r); s.channels={}; s.count=0
 end
 local function payload(value,spend)
   if value==nil then return nil end
@@ -80,9 +116,9 @@ local function ledger(root,tick,spend)
   if s.tick~=tick then s.tick=tick; s.total=0; s.computers={} end
   return s
 end
-local function eligible(sender,receiver)
+local function in_scope(sender,receiver)
   return receiver.native_carrier=='radar' and sender.id~=receiver.id
-    and sender.force_index==receiver.force_index and radar.available(receiver)
+    and sender.force_index==receiver.force_index
     and (sender.surface_index==receiver.surface_index
       or sender.modem_tier=='interplanetary' and receiver.modem_tier=='interplanetary' and script.active_mods['space-age'])
 end
@@ -97,14 +133,21 @@ function M.methods.transmit(c,r,w,t,spend,...)
   spend(#root.order*8+1)
   local candidates={}; local count=0
   local computers={}
-  for _,rec in pairs(root.computers) do
-    if rec.status=='running' and rec.force_index==r.force_index
-      and (rec.surface_index==r.surface_index or r.modem_tier=='interplanetary' and script.active_mods['space-age'])
-      and lifecycle.available(rec) then
-      for _,sub in pairs(rec.subscriptions) do
-        spend(4)
-        if sub.event_name=='modem_message' then computers[#computers+1]=rec; break end
-      end
+  local members=root.modem_channels[ch]
+  local surfaces={}
+  -- Only retained scope here. Never poll disconnected radars for live authority.
+  if members and next(root.modem_subscribers) then
+    for id in pairs(members) do
+      spend(4)
+      local receiver=root.devices[id]
+      if receiver and in_scope(r,receiver) then surfaces[receiver.surface_index]=true end
+    end
+  end
+  if next(surfaces) then
+    for id in pairs(root.modem_subscribers) do
+      local rec=root.computers[id]
+      if rec and rec.status=='running' and rec.force_index==r.force_index
+        and surfaces[rec.surface_index] and lifecycle.available(rec) then computers[#computers+1]=rec end
     end
   end
   spend(#computers*16+1); table.sort(computers,function(a,b) return a.id<b.id end)
@@ -115,8 +158,8 @@ function M.methods.transmit(c,r,w,t,spend,...)
     for _,wire in ipairs({'red','green'}) do
       local inventory=peripheral.inventory(computer,wire,spend)
       for id in pairs(inventory) do
-        local rec=registry.record(id)
-        if rec and eligible(r,rec) and state(rec,spend).channels[ch] then
+        local rec=members[id] and registry.record(id)
+        if rec and in_scope(r,rec) and radar.available(rec) and state(rec,spend).channels[ch] then
           if not candidates[id] then
             count=count+1
             if count>limits.routing_candidates then errors.raise('E_LIMIT','modem routing candidate limit exceeded') end
