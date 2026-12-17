@@ -9,11 +9,11 @@ Source: public `api/` declarations. [All public types and globals](../types.md).
 
 ### TC.Event
 
-This union includes all supported scheduled guest event shapes and the inert legacy power event.
+This union includes all supported scheduled guest events.
 Register by handler name, not by persisting a function value.
 
 ```text
-TC.StartEvent|TC.TimerEvent|TC.PeripheralAttach|TC.PeripheralDetach|TC.PowerRestored|TC.MonitorResize|TC.MonitorTouch|TC.SignalChanged|TC.DashboardClick|TC.ModemMessage
+TC.StartEvent|TC.TimerEvent|TC.PeripheralAttach|TC.PeripheralDetach|TC.MonitorResize|TC.MonitorTouch|TC.SignalChanged|TC.DashboardClick|TC.ModemMessage
 ```
 
 ## Referenced types
@@ -24,7 +24,6 @@ TC.StartEvent|TC.TimerEvent|TC.PeripheralAttach|TC.PeripheralDetach|TC.PowerRest
 - [TC.MonitorTouch](TC.MonitorTouch.md#symbol-TC.MonitorTouch)
 - [TC.PeripheralAttach](TC.PeripheralAttach.md#symbol-TC.PeripheralAttach)
 - [TC.PeripheralDetach](TC.PeripheralDetach.md#symbol-TC.PeripheralDetach)
-- [TC.PowerRestored](TC.PowerRestored.md#symbol-TC.PowerRestored)
 - [TC.SignalChanged](TC.SignalChanged.md#symbol-TC.SignalChanged)
 - [TC.StartEvent](TC.StartEvent.md#symbol-TC.StartEvent)
 - [TC.TimerEvent](TC.TimerEvent.md#symbol-TC.TimerEvent)

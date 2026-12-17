@@ -116,7 +116,7 @@ function M.on_tick(event)
     if not rec.powered or not rec.state.samples then return end
     assert(not rec.shell,'old-save shell initialized before action')
     open(rec)
-    submit('a={}; b=a; rawset(a,"self",a); rawset(a,"value",false); print(_VERSION,false,nil,3); p=peripheral.wrap("'..f.db..'","red"); get=p.get; opt=p.coldOptional; other=peripheral.wrap("'..f.db..'","red"); fake={name="'..f.db..'",wire="red",kind="kv",generation=1}; p.set("once","one"); computer.setState("effects",(computer.getState("effects") or 0)+1)')
+    submit('a={}; b=a; '..string.rep('long',30)..'=a; for i=1,100 do print() end; rawset(a,"self",a); rawset(a,"value",false); print(_VERSION,false,nil,3); p=peripheral.wrap("'..f.db..'","red"); get=p.get; opt=p.coldOptional; other=peripheral.wrap("'..f.db..'","red"); fake={name="'..f.db..'",wire="red",kind="kv",generation=1}; p.set("once","one"); computer.setState("effects",(computer.getState("effects") or 0)+1)')
     f.phase='assigned'
     return
   elseif f.phase=='assigned' then
@@ -125,7 +125,7 @@ function M.on_tick(event)
     if shell.waiting(rec) then return end
     assert(not rec.shell.diagnostic,rec.shell.diagnostic and rec.shell.diagnostic.message)
     assert(rec.state.effects==1 and rec.status=='running')
-    submit('assert(rawequal(a,b) and rawequal(rawget(a,"self"),a) and rawget(a,"value")==false and get==p.get and opt==p.coldOptional and p~=other and get("once")=="one"); assert(not pcall(peripheral.getName,fake)); rawset(b,"value",9); computer.setState("pending",(computer.getState("pending") or 0)+1)')
+    submit('assert('..string.rep('long',30)..'==a); assert(rawequal(a,b) and rawequal(rawget(a,"self"),a) and rawget(a,"value")==false and get==p.get and opt==p.coldOptional and p~=other and get("once")=="one"); assert(not pcall(peripheral.getName,fake)); rawset(b,"value",9); computer.setState("pending",(computer.getState("pending") or 0)+1)')
     submit('assert(a.value==9); print(false,nil,3)')
     f.phase='preparing'; return
   elseif f.phase=='preparing' then

@@ -76,24 +76,17 @@ admission failures. Retry in another named event.
 
 | Limit | Value |
 | --- | ---: |
-| `keys` | 128 |
-| `bytes` (sum of keys + string values + hash fields/values) | 16384 |
-| `key_bytes` (also each hash field) | 256 |
-| `value_bytes` | 8192 |
-| `hash_fields` (per hash) | 128 |
-| `hash_bytes` (sum of one hash's fields/values) | 8192 |
-| `total_hash_fields` (whole database) | 256 |
+| `bytes` (live content and metadata) | 16384 |
 | `command_arguments` | 128 |
 | `peripheral_call_bytes` | 65536 |
-| `peripheral_call_entries` | 4096 |
 | `snapshot_bytes` (separate accounted structure reservation) | 65536 |
 | `reclaim_keys_per_device` | 8 |
 | `reclaim_devices_per_tick` | 2 |
 
-These are initial alpha tuning, not measured graphical latency or a frozen
-aggregate factory envelope. The whole sandbox's work/allocation limits still
-apply to sequences of calls and defensive readback. The separate hash-byte cap
-leaves room for full hash readback under the unchanged sandbox allocation cap.
+Each key uses 32 bytes for metadata, including a possible deadline.
+Each hash uses 16 more bytes and 24 bytes per field.
+The database also counts the lengths of keys, fields and values.
+The host checks API work and call bytes separately.
 There is no implicit unlimited capacity or automatic truncation on load.
 
 The reserved snapshot accounting is content plus at most 80 units per key,
@@ -125,7 +118,7 @@ Destruction intentionally destroys this database.
 
 Unknown/malformed snapshots are rejected before publication. Import checks
 header/schema, bounded dense arrays, unique keys/fields, exact string/type and
-integer deadline domains, content/field limits and metadata space. Failed
+integer deadline domains, live content bytes and metadata space. Failed
 placement removes staged ownership and refunds the original tagged item. No
 malformed item is silently normalized into an empty database. Unsupported retained
 database headers preserve recovery data and disable mining instead of resetting

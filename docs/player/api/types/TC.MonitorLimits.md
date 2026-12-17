@@ -45,14 +45,6 @@ Byte allowance for ordinary peripheral call transport and accounting. Default: 6
 integer
 ```
 
-### peripheral_call_entries
-
-Entry allowance for ordinary peripheral call transport. Default: 4096.
-
-```text
-integer
-```
-
 ### render_cells_per_tick
 
 Row allowance per tick for presentation preparation and retirement. The name is historical. Default: 1024.

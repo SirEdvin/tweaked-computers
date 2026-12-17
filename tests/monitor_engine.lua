@@ -247,13 +247,19 @@ function M.run()
   game=original_game; if not ok then error(err,0) end
   monitor.deliver(job,display,c,game.tick,nop,player)
   assert(#c.queue==1 and c.queue[1].event.x==1 and #c.queue[1].event.wires==2 and c.queue[1].event.wire=='red')
+  while #c.queue<limits.event_queue_entries do assert(runtime.enqueue(c,'touch',{name='monitor_touch'},game.tick)) end
+  assert(monitor.deliver(job,display,c,game.tick,nop,player))
+  assert(c.loss.totals.monitor_touch.entries==1 and c.status=='running')
   registry.get().monitors.touches={}; c.queue={}; c.queue_bytes=0
   guest(c,"local m=peripheral.find('monitor','red'); m.setTextScale(2)")
   local ms=registry.get().monitors
   assert(#ms.resize_order==1 and ms.resize_order[1]==display.id)
   local pending_resize=ms.resizes[display.id]
-  registry.get().monitor_recipients=nil; ms.notification_version=nil; ms.resize_order=nil
-  registry.initialize()
+  local order=ms.resize_order
+  ms.notification_version=nil; ms.resize_order=nil
+  assert(not pcall(registry.reconfigure) and not ms.notification_version and not ms.resize_order)
+  ms.notification_version=1; ms.resize_order=order
+  registry.reconfigure()
   assert(ms.resizes[display.id]==pending_resize and #ms.resize_order==1 and ms.resize_order[1]==display.id)
   recipients=registry.get().monitor_recipients
   assert(#recipients.monitor_resize.order==1 and recipients.monitor_resize.order[1].subscriptions[resize_sub]==c.subscriptions[resize_sub])
@@ -262,6 +268,12 @@ function M.run()
   monitor.notifications(game.tick,nop)
   assert(#c.queue==1 and c.queue[1].event.width==display.model.width and c.queue[1].event.height==display.model.height)
   guest(c,"local m=peripheral.find('monitor','red'); m.setTextScale(2)"); monitor.notifications(game.tick,nop)
+  local prior=c.queue[1].event; local bytes=c.queue_bytes
+  local padding=runtime.prepare_event(c,'touch',{name='monitor_touch',text=''},game.tick)
+  assert(runtime.enqueue(c,'touch',{name='monitor_touch',text=string.rep('a',limits.event_queue_bytes-bytes-padding.bytes)},game.tick))
+  assert(not c.loss.totals.monitor_resize and c.queue_bytes==limits.event_queue_bytes)
+  assert(monitor.deliver({payload={peripheral=display.id,reason='larger geometry update',width=99,height=98,mode='terminal'}},display,c,game.tick,nop))
+  assert(c.loss.totals.monitor_resize.bytes==1 and c.queue[1].event==prior and c.queue[1].bytes==bytes and c.status=='running')
   c.queue={}; c.queue_bytes=0
   assert(#ms.resize_order==0 and not next(ms.resizes))
   local notification_work=0
@@ -273,7 +285,7 @@ function M.run()
   recipients.version=version
   assert(runtime.unsubscribe(c,resize_sub,nop) and #recipients.monitor_resize.order==0)
   assert(runtime.unsubscribe(c,touch_sub,nop) and #recipients.monitor_touch.order==0)
-  report('monitor-recipient-membership-cancellation-migration-unsupported-and-zero-idle-work')
+  report('monitor-recipient-membership-cancellation-reload-unsupported-and-zero-idle-work')
   report('mock-world-activation-with-authentic-deduplicated-channel-events-and-resize')
   -- Maximum physical rectangle, all 256 literal byte slots, mixed-revision sweep.
   local maximum={}

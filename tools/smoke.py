@@ -141,8 +141,10 @@ def main():
             if not args.cold:
                 ap.error('--upgrade-fixture requires --cold')
             control += 'script.on_configuration_changed(test.on_configuration_changed)\n'
+        if args.fixture == 'tests.recovery_engine' and not args.production_context:
+            ap.error('recovery requires --production-context --cold')
         if args.production_context:
-            if args.fixture not in ('tests.scheduling_engine', 'tests.scheduling_idle_engine', 'tests.dashboard_lifecycle_engine', 'tests.dashboard_engine', 'tests.dashboard_dependency_engine', 'tests.monitor_state_idle', 'tests.monitor_state_pending', 'tests.monitor_demand_engine', 'tests.production_statistics_timing_engine', 'tests.production_statistics_large_engine', 'tests.production_statistics_engine', 'tests.factoriopedia_large_engine', 'tests.factoriopedia_engine', 'tests.native_circuit_engine', 'tests.reference_tutorials_engine', 'tests.peripheral_inspector_engine', 'tests.speaker_competition_engine', 'tests.speaker_engine', 'tests.speaker_client_engine', 'tests.modem_competition_engine', 'tests.radar_engine', 'tests.modem_engine', 'tests.monitor_state_waiting', 'tests.monitor_state_preparing', 'tests.monitor_state_ready', 'tests.monitor_state_retiring', 'tests.logic_recipe_engine', 'tests.recipe_searcher_engine', 'tests.shell_cold', 'tests.lifecycle_engine', 'tests.integration_engine', 'tests.redesign_engine', 'tests.monitor_feedback_engine', 'tests.monitor_budget_engine', 'tests.monitor_presentation_engine', 'tests.monitor_plot_baseline_engine', 'tests.runtime_budget_engine', 'tests.monitor_animation_engine') or not args.cold:
+            if args.fixture not in ('tests.recovery_engine', 'tests.scheduling_engine', 'tests.scheduling_idle_engine', 'tests.dashboard_lifecycle_engine', 'tests.dashboard_engine', 'tests.dashboard_dependency_engine', 'tests.monitor_state_idle', 'tests.monitor_state_pending', 'tests.monitor_demand_engine', 'tests.production_statistics_timing_engine', 'tests.production_statistics_large_engine', 'tests.production_statistics_engine', 'tests.factoriopedia_large_engine', 'tests.factoriopedia_engine', 'tests.native_circuit_engine', 'tests.reference_tutorials_engine', 'tests.peripheral_inspector_engine', 'tests.speaker_competition_engine', 'tests.speaker_engine', 'tests.speaker_client_engine', 'tests.modem_competition_engine', 'tests.radar_engine', 'tests.modem_engine', 'tests.monitor_state_waiting', 'tests.monitor_state_preparing', 'tests.monitor_state_ready', 'tests.monitor_state_retiring', 'tests.logic_recipe_engine', 'tests.recipe_searcher_engine', 'tests.shell_cold', 'tests.lifecycle_engine', 'tests.integration_engine', 'tests.redesign_engine', 'tests.monitor_feedback_engine', 'tests.monitor_budget_engine', 'tests.monitor_presentation_engine', 'tests.monitor_plot_baseline_engine', 'tests.runtime_budget_engine', 'tests.monitor_animation_engine') or not args.cold:
                 ap.error('--production-context requires a fixed supported fixture and --cold')
             control = '-- Native lifecycle fixture runs once in production context.\n'
             (fixture / 'settings.lua').write_text("data:extend{{type='string-setting',name='tc-smoke-production-fixture',setting_type='startup',default_value="+json.dumps(args.fixture)+",allowed_values={"+json.dumps(args.fixture)+"}}}\n")
@@ -172,6 +174,27 @@ def main():
             print(result.stdout)
             raise SystemExit(1)
         if args.cold:
+            if args.fixture == 'tests.recovery_engine':
+                phases = []
+                source = folder / 'smoke.zip'
+                for name, enabled, marker in [('suspend', 'true', 'TC_SUSPENDED_OK'),
+                                               ('suspend-again', 'true', 'TC_RESAVED_OK'),
+                                               ('resume', 'false', 'TC_COLD_OK')]:
+                    # Change the startup setting only in the companion, never in the tested ZIP.
+                    (fixture / 'settings-final-fixes.lua').write_text(
+                        "local s=data.raw['bool-setting']['tc-recovery-mode']\n"
+                        f's.hidden=true; s.forced_value={enabled}\n')
+                    copied = write / 'saves' / (name + '-input.zip')
+                    shutil.copy2(source, copied)
+                    snapshot = write / 'saves' / (name + '.zip') if enabled == 'true' else None
+                    phases.append(cold_phase(args.factorio,cfg,mods,copied,folder,name,marker,snapshot,
+                                             timeout=args.cold_timeout or 90))
+                    if snapshot:
+                        phases[-1]['snapshot_sha256'] = hashlib.sha256(snapshot.read_bytes()).hexdigest()
+                        source = snapshot
+                summary['cases'][-1]['cold_phases'] = phases
+                (args.output / 'summary.json').write_text(json.dumps(summary,indent=2)+'\n')
+                continue
             snapshot = write / 'saves/tc03-snapshot.zip'
             phases = [cold_phase(args.factorio,cfg,mods,folder/'smoke.zip',folder,'cold-first','TC_COLD_SNAPSHOT_REQUESTED',snapshot,timeout=args.cold_timeout or 90)]
             ordinary_save = write / 'saves/tc-cold-ordinary.zip'

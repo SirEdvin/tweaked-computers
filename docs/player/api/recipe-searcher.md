@@ -26,7 +26,7 @@ Queries never unlock recipes, configure machines, or reserve, consume or produce
 Only separate state limits can admit returned Data for saving.
 Snapshot success is not permission to persist a facade or a guarantee of storage capacity.
 
-All complete results obey Data string, table, node, depth and byte rules, shared host-work limits, and recipe_search_results.
+Complete results must fit aggregate Data bytes, depth, invocation work and recipe_search_results.
 The method returns no prefix, count, cursor or pagination.
 Unexpected native fields or fields that cannot be represented cause E_UNSUPPORTED; they do not silently disappear.
 Native failures or a missing force recipe cause E_ENGINE, never invented enabled values.
@@ -51,7 +51,7 @@ A caller can combine and deduplicate separate exact-category searches.
 But one category can itself exceed 50 results or other budgets.
 There is no same-tick retry guarantee.
 Wrong types, wrong arity or empty names cause E_ARGUMENT.
-Overlong strings or results cause E_LIMIT.
+Excess call or result bytes cause E_LIMIT.
 Fatal E_BUDGET remains noncatchable, and spent credits do not renew.
 
 ```text
@@ -64,7 +64,7 @@ product_type: TC.ProductType
 Required exact item or fluid namespace.
 
 product_name: string
-Nonempty exact installed prototype name within string_bytes.
+Nonempty exact installed prototype name within the call byte allowance.
 
 category (optional): string
 Exact registered recipe category. Omission or nil selects all categories.

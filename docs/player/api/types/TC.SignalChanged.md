@@ -10,12 +10,12 @@ Source: public `api/` declarations. [All public types and globals](../types.md).
 ### TC.SignalChanged
 
 This event delivers a named Logic subscription.
-The previous field gives the last successfully admitted sample or registration
+The previous field gives the last sample, including after a dropped delivery, or the registration
 baseline, not the last callback that ran.
 Changes compare effective identities, counts and connectivity, not ordering or
 explicit defaults. Connectivity-only changes can have an empty changes array.
 
-The host reads each watched physical input/color once per simulation tick.
+Outside recovery, one observation per watched input and color serves all subscribers each tick.
 Isolated subscriptions share this observation. Direct reads remain fresh.
 Native circuit observations show the engine's update state.
 They do not guarantee same-tick feedback.
@@ -98,7 +98,7 @@ TC.InputConnectivity
 
 ### resync
 
-Current-input resynchronization after physical unavailability or supported legacy upgrade. This is never replay or an electrical-cycle notification.
+Current observation after physical unavailability or recovery, not a replay or electrical notification.
 
 ```text
 boolean

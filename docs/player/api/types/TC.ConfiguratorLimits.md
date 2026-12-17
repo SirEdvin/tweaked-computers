@@ -23,14 +23,6 @@ Maximum accounting bytes in a normalized configuration. Default: 16384.
 integer
 ```
 
-### configuration_nodes
-
-Maximum nodes in a normalized configuration. Default: 4096.
-
-```text
-integer
-```
-
 ### patch_fields
 
 Maximum fields in one Configurator patch. Default: 32.

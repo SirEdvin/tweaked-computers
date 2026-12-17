@@ -37,7 +37,7 @@ local function guest(c,body)
   local source='function start(event) '..body..' end'
   local ctx=admission.context(admission.new(),c.id,game.tick)
   local plan,e=compiler.compile(source,ctx); assert(plan,e and e.message)
-  c.active={source=source,revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=1,handlers=plan.handlers}
+  c.active={source=source,revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=limits.storage_version,handlers=plan.handlers}
   c.status='running'; c.run_id=c.run_id or c.id..'/fixture'
   local ok,problem=compiler.run(plan,'start',{name='start'},function(g) return runtime.services(c,game.tick,g) end,ctx)
   assert(ok,problem and (problem.code..': '..problem.message))

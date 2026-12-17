@@ -430,17 +430,19 @@ end
 
 ## function-program
 
-Place a computer. Electricity, peripherals, and wires are not necessary. In an empty Editor draft, choose Insert starter or paste this complete document. Select Validate. Select Save. Select Run. Insertion and validation do not save or execute code. The first dispatch immediately calls `sample()` and logs its result in Console. The explicit `samples` state increases once. It increases again at the first 60-tick timer deadline. Private `increment` is declared before use and is not exported. `sample` is visible before its declaration. Registration uses its string name, not its function value. Each callback has new locals and functions. Apply keeps the explicit count. An ordinary reload does not replay `start`. The live Console cannot call these functions.
+Place a computer. Electricity, peripherals, and wires are not necessary. In an empty Editor draft, choose Insert starter or paste this complete document. Select Validate. Select Save. Select Run. Insertion and validation do not save or execute code. The first dispatch immediately calls `sample()` and logs its result in Console. The explicit `samples` state increases once. It increases again at the first 60-tick timer deadline. Private `increment` is declared before use and is not exported. `sample` is visible before its declaration. Registration uses its string name, not its function value. The local `config` table contains a literal interval. Each callback has new configuration, locals and functions. Direct calls share these values within the callback. Apply keeps the explicit count. An ordinary reload does not replay `start`. The live Console cannot call these functions.
 
 ```lua
 local function increment(value)
   return value + 1
 end
 
+local config = {interval = 60}
+
 function start(event)
   local total = sample()
   print("Initial sample count:", total)
-  computer.every(60, "sample")
+  computer.every(config.interval, "sample")
 end
 
 function sample(event)
@@ -1105,7 +1107,7 @@ function start(event)
 end
 ```
 
-### function-program
+### retained-function-program
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.

@@ -87,7 +87,8 @@ function M.run()
     local old=rec.database; err('E_ARGUMENT',function() command(rec,name,0,table.unpack(args)) end); assert(rec.database==old)
   end
   for _,v in ipairs({123,true,{},function() end}) do err('E_ARGUMENT',function() command(rec,'set',0,'x',v) end) end
-  err('E_LIMIT',function() command(rec,'get',0,string.rep('x',257)) end)
+  local long=string.rep('x',257)..'\0'; command(rec,'set',0,long,'ok'); assert(command(rec,'get',0,long)=='ok')
+  err('E_LIMIT',function() command(rec,'get',0,string.rep('x',limits.peripheral_call_bytes+1)) end)
   command(rec,'set',0,'s','v'); command(rec,'hset',0,'h','f','v')
   for name,args in pairs({get={'h'},hget={'s','f'},hset={'s','f','v'},hdel={'s','f'},hexists={'s','f'},hgetall={'s'},hlen={'s'}}) do
     local old=rec.database; err('E_WRONGTYPE',function() command(rec,name,0,table.unpack(args)) end); assert(rec.database==old)
@@ -117,25 +118,24 @@ function M.run()
   assert(rec.database==old)
   local read=command(rec,'hgetall',0,'a'); read.f='bad'; assert(command(rec,'hget',0,'a','f')=='old')
   rec.database=kv.import{version=1,entries={}}
-  command(rec,'set',0,'',string.rep('x',8192)); command(rec,'set',0,'k',string.rep('y',8191))
+  command(rec,'set',0,'',string.rep('x',8192)); command(rec,'set',0,'k',string.rep('y',8127))
   assert(rec.database.bytes==16384)
   old=rec.database; err('E_CAPACITY',function() command(rec,'set',0,'new','x') end); assert(rec.database==old)
   command(rec,'expire',0,'',1); command(rec,'expire',0,'k',1)
   assert(command(rec,'get',60,'')==nil and #rec.database.order==2)
-  command(rec,'set',60,'new','x'); assert(#rec.database.order==1 and rec.database.bytes==4)
+  command(rec,'set',60,'new','x'); assert(#rec.database.order==1 and rec.database.bytes==36)
   report('atomic-capacity-work-refusal-defensive-hash-and-expired-unreclaimed-capacity')
   rec.database=kv.import{version=1,entries={}}
-  for i=1,128 do command(rec,'set',0,tostring(i),''); command(rec,'expire',0,tostring(i),1) end
-  old=rec.database; err('E_CAPACITY',function() command(rec,'set',0,'129','') end); assert(rec.database==old)
-  kv.reclaim(rec,60,nop); assert(#rec.database.order==120 and command(rec,'exists',60,'100')==0)
+  for i=1,129 do command(rec,'set',0,tostring(i),''); command(rec,'expire',0,tostring(i),1) end
+  kv.reclaim(rec,60,nop); assert(#rec.database.order==121 and command(rec,'exists',60,'100')==0)
   while #rec.database.order>0 do kv.reclaim(rec,60,nop) end
   assert(rec.database.bytes==0 and rec.database.fields==0)
-  for _,k in ipairs({'a','b'}) do for i=1,128 do command(rec,'hset',0,k,tostring(i),'') end end
-  old=rec.database; err('E_CAPACITY',function() command(rec,'hset',0,'c','field','') end); assert(rec.database==old)
-  err('E_CAPACITY',function() command(rec,'hset',0,'a','extra','') end)
-  report('key-and-field-capacity-and-bounded-eight-key-reclamation')
+  for _,k in ipairs({'a','b'}) do for i=1,150 do command(rec,'hset',0,k,tostring(i),'') end end
+  old=rec.database; local all=command(rec,'hgetall',0,'a')
+  for i=1,150 do assert(all[tostring(i)]=='') end
+  report('aggregate-key-and-field-capacity-and-bounded-eight-key-reclamation')
   local snap=kv.snapshot(rec,0); local restored=kv.import(snap)
-  assert(restored.bytes==rec.database.bytes and restored.fields==256)
+  assert(restored.bytes==rec.database.bytes and restored.fields==300)
   snap.entries[1].fields[1].value='mutated'; assert(command(rec,'hget',0,'a','1')=='')
   for _,bad in ipairs({{version=2,entries={}}, {version=1,entries={[2]={key='a',type='string',value='a'}}},
     {version=1,entries={{key='a',type='string',value='a'},{key='a',type='string',value='b'}}},
@@ -160,7 +160,7 @@ function M.run()
   report('snapshot-copy-reserved-metadata-and-malformed-duplicate-cycle-function-refusal')
   -- Full accepted content across many entries maximizes meaningful metadata.
   rec.database=kv.import{version=1,entries={}}
-  for i=1,128 do local k=tostring(i); command(rec,'set',game.tick,k,string.rep('\0',128-#k)) end
+  for i=1,128 do local k=tostring(i); command(rec,'set',game.tick,k,string.rep('\0',96-#k)) end
   assert(rec.database.bytes==16384)
   command(rec,'expire',game.tick,'1',2)
   local mined=mine_event(rec,defines.events.on_player_mined_entity)
@@ -197,10 +197,15 @@ function M.run()
     ok,e=pcall(d.hset,'guest','f','v'); assert(not ok and e.code=='E_WRONGTYPE')
     local limit=d.getLimits(); assert(limit.bytes==16384); limit.bytes=1; assert(d.getLimits().bytes==16384)]])
   rec.database=kv.import{version=1,entries={}}
-  command(rec,'hset',0,'max','',''..string.rep('x',8192))
-  guest(c,[[local d=peripheral.find('kv_database','red'); local h=d.hgetall('max'); assert(string.len(h[''])==8192)]])
-  local maximum=rec.database
-  err('E_CAPACITY',function() command(rec,'hset',0,'max','another','') end); assert(rec.database==maximum)
+  local value=string.rep('x',16309)
+  command(rec,'hset',0,'max','',value); command(rec,'expire',0,'max',10)
+  guest(c,[[local d=peripheral.find('kv_database','red'); local h=d.hgetall('max'); assert(string.len(h[''])==16309)]])
+  local maximum=rec.database; assert(maximum.bytes==16384 and kv.inspect(rec,0,nop).entries[1].fields[1].value==value)
+  err('E_CAPACITY',function() command(rec,'hset',0,'max','',value..'x') end)
+  err('E_CAPACITY',function() command(rec,'hset',0,'max','another','') end)
+  assert(rec.database==maximum and command(rec,'ttl',0,'max')==10)
+  rec.database=kv.import(kv.snapshot(rec,0)); assert(command(rec,'hget',0,'max','')==value and command(rec,'ttl',0,'max')==10)
+  command(rec,'del',0,'max')
   command(rec,'set',0,'guest','value')
   -- Two authorized computers observe the same database; distinct physical KV stays empty.
   local c2=build('computer',0,-3); c2.status='running'; c2.run_id=c2.id..'/fixture'
@@ -208,7 +213,7 @@ function M.run()
   guest(c2,[[local d=peripheral.find('kv_database','red'); assert(d.get('guest')=='value'); d.set('guest','second')]])
   guest(c,[[local d=peripheral.find('kv_database','red'); assert(d.get('guest')=='second')]])
   rec.powered=false
-  guest(c,[[local d=peripheral.find('kv_database','red'); assert(d.getLimits().keys==128)
+  guest(c,[[local d=peripheral.find('kv_database','red'); assert(d.getLimits().keys==nil)
     assert(d.get('guest')=='second')]])
   command(rec,'expire',0,'guest',1); assert(command(rec,'get',60,'guest')==nil)
   report('compiled-native-facades-sharing-malicious-values-static-limits-and-unpowered-expiry')
@@ -221,7 +226,7 @@ function M.run()
   for _,r in ipairs({c,c2,second,cloned,blueprint}) do lifecycle.remove(r.id,'fixture-cleanup',true) end
   -- Actual native construction robot mines a maximum accepted database.
   rec.database=kv.import{version=1,entries={}}
-  for i=1,128 do local k=tostring(i); command(rec,'set',game.tick,k,string.rep('\0',128-#k)) end
+  for i=1,128 do local k=tostring(i); command(rec,'set',game.tick,k,string.rep('\0',96-#k)) end
   command(rec,'expire',game.tick,'1',5)
   local surface=game.surfaces[1]
   local roboport=assert(surface.create_entity{name='roboport',position={0,5},force='player'})
@@ -269,7 +274,7 @@ function M.on_tick(event)
     local restored=assert(registry.record(f().real_placed))
     assert(restored.id~=f().rec and restored.database.entries['1'].deadline==f().deadline)
     assert(command(restored,'get',event.tick,'1')==nil and command(restored,'ttl',event.tick,'1')==-2)
-    assert(command(restored,'get',event.tick,'2')==string.rep('\0',127))
+    for i=2,128 do local k=tostring(i); assert(command(restored,'get',event.tick,k)==string.rep('\0',96-#k)) end
     while restored.database.entries['1'] do kv.reclaim(restored,event.tick,nop) end
     assert(restored.database.bytes==16256)
     f().phase='done'; log('TC_COLD_OK'); return

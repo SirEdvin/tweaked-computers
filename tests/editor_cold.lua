@@ -153,4 +153,52 @@ function M.on_tick(event)
     end
   end
 end
+-- The production recovery fixture loads these same records in three processes.
+function M.arm_recovery(build,queue)
+  local cases={}
+  for i,action in ipairs({'save','stop','apply','reset'}) do
+    local c=build('computer',i*4,8)
+    runtime.save(c.id,old_source,0); assert(runtime.activate(c.id,game.tick))
+    assert(scheduler.dispatch(c,game.tick) and c.state.boots==1)
+    queue(c,'unexpected=true')
+    runtime.lost(c,'monitor_touch','bytes',game.tick)
+    cases[i]={id=c.id,action=action,run=c.run_id,active=c.active,command=c.shell.pending[1]}
+  end
+  return cases
+end
+function M.repair(cases,tick)
+  for _,item in ipairs(cases) do
+    local c=registry.computer(item.id)
+    contracts.repair(c,item.action,tick)
+    item.repaired=c.run_id
+  end
+  log('TC_RECOVERY_EDITOR_OK local-only save conflict apply stop reset-shell reset-state')
+end
+function M.check_repair(cases,resumed)
+  for _,item in ipairs(cases) do
+    local c=registry.computer(item.id)
+    assert(c.run_id==item.repaired and not c.state.unexpected)
+    assert(c.loss.totals.monitor_touch.bytes==1)
+    if item.action=='stop' then
+      assert(c.status=='stopped' and c.state.boots==1 and not c.state.once and not c.shell and c.saved_source==old_source)
+    elseif item.action=='save' then
+      assert(c.run_id==item.run and c.active==item.active and c.saved_source==contracts.source(71))
+      assert(c.state.boots==1 and not c.state.value)
+      if resumed then assert(c.state.once==1 and #c.shell.pending==0)
+      else assert(not c.state.once and c.shell.pending[1]==item.command) end
+    else
+      assert(c.run_id~=item.run and not c.shell and c.active.source==c.saved_source)
+      if resumed then
+        assert(c.state.boots==1 and not c.recovery_run)
+        if item.action=='apply' then
+          assert(c.state.value==71 and #c.logs==2 and not c.state.once)
+          assert(c.logs[1].text=='Lost events: monitor_touch (bytes): 1' and c.logs[2].text=='started')
+        end
+      else
+        assert(#c.queue==1 and c.queue[1].event.name=='start' and not c.state.value)
+        if item.action=='reset' then assert(not next(c.state)) end
+      end
+    end
+  end
+end
 return M

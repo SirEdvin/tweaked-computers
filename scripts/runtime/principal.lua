@@ -51,4 +51,25 @@ function M.cleanup(c,p,reason)
   for _,name in ipairs(names) do if not pcall(cleanup[name],c,p,reason) then failed=true end end
   return not failed
 end
+-- Retry only the failed identities. Never rebuild a bank or retire a run.
+function M.suspend(root,retry)
+  local failures={}
+  for _,id in ipairs(retry or root.order) do
+    local c=root.computers[id]
+    if c then
+      local owned=root.output_owners.computers[id]
+      local ok=true
+      if c.run_id and (owned or c.monitor_sync or retry) then ok=M.cleanup(c,M.program(c),'recovery') end
+      if type(c.shell)=='table' and (owned or c.shell.monitor_sync or retry) then
+        ok=M.cleanup(c,M.shell(c),'recovery') and ok
+      end
+      if not ok then failures[#failures+1]=id end
+      if root.logic_observers.computers[id] then c.needs_input_resync=true end
+    end
+  end
+  root.recovery_failure=failures[1] and failures or nil
+end
+registry.register_initializer('zz-recovery',function(root)
+  if registry.recovery then M.suspend(root) end
+end)
 return M

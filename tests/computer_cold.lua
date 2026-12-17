@@ -11,11 +11,11 @@ local origin_source=[[function start(e)
   local data={}; rawset(data,'ready',false); computer.setState('raw_data',data)
   print(_VERSION,false,nil,3)
   computer.setState('boots',(computer.getState('boots') or 0)+1)
-  computer.setState('once',0); computer.setState('restores',0)
+  computer.setState('once',0); computer.setState('attachments',0)
   local payload={false,'',3}
   computer.setState('timer',computer.after(7,'once',payload)); payload[3]=99
   computer.every(3,'periodic')
-  computer.on('power_restored','restore')
+  computer.on('peripheral_attach','attached')
 end
 
 function once(e)
@@ -26,24 +26,30 @@ end
 
 function periodic(e) computer.setState('periods',(computer.getState('periods') or 0)+1) end
 
-function restore(e) computer.setState('restores',computer.getState('restores')+1) end]]
+function attached(e) computer.setState('attachments',computer.getState('attachments')+1) end]]
 local declaration_source=[[
 local function increment(n) return n+1 end
 function start(e)
   local data={}; rawset(data,'ready',false); computer.setState('raw_data',data)
   print(_VERSION,false,nil,3)
+  local key=string.rep('k',300); local wide={}; for i=1,1500 do wide[i]=i end
+  computer.setState(key,{wide=wide,text=string.rep('v',17000)}); wide[1]=0
+  for i=1,300 do computer.setState('key'..i,false) end
   computer.setState('boots',increment(computer.getState('boots') or 0))
   computer.setState('once',0); computer.setState('order','')
   assert(sample()==1)
   local payload={false,'',3}
   computer.setState('timer',computer.after(7,'sample',payload)); payload[3]=99
   computer.every(3,'periodic')
-  computer.on('power_restored','restore')
+  computer.on('peripheral_attach','attached')
 end
 function sample(e)
   local n=increment(computer.getState('samples') or 0)
   computer.setState('samples',n)
   if e then
+    local value=computer.getState(string.rep('k',300))
+    assert(value.wide[1]==1 and value.wide[1500]==1500 and #value.text==17000 and computer.getState('key300')==false)
+    value.wide[1]=99; assert(computer.getState(string.rep('k',300)).wide[1]==1)
     assert(e.name=='timer' and e.timer_id==computer.getState('timer'))
     assert(e.payload[1]==false and e.payload[2]=='' and e.payload[3]==3)
     assert(e.computer_id==computer.getID())
@@ -54,8 +60,8 @@ function sample(e)
   return n
 end
 function periodic(e) computer.setState('periods',increment(computer.getState('periods') or 0)) end
-function restore(e)
-  assert(e.name=='power_restored' and e.computer_id==computer.getID())
+function attached(e)
+  assert(e.name=='peripheral_attach' and e.computer_id==computer.getID())
   computer.setState('order',computer.getState('order')..e.tag)
 end
 ]]
@@ -73,7 +79,7 @@ end
 local function retained(rec)
   local result={}
   for _,key in ipairs({'active','saved_source','saved_revision','run_id','run_generation','status',
-    'state','state_sizes','state_bytes','state_nodes','state_node_sizes','state_entries',
+    'state','state_sizes','state_bytes',
     'logs','log_bytes','queue','queue_bytes','timers','subscriptions','last_dispatch_tick'}) do
     result[key]=clone(rec[key])
   end
@@ -86,10 +92,6 @@ local function complete_snapshot()
     collision=f.collision and retained(registry.computer(f.collision)),
     ledger=clone(r.ledger),scheduler=clone(r.scheduler),sequence=r.next_sequence}
 end
-local function baseline_snapshot(rec)
-  local r=registry.get()
-  return {record=retained(rec),ledger=clone(r.ledger),scheduler=clone(r.scheduler),sequence=r.next_sequence}
-end
 local function scalar_graph(value,seen)
   local typ=type(value)
   assert(typ~='function' and typ~='thread','executable persisted')
@@ -99,12 +101,6 @@ local function scalar_graph(value,seen)
   if seen[value] then return end
   seen[value]=true
   for k,v in pairs(value) do scalar_graph(k,seen); scalar_graph(v,seen) end
-end
-local function historical_restore(rec,payload,tick)
-  assert(not runtime.emit(rec.id,'power_restored',payload,tick),'retired power event was manufactured')
-  -- Model an already accepted old-save item, not a new electrical notification.
-  payload.name='power_restored'
-  assert(runtime.enqueue(rec,'restore',payload,tick))
 end
 local function snapshot(rec)
   local root=registry.get(); local machine=root.ledger.machines[rec.id]
@@ -124,12 +120,9 @@ local function verify_frozen()
     assert(now[key]==saved[key],'cold load changed '..key)
   end
   assert(rec.active.source==origin_source and rec.saved_source~=rec.active.source)
-  assert(rec.state.once==0 and rec.state.restores==0)
+  assert(rec.state.once==0 and rec.state.attachments==0)
   for id,timer in pairs(saved.timers) do assert(now.timers[id] and now.timers[id].deadline==timer.deadline and now.timers[id].sequence==timer.sequence) end
-  assert(rec.queue[1].event.run_id==rec.run_id and rec.queue[1].handler=='restore')
-  if fixture.baseline_expected then
-    assert(equal(baseline_snapshot(rec),fixture.baseline_expected),'baseline active/state/work graph rewritten on load')
-  end
+  assert(rec.queue[1].event.run_id==rec.run_id and rec.queue[1].handler=='attached')
   if fixture.declaration then
     assert(equal(complete_snapshot(),fixture.expected),'cold load changed full source/state/work graph')
     local plain=registry.computer(fixture.declaration)
@@ -189,12 +182,6 @@ function M.on_tick(event)
       scheduler.tick(saved.scheduler_tick)
       assert(equal(complete_snapshot(),fixture.expected),'same-tick cold dispatch replayed work')
       log('TC_COLD_DECLARATION_FROZEN exact-active-source aliases full-ledger FIFO no-load-work')
-    else
-      -- An authentic function-capable baseline may omit the second peer. Its
-      -- active record must pass unchanged, not be synthesized or reactivated.
-      assert(rec.active.api_version==1 and rec.active.compiler_version==2 and rec.active.storage_version==1)
-      assert(fixture.baseline_expected,'baseline acceptance requires authentic external before-snapshot observer')
-      log('TC_COLD_SUPPORTED_BASELINE_COMPATIBLE original-source-run-body-credits')
     end
     loaded=false; fixture.phase='resumed'
     log('TC_COLD_RECONSTRUCT_BEGIN')
@@ -205,14 +192,14 @@ function M.on_tick(event)
     assert(rec.state.boots==1)
     -- Keep committed editor source different from the active run snapshot.
     runtime.save(rec.id,'function start(e) error("saved-only source executed") end',rec.saved_revision)
-    historical_restore(rec,{outage_start_tick=0,restored_tick=event.tick},event.tick)
+    assert(runtime.emit(rec.id,'peripheral_attach',{},event.tick))
     if fixture.declaration then
       local plain=registry.computer(fixture.declaration)
       assert(plain.status=='running' and plain.state.boots==1 and plain.state.samples==1,
         plain.diagnostic and plain.diagnostic.message)
       runtime.save(plain.id,'function start(e) error("new saved-only declaration executed") end',plain.saved_revision)
-      local payload={tag='a'}; historical_restore(plain,payload,event.tick); payload.tag='changed'
-      historical_restore(plain,{tag='b'},event.tick)
+      local payload={tag='a'}; assert(runtime.emit(plain.id,'peripheral_attach',payload,event.tick)); payload.tag='changed'
+      assert(runtime.emit(plain.id,'peripheral_attach',{tag='b'},event.tick))
       fixture.active_alias=plain.active; fixture.state_alias=plain.state
       fixture.timers_alias=plain.timers; fixture.queue_alias=plain.queue
       if fixture.collision then
@@ -237,7 +224,7 @@ function M.on_tick(event)
     assert(rec.status=='running',rec.diagnostic and rec.diagnostic.message)
     assert(rec.state.boots==1,'startup replayed')
     if event.tick>=fixture.freeze_tick+10 then
-      assert(rec.state.once==1 and rec.state.restores==1 and rec.state.periods>=3)
+      assert(rec.state.once==1 and rec.state.attachments==1 and rec.state.periods>=3)
       assert(rec.state.raw_data.ready==false)
       local printed=0; for _,entry in ipairs(rec.logs) do if entry.text=='Lua 5.2\tfalse\tnil\t3' then printed=printed+1 end end
       assert(printed==1,'saved print replayed or lost')

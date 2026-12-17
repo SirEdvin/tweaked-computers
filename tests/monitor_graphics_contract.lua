@@ -186,7 +186,8 @@ function M.run()
   -- Ids are never reused after clear.
   guest(c,m.."local old=m.getObjects(); local top=0; for _,id in ipairs(old) do top=math.max(top,id) end; m.clear(); assert(#m.getObjects()==0 and m.get(old[1])==nil); assert(m.drawLine{from={1,1},to={9,9},color={1,1,1}}>top)")
   assert(not line.valid,'clear left a native object')
-  -- Large polygon refused before any native object.
+  -- More than 1024 points fit. Refuse an oversized polygon before native creation.
+  guest(c,m.."local v={}; for i=1,1050 do v[i]={i%120,(i*7)%120} end; local id=m.drawPolygon{vertices=v,color={1,1,1}}; assert(#m.get(id).vertices==1050); m.destroy(id)")
   before=own_objects()
   guest(c,m.."local v={}; for i=1,1500 do v[i]={i%120,(i*7)%120} end; local ok,e=pcall(m.drawPolygon,{vertices=v,color={1,1,1}}); assert(not ok and e.code=='E_LIMIT')")
   assert(own_objects()==before)

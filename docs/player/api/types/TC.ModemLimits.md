@@ -37,14 +37,6 @@ Maximum nesting depth of generic Data. Native Logic transfer is exempt. Default:
 integer
 ```
 
-### data_nodes
-
-Maximum nodes in a generic Data graph. Native Logic transfer is exempt. Default: 4096.
-
-```text
-integer
-```
-
 ### deliveries_per_transmit
 
 Maximum handler deliveries per accepted transmission, including fan-out. Default: 8.
@@ -69,14 +61,6 @@ Maximum modem message Data nesting depth per transmit. Default: 8.
 integer
 ```
 
-### message_nodes
-
-Maximum modem message Data nodes per transmit. Default: 256.
-
-```text
-integer
-```
-
 ### open_channels
 
 Maximum shared open numeric channels per physical modem. Default: 128.
@@ -88,22 +72,6 @@ integer
 ### routing_candidates
 
 Maximum candidate radar receivers per transmission. Default: 64.
-
-```text
-integer
-```
-
-### string_bytes
-
-Maximum bytes in an ordinary Data string, not a temporary Lua string. Default: 16384.
-
-```text
-integer
-```
-
-### table_entries
-
-Maximum entries in an ordinary Data table, not a temporary Lua table. Native Logic transfer remains separate. Default: 1024.
 
 ```text
 integer

@@ -39,15 +39,15 @@ function M.run()
     log=function(text) assert(type(text)=='string'); writes=writes+1 end
   }})
   execute(env,[[
-    for _,name in ipairs({'dump','match','gsub','pack','unpack'}) do assert(('abc')[name]==nil) end
+    for _,name in ipairs({'dump','pack','unpack'}) do assert(('abc')[name]==nil) end
     assert(('abc')['sub']==string.sub)
     assert(string.sub('abc',2)=='bc')
-    assert(computer.inspect().value==false and ('abc').match==nil)
+    assert(computer.inspect().value==false and ('abc').dump==nil)
     local ok,e=pcall(computer.fail); assert(not ok and e.code=='E_TEST'); e.message='changed'
     assert(not pcall(function() pcall(computer.foreign_error) end),'host function escaped in an error')
-    assert(('abc').match==nil)
-    table.sort({2,1},function(a,b) assert(('abc').match==nil); return a<b end)
-    ok,e=xpcall(function() error(false) end,function(v) assert(('abc').match==nil); return v end)
+    assert(('abc').dump==nil)
+    table.sort({2,1},function(a,b) assert(('abc').dump==nil); return a<b end)
+    ok,e=xpcall(function() error(false) end,function(v) assert(('abc').dump==nil); return v end)
     assert(not ok and e==false)
     local t={}; ok,e=pcall(function() error(t) end); assert(not ok and rawequal(e,t))
     ok,e=xpcall(function() error(computer) end,function(v) assert(v==computer); return 'handle' end)
@@ -67,7 +67,13 @@ function M.run()
     assert(tostring({})=='table' and tostring(function() end)=='guest function')
     assert(tostring(computer)=='API handle' and tostring(unpack)=='table function')
     assert(string.format('%s %s %s',{},computer,false)=='table API handle false')
-    assert(not pcall(string.find,'abc','a'))
+    assert(('abc'):match('b')=='b' and math.random==nil and math.randomseed==nil)
+    assert(not pcall(string.gsub,'abc','.',computer))
+    local s,n=('ab'):gsub('.',function(c)
+      assert(('x').format==string.format and ('x').dump==nil and computer.inspect().value==false)
+      return c:upper()
+    end)
+    assert(s=='AB' and n==2 and ('x').format==string.format)
     assert(not pcall(string.format,'%q',123))
   ]])
   assert(original.message=='original host error' and getmetatable('').__index==native_index)
@@ -81,6 +87,7 @@ function M.run()
   assert(getmetatable('').__index==native_index)
   log('TC_CONTRACT environment-source-diagnostic')
   for _,body in ipairs({
+    'pcall(string.gsub,"x",".",function() computer.stop() end); computer.log("unsafe")',
     'pcall(function() computer.stop() end); computer.log("unsafe")',
     'xpcall(function() computer.stop() end,function() computer.log("unsafe") end); computer.log("unsafe")',
     'pcall(function() xpcall(function() error("ordinary") end,function() computer.stop() end) end); computer.log("unsafe")'
@@ -95,6 +102,10 @@ function M.run()
   ok,problem=pcall(execute,refused,'xpcall(function() computer.log("unsafe") end,function(e) computer.log("unsafe") end)')
   assert(not ok and refused.diagnostic(problem).code=='E_BUDGET' and writes==0)
   assert(getmetatable('').__index==native_index)
+  local callback,credit=create({computer={log=function() writes=writes+1 end}})
+  credit.ledger.total=admission.host_ceiling(credit.ledger,0)
+  ok,problem=pcall(execute,callback,'pcall(string.gsub,"abc",".",function() computer.log("unsafe") end)')
+  assert(not ok and callback.diagnostic(problem).code=='E_BUDGET' and writes==0 and getmetatable('').__index==native_index)
   local healthy=create()
   assert(execute(healthy,'return math.abs(-2)')==2)
   log('TC_CONTRACT environment-fatal-controls-and-neighbor')
@@ -105,10 +116,10 @@ function M.run()
   assert(healthy.binding(facade)==nil)
   local nested=create({computer={nested=function()
     assert(('abc').match==string.match)
-    local ok=pcall(execute,healthy,'assert(("abc").match==nil); error(false)')
+    local ok=pcall(execute,healthy,'assert(("abc").dump==nil); error(false)')
     assert(not ok and ('abc').match==string.match)
   end}})
-  execute(nested,'computer.nested(); assert(("abc").match==nil)')
+  execute(nested,'computer.nested(); assert(("abc").dump==nil)')
   local value={answer=42}
   local inner=env.service(function() env.transfer_result(value); error(original,0) end)
   local outer=env.service(function(t)
@@ -140,12 +151,17 @@ function M.run()
   local copied_arg,borrowed_arg=execute(copying,source),execute(borrowing,source)
   assert(received.copied~=copied_arg and received.borrowed==borrowed_arg,'borrowed input must arrive uncopied')
   assert(copy_ctx.machine.work==borrow_ctx.machine.work,'borrowed input must be charged like a snapshot')
-  for _,bad in ipairs({'computer.take({target=computer})','computer.take({0/0})','local t={}; t.self=t; computer.take(t)'}) do
+  for _,bad in ipairs({'computer.take({target=computer})','computer.take({target=setmetatable({},{__metatable=false})})','computer.take({0/0})','local t={}; t.self=t; computer.take(t)'}) do
     local a,b=table.pack(pcall(execute,copying,bad)),table.pack(pcall(execute,borrowing,bad))
     local function code(e) return type(e)=='table' and e.code or tostring(e) end
     assert(not a[1] and not b[1] and code(a[2])==code(b[2]),'borrowed input must be refused like a snapshot: '..code(a[2])..' / '..code(b[2]))
   end
-  assert(received.borrowed==borrowed_arg,'refused borrowed input reached the host')
+  for _,guard in ipairs({copying,borrowing}) do
+    for _,args in ipairs({'s,s','{s},s'}) do
+      execute(guard,'local s=string.rep("x",32768); local ok,e=pcall(computer.take,'..args..'); assert(not ok and e.code=="E_LIMIT")')
+    end
+  end
+  assert(received.borrowed==borrowed_arg and received.copied~=nil,'refused borrowed input reached the host')
   log('TC_CONTRACT environment-borrowed-input-charged-and-validated-without-copy')
   log('TC_CONTRACT_TOTAL 8')
 end

@@ -11,7 +11,7 @@ local M={methods={}}
 -- Frozen transport envelope: tests.modem_engine and the paid chart/logic
 -- competition fixture exercise these bounds without increasing common budgets.
 local limits={channel_min=0,channel_max=65535,open_channels=128,
-  message_bytes=4096,message_nodes=256,message_depth=8,routing_candidates=64,
+  message_bytes=4096,message_depth=8,routing_candidates=64,
   deliveries_per_transmit=8,transmits_per_computer_tick=2,transmits_per_tick=16}
 local arity=require('scripts.runtime.validate').arity
 local function channel(value)
@@ -57,8 +57,7 @@ end)
 function M.methods.getLimits(c,r,w,t,spend,...)
   arity(select('#',...),0)
   local result={}; for k,v in pairs(limits) do result[k]=v end
-  result.string_bytes=common.string_bytes; result.table_entries=common.table_entries
-  result.data_nodes=common.data_nodes; result.data_depth=common.data_depth
+  result.data_depth=common.data_depth
   return result
 end
 function M.methods.isWireless(c,r,w,t,spend,...)
@@ -84,12 +83,11 @@ function M.methods.closeAll(c,r,w,t,spend,...)
 end
 local function payload(value,spend)
   if value==nil then return nil end
-  local ok,copied,stats=pcall(data.copy,value,spend,limits.message_bytes)
+  local ok,copied=pcall(data.copy,value,spend,limits.message_bytes)
   if not ok then
     if type(copied)=='table' and copied.code=='E_CAPACITY' then errors.raise('E_LIMIT','modem payload byte limit exceeded') end
     error(copied,0)
   end
-  if stats.nodes>limits.message_nodes then errors.raise('E_LIMIT','modem payload node limit exceeded') end
   local function depth(v,d)
     spend(1)
     if d>limits.message_depth then errors.raise('E_LIMIT','modem payload depth limit exceeded') end
@@ -123,6 +121,7 @@ local function in_scope(sender,receiver)
       or sender.modem_tier=='interplanetary' and receiver.modem_tier=='interplanetary' and script.active_mods['space-age'])
 end
 function M.methods.transmit(c,r,w,t,spend,...)
+  if registry.suspended() then errors.raise('E_UNSUPPORTED','Recovery Mode prevents execution') end
   arity(select('#',...),3)
   local ch,reply,value=...; channel(ch); channel(reply); state(r,spend)
   local message=payload(value,spend)
@@ -190,9 +189,8 @@ function M.methods.transmit(c,r,w,t,spend,...)
     end
   end
   if not errors.integer(root.next_sequence,1,9007199254740990-#plan) then errors.raise('E_CAPACITY','modem event sequence exhausted') end
-  -- Cover every possible recipient retirement, cleanup hook and diagnostic log.
-  -- No spend/copy/graph proof remains after this reservation.
-  spend(#plan*(#root.order*16+common.subscriptions^2+common.console_entries^2+2048)+1)
+  -- Publication includes a possible first loss deadline, never run teardown.
+  spend(#plan*256+1)
   credits.total=credits.total+1; credits.computers[c.id]=(credits.computers[c.id] or 0)+1
   for _,delivery in ipairs(plan) do runtime.publish_event(delivery.computer,delivery.item,t) end
 end

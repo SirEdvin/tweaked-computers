@@ -19,6 +19,14 @@ function M.run()
       assert(type(tutorial[key])=='string' and #tutorial[key]>0,id..' missing '..key)
     end
   end
+  assert(help.text:find('Start a new save',1,true) and help.text:find('not a program fault',1,true)
+    and help.text:find('restore the original save with its matching mod set',1,true))
+  assert(help.text:find('Switch off Recovery Mode',1,true) and help.text:find('lose unsaved work',1,true))
+  assert(help.template:find('local config = {interval = 60}',1,true))
+  assert(help.template:find('computer.every(config.interval, "sample")',1,true))
+  for _,name in ipairs({'getmetatable','setmetatable','gmatch','gsub','match','frexp','ldexp'}) do
+    assert(help.text:find(name..'(',1,true),name)
+  end
   local expected={}
   local discovery=assert(inventory:match("for _,method in ipairs%(%{(.-)%}%)[^\n]*do"))
   expected.discovery=discovery

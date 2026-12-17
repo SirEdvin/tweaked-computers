@@ -14,6 +14,40 @@ an isolated native typing/paste smoke. **Full native workflow, sizing and appear
 acceptance remain independent review/playtest gates**. Headless GUI checks use
 table-backed mocks and are not graphical-client evidence.
 
+## Recovery Mode
+
+WARNING: You can lose unsaved work. Recovery Mode cannot interrupt a program or a Console command.
+It prevents execution after a restart. It does not convert an unsupported save.
+
+1. If the game does not respond, restart Factorio.
+2. Make a backup of the last usable save and its matching mod set.
+3. Switch on **Recovery Mode** in the startup settings for mods.
+4. Restart Factorio.
+5. Load a copy of the supported save.
+6. With an empty cursor, Ctrl + left-click the computer that needs repair.
+7. Check the program in **Editor** and the output in **Console**.
+8. Use the applicable repair below.
+9. Save the game under a new name.
+10. Switch off **Recovery Mode**.
+11. Restart Factorio.
+12. Load the repaired save.
+
+The editor still requires local access. **Validate** and **Reference** remain available.
+You cannot execute Console commands. The factory continues to operate. KV expiry uses simulation ticks.
+
+| Repair | Result |
+| --- | --- |
+| Edit the source. Select **Save**. | The saved revision changes. The previous active revision stays **Suspended**. It resumes after a normal reload. |
+| Select **Run** or **Apply** after **Save**. | **New run pending** identifies a valid replacement. The mod retains application state. Validation failure leaves the previous run intact. |
+| Select **Stop**. | The computer stays stopped after reload. It keeps its source and application state. |
+| Select **Reset Shell**. Confirm the reset. | The mod deletes Console values and pending commands. The program stays intact. |
+
+**Stop** and a successful **Run** or **Apply** also reset that computer's Console.
+The mod releases temporary outputs that programs and Console commands still own. It does not repeat writes to restore outputs.
+If cleanup fails, execution stays suspended until cleanup succeeds.
+Programs that you did not change resume their pending work. A completed `start` does not run again.
+Overdue repeating timers give one notification with a count of missed intervals.
+
 ## Five workspaces
 
 | Tab | What to do there |
@@ -54,7 +88,7 @@ stays internal for conflict checks. Maintenance supplies separate source preview
 | Type/paste or **Starter example** | Edit your draft. The starter needs an empty draft. | No factory effect |
 | **Validate** | Check draft syntax, supported language and bounds | Does not save, execute, reset or replace a run |
 | **Save** | Commit the exact draft with a revision check. You can save invalid source. | Existing active source continues |
-| **Run / Apply** (one contextual button) | Save dirty text first. Validate the displayed saved revision. | Only successful validation retires old work and queues new `start`. State persists. |
+| **Run / Apply** (one contextual button) | Save the draft first. The mod checks the displayed saved revision. | A valid replacement cancels old work. The mod queues `start` only if the program declares it. State persists. |
 | **Stop** | Keep source snapshots and logs | Cancels timers, subscriptions and queued work. Clears only still-owned output. Keeps state, KV and display. |
 | **Reset State**, then **Confirm Reset State** (Maintenance) | No source change | Stop first. Clear only this computer's explicit state, not a database or monitor. |
 | **Close / Escape** | Retain draft | No implicit Save, Run or Stop |

@@ -19,6 +19,7 @@ local art=require('scripts.device-art')
 local editor_ui=require('scripts.ui.editor')
 local inspector_ui=require('scripts.ui.peripheral-inspector')
 
+local players=require('tests.editor_contract')
 local M={}
 local resume=false
 local function tick(t)
@@ -208,7 +209,15 @@ function M.run()
   local c=build(0); local stopped=build(4); local faulted=build(8)
   runtime.stop(stopped.id)
   runtime.fault(faulted,{code='E_PROGRAM',message='intentional stopped fixture'},game.tick)
-  storage.tc_scheduling={phase='armed',id=c.id,stopped=stopped.id,faulted=faulted.id,
+  local peers={}
+  for i=1,72 do
+    local body=assert(surface.create_entity{name=defs.devices.computer.entity_name,position={i*4,32},force='player'})
+    local peer=assert(lifecycle.build(body)); peers[i]=peer.id
+    runtime.save(peer.id,'function wake() computer.setState("calls",(computer.getState("calls") or 0)+1) end -- '..i,0)
+    assert(runtime.activate(peer.id,game.tick))
+    assert(runtime.enqueue(peer,'wake',{name='fixture'},game.tick))
+  end
+  storage.tc_scheduling={peers=peers,phase='armed',id=c.id,stopped=stopped.id,faulted=faulted.id,
     database=rec.id,small_database=small.id,kv_deadline=rec.database.entries['cold-expiry'].deadline,kv_data=rec.database}
 end
 function M.on_load()
@@ -229,6 +238,7 @@ function M.on_tick(event)
     assert(c.queue==x.queue and c.timers==x.timers and root.scheduler==x.scheduler)
     local ctx=admission.context(root.ledger,c.id,x.tick)
     assert(ctx.machine.work==x.work and ctx.ledger.total==x.total)
+    assert(root.scheduler.ready_head==x.peers[1] and root.scheduler.ready[x.peers[1]].next==x.peers[3])
     resume=false; x.phase='resumed'; x.resume_tick=event.tick
     log('TC_SCHEDULING_COLD_RETAINED ready deadlines FIFO aliases spent-credits stopped faulted')
   end
@@ -236,6 +246,15 @@ function M.on_tick(event)
     tick(event.tick)
     assert(c.state.boots==1 and c.status=='running',c.diagnostic and c.diagnostic.message)
     assert(c.timers[c.state.cancel]==nil)
+    for i,id in ipairs(x.peers) do
+      local peer=registry.computer(id)
+      assert(peer.state.calls==1 and peer.last_dispatch_tick==event.tick)
+      if i<72 then assert(runtime.enqueue(peer,'wake',{name='fixture'},event.tick)) end
+    end
+    assert(runtime.stop(x.peers[2]))
+    players.queue(registry.computer(x.peers[71]),'error("stale")')
+    assert(runtime.enqueue(registry.computer(x.peers[72]),'wake',{name='fixture'},event.tick))
+    assert(root.scheduler.ready_head==x.peers[1])
     assert(runtime.enqueue(c,'message',{name='fixture',tag='a'},event.tick))
     assert(runtime.enqueue(c,'message',{name='fixture',tag='b'},event.tick))
     assert(root.scheduler.ready[c.id] and #root.scheduler.deadlines==1)
@@ -271,7 +290,22 @@ function M.on_tick(event)
     return
   end
   if x.phase=='resumed' then
-    tick(event.tick)
+    local dispatch,order=scheduler.dispatch,{}
+    scheduler.dispatch=function(rec,t)
+      if rec~=c then order[#order+1]=rec.id end
+      return dispatch(rec,t)
+    end
+    tick(event.tick); scheduler.dispatch=dispatch
+    if event.tick==x.resume_tick then
+      assert(#order==71 and order[1]==x.peers[1])
+      for i=2,71 do assert(order[i]==x.peers[i+1]) end
+      local mixed=registry.computer(x.peers[71])
+      assert(mixed.state.calls==1 and mixed.shell.status:find('Canceled',1,true))
+    elseif event.tick==x.resume_tick+1 then
+      assert(#order==1 and order[1]==x.peers[71])
+      for i,id in ipairs(x.peers) do assert(registry.computer(id).state.calls==(i==2 and 1 or 2)) end
+      log('TC_READY_COLD_OK 72 distinct programs retirement mixed-command arrival FIFO')
+    else assert(#order==0) end
     assert(c.status=='running',c.diagnostic and c.diagnostic.message)
     assert(c.state.boots==1 and registry.computer(x.stopped).status=='stopped' and registry.computer(x.faulted).status=='faulted')
     if event.tick>=x.tick+18 then

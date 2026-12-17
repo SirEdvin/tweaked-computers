@@ -2,8 +2,7 @@
 
 A Dashboard is an electricity-free 1×1 control panel with up to six shared tabs. Its
 physical identity and data belong to the device, not to the last computer that
-wrote to it. This feature is unreleased. Its complete acceptance is still in
-progress. The dependency evidence below does not replace native or peer gates.
+wrote to it. The dependency checks below do not verify the display or multiplayer operation.
 
 <a id="construction-power-and-identity"></a>
 
@@ -55,6 +54,10 @@ counts/types and capacity refusals leave accepted state intact. Lowering the
 allowance does not erase accepted content. Reads, removal and non-growing changes
 remain available. The separate existing Data/call envelopes still apply.
 `getTab` does not expose history, subscriptions, GUI objects or rendering handles.
+
+A full queue rejects only the new `dashboard_click` for that subscription.
+The host does not repeat the click. Other subscribers can still receive it.
+**Maintenance** shows lost clicks by queue limit. Cancellation of a queued click does not increase these counts.
 
 ## Optional charts
 

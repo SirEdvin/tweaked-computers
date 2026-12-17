@@ -1,3 +1,4 @@
+local data=require('scripts.runtime.data')
 local limits=require('scripts.runtime.limits')
 local errors=require('scripts.runtime.errors')
 local admission=require('scripts.runtime.admission')
@@ -5,7 +6,7 @@ local M={}
 local string_meta=getmetatable('')
 local host_index=string_meta.__index
 local native_ipairs=ipairs({})
-local math_names={'abs','ceil','floor','min','max','sqrt','fmod','modf','sin','cos','tan','asin','acos','atan','atan2','deg','rad','exp','log'}
+local math_names={'abs','ceil','floor','min','max','sqrt','fmod','modf','sin','cos','tan','asin','acos','atan','atan2','deg','rad','exp','log','cosh','sinh','tanh','log10','pow','ldexp','frexp'}
 local colors={}
 for i,name in ipairs({'white','orange','magenta','lightBlue','yellow','lime','pink','gray','lightGray','cyan','purple','blue','brown','green','red','black'}) do colors[name]=2^(i-1) end
 colors.grey=colors.gray; colors.lightGrey=colors.lightGray
@@ -119,64 +120,26 @@ function M.new(context,services,shell)
   end
   local function string_value(value)
     if type(value)~='string' then fail('string required') end
-    if #value>limits.string_bytes then fail('Data string size exceeded','E_LIMIT') end
+    if #value+8>limits.peripheral_call_bytes then fail('Data snapshot byte limit exceeded','E_LIMIT') end
     return value
   end
-  -- measuring: identical checks and charges, no output graph.
-  local function copy(value,seen,depth,stats,measuring)
+  -- Avoid a traversal frame for the common scalar path.
+  local function snapshot_scalar(value,left)
+    if value==nil then return left end
     E.spend(1)
-    stats.nodes=stats.nodes+1
-    if depth>limits.data_depth or stats.nodes>limits.data_nodes then fail('Data structure limit exceeded','E_LIMIT') end
-    local kind=type(value)
-    if kind=='number' then
-      if not errors.finite(value) then fail('Data number must be finite') end
-      stats.bytes=stats.bytes+8; return value
-    elseif kind=='boolean' then stats.bytes=stats.bytes+1; return value
-    elseif kind=='string' then
-      string_value(value); E.spend(#value); stats.bytes=stats.bytes+#value; return value
-    end
-    plain(value)
-    if seen[value] then fail('cyclic Data is not persistable') end
-    seen[value]=true
-    local result,key_kind,count,maximum=not measuring and {} or nil,nil,0,0
-    for key,item in pairs(value) do
-      E.spend(1); count=count+1
-      if count>limits.table_entries then fail('Data table entries exceeded','E_LIMIT') end
-      local kt=type(key)
-      if kt=='number' then
-        if not errors.integer(key,1,limits.table_entries) then fail('invalid Data index') end
-        maximum=math.max(maximum,key)
-      elseif kt=='string' then string_value(key); E.spend(#key); stats.bytes=stats.bytes+#key
-      else fail('Data keys must be strings or dense array indexes') end
-      if key_kind and key_kind~=kt then fail('Data arrays/maps cannot mix') end
-      key_kind=kt; local item_copy=copy(item,seen,depth+1,stats,measuring)
-      if result then result[key]=item_copy end
-    end
-    if key_kind=='number' and maximum~=count then fail('Data array must be dense') end
-    seen[value]=nil
-    return result
+    if type(value)=='string' then E.spend(#value); left=left-#value-8
+    elseif type(value)=='boolean' then left=left-1
+    elseif not errors.finite(value) then fail('Data number must be finite')
+    else left=left-8 end
+    if left<0 then fail('Data snapshot byte limit exceeded','E_LIMIT') end
+    return left
   end
-  -- copy() of one scalar: one node at depth 0, so only these checks can fail.
-  assert(limits.data_nodes>=1 and limits.data_depth>=0)
-  local function snapshot_scalar(value)
-    if value==nil then return end
-    E.spend(1)
-    local kind=type(value); local bytes
-    if kind=='number' then
-      if not errors.finite(value) then fail('Data number must be finite') end
-      bytes=8
-    elseif kind=='boolean' then bytes=1
-    else string_value(value); E.spend(#value); bytes=#value end
-    if bytes>limits.peripheral_call_bytes then fail('Data snapshot byte limit exceeded','E_LIMIT') end
+  local function snapshot(value,measuring,left)
+    if value==nil then return nil,left end
+    local copy,stats=data.copy(value,E.spend,left,measuring,'E_LIMIT')
+    return copy,left-stats.bytes
   end
-  local function snapshot(value,measuring)
-    if value==nil then return nil end
-    local stats={nodes=0,bytes=0}
-    local result=copy(value,{},0,stats,measuring)
-    if stats.bytes>limits.peripheral_call_bytes then fail('Data snapshot byte limit exceeded','E_LIMIT') end
-    return result
-  end
-  function E.snapshot(value) return snapshot(value) end
+  function E.snapshot(value) return (snapshot(value,false,limits.peripheral_call_bytes)) end
   function E.namespace(entries,label)
     -- Scaffolding namespaces are charged by every bind, warm or cold alike.
     if building then construction=construction+1 else E.spend(1) end
@@ -247,7 +210,7 @@ function M.new(context,services,shell)
       if E.invalidate_authority and not (stable or stable_services[fn]) then E.invalidate_authority() end
       -- Scalar arguments need no copy: charge and check them exactly like a
       -- snapshot, then call without packing.
-      local n=select('#',...); local simple=true
+      local n=select('#',...); local simple=true; local left=limits.peripheral_call_bytes
       for i=1,n do
         local kind=type((select(i,...)))
         if kind~='nil' and kind~='boolean' and kind~='number' and kind~='string' then simple=false; break end
@@ -258,11 +221,11 @@ function M.new(context,services,shell)
           -- Same checks and charges, in the same order, as snapshotting each argument.
           for i=1,n do
             local value=select(i,...); local kind=type(value)
-            if kind=='nil' or kind=='boolean' or kind=='number' or kind=='string' then snapshot_scalar(value)
-            else snapshot(value,true) end
+            if kind=='nil' or kind=='boolean' or kind=='number' or kind=='string' then left=snapshot_scalar(value,left)
+            else local _; _,left=snapshot(value,true,left) end
           end
         elseif not (native_input or input_rules[fn] and input_rules[fn](...)) then
-          for i=1,n do snapshot_scalar((select(i,...))) end
+          for i=1,n do left=snapshot_scalar((select(i,...)),left) end
         end
         return fn(...)
       end
@@ -273,7 +236,7 @@ function M.new(context,services,shell)
           local kind=type(args[i])
           if kind=='table' then plain(args[i])
           elseif kind~='nil' and kind~='boolean' and kind~='number' and kind~='string' then fail('invalid native request value') end
-        elseif not (handle_arguments[fn]==i and protected[args[i]]) then args[i]=E.snapshot(args[i]) end
+        elseif not (handle_arguments[fn]==i and protected[args[i]]) then args[i],left=snapshot(args[i],false,left) end
       end
       return fn(table.unpack(args,1,args.n))
     end
@@ -340,21 +303,54 @@ function M.new(context,services,shell)
       E.check()
       return table.unpack(result,1,result.n)
     end
-    env.rawget=function(t,...) plain(t); return rawget(t,...) end
-    env.rawset=function(t,...) plain(t); return rawset(t,...) end
-    env.rawlen=function(...) if type((...))=='table' then plain((...)) end; return rawlen(...) end
+    -- Only this invocation's guest metadata is accessible, never a host metatable.
+    local installed=setmetatable({},{__mode='k'})
+    local function guest(t)
+      if type(t)~='table' or protected[t] or (getmetatable(t)~=nil and not installed[t]) then
+        fail('guest table required')
+      end
+    end
+    local function shallow(t)
+      local copy={}
+      for key,value in next,t do copy[key]=value end
+      return copy
+    end
+    env.getmetatable=function(t)
+      guest(t)
+      local mt=installed[t]
+      if not mt then return nil end
+      if mt.__metatable~=nil then return mt.__metatable end
+      return shallow(mt)
+    end
+    env.setmetatable=function(t,...)
+      guest(t)
+      if select('#',...)==0 then fail('metatable or explicit nil required') end
+      local mt=...
+      if mt~=nil then
+        guest(mt)
+        if rawget(mt,'__gc')~=nil or rawget(mt,'__mode')~=nil then fail('weak tables and finalizers are unavailable') end
+        mt=shallow(mt)
+      end
+      setmetatable(t,mt)
+      installed[t]=mt
+      return t
+    end
+    env.rawget=function(t,...) guest(t); return rawget(t,...) end
+    env.rawset=function(t,...) guest(t); return rawset(t,...) end
+    env.rawlen=function(...) if type((...))=='table' then guest((...)) end; return rawlen(...) end
     env.rawequal=rawequal
-    env.next=function(t,...) plain(t); return next(t,...) end
-    env.pairs=function(t) plain(t); return env.next,t,nil end
-    local function ipairs_next(t,i) plain(t); return native_ipairs(t,i) end
+    env.next=function(t,...) guest(t); return next(t,...) end
+    env.pairs=function(t) guest(t); return env.next,t,nil end
+    local function ipairs_next(t,i) guest(t); return native_ipairs(t,i) end
     labels[ipairs_next]='iterator'
-    env.ipairs=function(t) plain(t); return ipairs_next,t,0 end
-    local mathlib={pi=math.pi}
+    env.ipairs=function(t) guest(t); return ipairs_next,t,0 end
+    local mathlib={pi=math.pi,huge=math.huge}
     for _,name in ipairs(math_names) do mathlib[name]=math[name] end
-    local str={len=string.len,sub=string.sub,byte=string.byte,char=string.char,lower=string.lower,upper=string.upper,reverse=string.reverse,rep=string.rep}
-    str.find=function(s,needle,init,literal)
-      if literal~=true then fail('find requires explicit plain=true') end
-      return string.find(s,needle,init,true)
+    local str={len=string.len,sub=string.sub,byte=string.byte,char=string.char,lower=string.lower,upper=string.upper,reverse=string.reverse,rep=string.rep,
+      find=string.find,match=string.match,gmatch=string.gmatch}
+    str.gsub=function(s,pattern,replacement,...)
+      if type(replacement)=='table' then guest(replacement) end
+      return string.gsub(s,pattern,replacement,...)
     end
     str.format=function(format,...)
       if type(format)~='string' then fail('format string required') end
@@ -378,7 +374,7 @@ function M.new(context,services,shell)
     local tab={pack=table.pack}
     for _,name in ipairs({'unpack','concat','insert','remove','sort'}) do
       local native=table[name]
-      tab[name]=function(t,...) plain(t); return native(t,...) end
+      tab[name]=function(t,...) guest(t); return native(t,...) end
     end
     env.math=E.namespace(mathlib,'math function')
     env.string=E.namespace(str,'string function')

@@ -4,6 +4,36 @@ Start with the first diagnostic, not the last cascading failure. Record mod/engi
 versions, source revision, error code and actual port/color wiring. Back up the
 save before manual repair. Remove secrets or private source literals from reports.
 
+## Unsupported save format
+
+An unsupported save format prevents loading. A program fault affects a computer in a supported save.
+Do not delete storage or reset a computer to change the save format.
+Before installation, back up the complete save and the matching mod set.
+Start a new save. [Copy trusted source manually](lifecycle.md#upgrading-to-trusted-native-lua).
+For rollback, restore the original save with its matching mod set. Do not use the old mod with the new save.
+
+## A program or Console command stops the game
+
+WARNING: You can lose unsaved work. Neither **Stop** nor **Recovery Mode** can interrupt running code.
+
+1. Restart Factorio if the game does not respond.
+2. Back up the last usable save and the matching mod set.
+3. Switch on **Recovery Mode** in the startup settings for mods.
+4. Restart Factorio.
+5. Load a copy of the supported save.
+6. Open the [local editor](editor.md#recovery-mode) on the affected computer.
+7. For a faulty program, select **Stop** or apply a corrected revision.
+8. For a faulty Console command, select **Reset Shell**.
+9. If you selected **Reset Shell**, confirm the reset.
+10. Save the game under a new name.
+11. Switch off **Recovery Mode**.
+12. Restart Factorio.
+13. Load the repaired save.
+
+**Save** in the editor does not replace the active program. Use **Apply** to replace it before you resume execution.
+Console execution is disabled during recovery. The mod cancels queued commands if the player no longer has access.
+If output cleanup fails, execution stays suspended. Keep the backup. Report the computer identity and the diagnostic.
+
 ## Computer and editor
 
 - Cannot open: clear the cursor. Ctrl + left-click the visible computer body.

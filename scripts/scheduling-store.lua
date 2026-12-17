@@ -56,7 +56,7 @@ function M.ready_round(admit)
   if not head then return result end
   local id=head
   repeat
-    if not admit(1) then s.ready_head=id; return result end
+    if not admit(1) then result.partial=true; return result end
     local item=s.ready[id]
     if #result>=s.ready_count or type(item)~='table' or item.id~=id
       or type(item.next)~='string' or type(item.previous)~='string'
@@ -134,7 +134,15 @@ function M.timers_changed(rec)
   deadline_put(s,{id=rec.id,generation=rec.generation,run_id=rec.run_id,tick=tick})
 end
 -- Fixed host lanes share the timer heap operations, not another dispatcher.
-local clock_kinds={'physical','kv','art','editor','inspector','dashboard'}
+local clock_kinds={'physical','kv','art','editor','inspector','dashboard','loss'}
+function M.clocks_supported(s)
+  if type(s)~='table' or s.version~=1 then return false end
+  for _,kind in ipairs(clock_kinds) do
+    local clock=s[kind]
+    if type(clock)~='table' or type(clock.deadlines)~='table' or type(clock.deadline_positions)~='table' then return false end
+  end
+  return true
+end
 function M.maintenance_clock(kind)
   local s=work_state().due_work
   if type(s)~='table' or s.version~=1 then errors.raise('E_UNSUPPORTED','unsupported service deadlines; data retained') end

@@ -269,7 +269,6 @@ nav:
       - TC.PeripheralName: api/types/TC.PeripheralName.md
       - TC.PeripheralType: api/types/TC.PeripheralType.md
       - TC.Position: api/types/TC.Position.md
-      - TC.PowerRestored: api/types/TC.PowerRestored.md
       - TC.ProbabilityInterval: api/types/TC.ProbabilityInterval.md
       - TC.ProductType: api/types/TC.ProductType.md
       - TC.PrototypeInfo: api/types/TC.PrototypeInfo.md

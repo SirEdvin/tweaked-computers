@@ -35,7 +35,7 @@ function M.run()
   root.tracking_version=nil
   local ledger=root.ledger; ledger.tick=game.tick; ledger.total=123
   c.state.kept=true; local state=c.state; local modem=records[1].modem
-  registry.initialize()
+  assert(not pcall(registry.reconfigure))
   assert(not registry.supported(root) and root.tracking_version==nil and root.order==order)
   assert(root.ledger==ledger and ledger.total==123)
   root.tracking_version=1
@@ -54,7 +54,7 @@ function M.run()
   scheduler.tick(game.tick+1)
   registry.record=original
   root.tracking_version=99
-  registry.initialize(); assert(not registry.supported(root) and root.order==order)
+  assert(not pcall(registry.reconfigure)); assert(not registry.supported(root) and root.order==order)
   scheduler.tick(game.tick+2)
   root.tracking_version=1
   log('TC_CONTRACT retained-radar-capacity-fail-closed-and-zero-recurring-visits')

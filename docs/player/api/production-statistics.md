@@ -40,7 +40,7 @@ Load retains identity and wires but does not replay source or query statistics.
 This custom device needs no electricity.
 Every method checks exact identity, scope and explicit-color reachability again.
 Console captures never bypass those checks.
-Complete native inventories, with modded names and qualities, can still exceed generic Data or shared host-work limits.
+Complete native inventories, with modded names and qualities, can still exceed generic Data or invocation work limits.
 There is no implied circuit-only transport exception, quota increase, partial-success record or credit renewal for retries.
 
 ### Errors
@@ -76,7 +76,7 @@ kind: TC.StatisticsKind
 Required exact namespace.
 
 name: string
-Nonempty exact installed item, fluid or entity name, or current pollution key. The string_bytes bound applies.
+Nonempty exact installed item, fluid or entity name, or current pollution key. Call bytes apply.
 
 window: TC.StatisticsWindow
 Required symbolic history precision.

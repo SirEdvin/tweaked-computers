@@ -61,10 +61,12 @@ wrap returns nil if the peripheral is absent. Loading does not replay earlier su
 - Local functions can calculate values within a line. User functions/closures,
   library namespaces, reference-valued table keys and host objects cannot be
   retained. `fn=function() end` fails rather than saving executable code.
-- Host globals, dynamic loading, metatable access, and coroutines
+- Host globals, dynamic loading, host and primitive metatables, and coroutines
   remain unavailable. Reserved library/API names and `print` cannot be replaced.
-  [Saved programs](api/language.md) accept only plain function declarations
-  and remain separate from Console. An active program's exported
+  Both modes support Lua patterns, string methods and temporary guest metatables.
+  Do not retain a table with a metatable.
+  [Saved programs](api/language.md) accept exported functions, private helpers and local literal configuration.
+  These declarations remain separate from Console. An active program's exported
   `sample` or `start` is not a Console binding. `sample()` cannot call it here.
   Direct calls between exports belong inside that saved program. A Console local
   function with the same name is only a new, unrelated function for that submission.
@@ -84,7 +86,8 @@ line. Follow-off keeps output live without automatic scrolling. Incoming changed
 text can clear native selection. Select and copy text between arrivals. Unchanged text is
 not reassigned. Enable Follow again to resume automatic scrolling. Command status stays visible.
 There is no Refresh action or separate snapshot view.
-The same 64-entry / 16,384-byte history bound applies in either mode.
+The history limit is 16,384 bytes in both modes. Each entry uses 16 bytes plus its text and any Shell prefix.
+Even an empty entry uses 16 bytes. An entry that cannot fit alone fails without eviction.
 Discarded output cannot be recovered. The Console reports truncation even while Follow is off.
 
 ## Effects and ownership
@@ -143,15 +146,15 @@ Rollback requires both backups. The old runtime cannot automatically downgrade n
 [Effective limits](api/limits.md) include:
 
 - 4,096 command bytes
-- 64 bindings
-- 16,384 encoded value units
-- 1,024 graph elements, including scalar edges and private metadata
-- 8 pending entries / 16,384 pending source bytes
+- 16,384 encoded value units, including references and metadata
+- 16 levels from the root to a newly discovered table or binding
+- 16,384 pending bytes, including command text, session names and 40 bytes per command
 - 64 retained session records world-wide.
  An admitted session occupies a slot until Reset Shell,
 Run/Apply or Stop, even if its current values are empty. Encoding charges 16 units
 per scalar/reference/metadata item plus string bytes. This is not measured host
-memory. Source/AST, retained table/string, output, and shared host-work limits also apply.
+memory. The first path to a table determines its depth. Repeated references do not increase that depth.
+When the command queue is full, the editor keeps your draft. Submit the command again after a pending command finishes.
 Ordinary temporary values have no mod tuple, table-growth, allocation, or recursion-depth quota.
 A command can use a large temporary value if its final retained graph satisfies every graph limit.
 Final graph refusal retains the previous graph. Earlier external effects remain committed.

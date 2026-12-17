@@ -107,7 +107,7 @@ Messages SHALL accept bounded shared-contract Data or explicit top-level nil. Va
 - **THEN** both are delivered and the receiving handler observes nil and false respectively.
 
 ### Requirement: Deterministic bounded admission
-Routing, payload copying and fan-out SHALL be bounded and charged before publication. An incomplete relevant topology proof or request-level limit refusal SHALL publish no recipient prefix. Accepted messages SHALL enter existing deterministic non-reentrant queues without acknowledgements, retries or background callbacks. Recipient queue overflow SHALL visibly fault that recipient under existing runtime rules, not silently discard admitted work.
+Routing, payload ownership and fan-out SHALL be bounded and charged before publication. Incomplete topology proof or request refusal SHALL publish nothing. Payloads SHALL use aggregate message bytes and depth without node, width or individual string ceilings. After admission, each recipient SHALL independently accept or drop its delivery without acknowledgement, retry or recursive dispatch.
 
 #### Scenario: Invalid or oversized broadcast
 - **WHEN** a transmission exceeds a published payload, recipient or throughput bound, or cannot establish complete relevant local reachability
@@ -115,11 +115,15 @@ Routing, payload copying and fan-out SHALL be bounded and charged before publica
 
 #### Scenario: One full recipient queue
 - **WHEN** an otherwise admitted transmission encounters a recipient queue with insufficient capacity
-- **THEN** that run visibly faults under the existing overflow policy, other eligible recipients are processed in deterministic order, and the sender is not told to retry a partially published transmission.
+- **THEN** only that delivery is lost and counted, the recipient keeps running, other eligible recipients are processed in deterministic order and the sender receives no retry signal.
 
 #### Scenario: Callback sends another message
 - **WHEN** a modem handler transmits a response
 - **THEN** receiver callbacks are queued and never execute recursively inside that transmission call.
+
+#### Scenario: Payload over the aggregate boundary
+- **WHEN** a valid wide payload fits depth but exceeds message bytes including keys and containers
+- **THEN** no recipient receives a prefix and no recipient registers a backlog loss.
 
 ### Requirement: Availability and outage semantics
 Transmission and reception SHALL require a live, active, electrically supplied radar and current local authority. Discovery, metadata and `getLimits` SHALL remain available for an unpowered reachable radar; other modem methods SHALL refuse with `E_UNPOWERED`. Outages SHALL preserve open channels but SHALL NOT accumulate or replay radio traffic missed while a radar or receiving computer was unavailable.

@@ -98,27 +98,32 @@ local function prepare(s,spend)
   local view={signature='',kind=snapshot.kind}
   if not d then view.message=snapshot.powered and tr('identity-only') or tr('physical-unavailable'); return view end
   if snapshot.kind=='kv' then
+    local escaped={}
+    local function identity(text)
+      if not escaped[text] then escaped[text]=model.escape(text,spend) end
+      return escaped[text]
+    end
     local entries=d.entries; view.keys={}; local pages=math.max(1,math.ceil(#entries/8))
     s.page=math.min(s.page,pages); view.pages=pages
     for i=(s.page-1)*8+1,math.min(s.page*8,#entries) do
       local e=entries[i]
-      view.keys[#view.keys+1]={index=i,identity=model.escape(e.key,spend),caption=e.type..'  '..model.escape(e.key:sub(1,32),spend)..(#e.key>32 and '…' or '')}
+      view.keys[#view.keys+1]={index=i,identity=identity(e.key),caption=e.type..'  '..model.escape(e.key:sub(1,32),spend)..(#e.key>32 and '…' or '')}
     end
     local entry=s.key~=nil and find(entries,s.key,'key') or nil
     if not entry and s.key==nil and #entries>0 then entry=entries[1]; s.key=entry.key end
     view.entry=entry
     if entry then
-      view.key=model.escape(entry.key,spend)
+      view.key=identity(entry.key)
       local value=entry.value
       if entry.type=='hash' then
         local fields=entry.fields; view.fields={}; local n=math.max(1,math.ceil(#fields/8))
         s.field_page=math.min(s.field_page,n); view.field_pages=n
         for i=(s.field_page-1)*8+1,math.min(s.field_page*8,#fields) do
-          local e=fields[i]; view.fields[#view.fields+1]={index=i,identity=model.escape(e.field,spend),caption=model.escape(e.field:sub(1,32),spend)..(#e.field>32 and '…' or '')}
+          local e=fields[i]; view.fields[#view.fields+1]={index=i,identity=identity(e.field),caption=model.escape(e.field:sub(1,32),spend)..(#e.field>32 and '…' or '')}
         end
         local selected=s.field~=nil and find(fields,s.field,'field') or nil
         if not selected and s.field==nil then selected=fields[1]; s.field=selected and selected.field end
-        if selected then view.field=model.escape(selected.field,spend); value=selected.value end
+        if selected then view.field=identity(selected.field); value=selected.value end
       end
       if value~=nil then
         view.value_pages=math.max(1,math.ceil(#value/512)); s.value_page=math.min(s.value_page,view.value_pages)

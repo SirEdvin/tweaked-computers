@@ -1,3 +1,4 @@
+local data = require('scripts.runtime.data')
 local compiler = require('scripts.runtime.compiler')
 local admission = require('scripts.runtime.admission')
 local limits = require('scripts.runtime.limits')
@@ -50,19 +51,47 @@ function M.run(report_total)
   assert(effects==0)
   effects=run_case('mutual-host-refusal',[[local a,b; a=function() return b() end; b=function() computer.exhaust() end; a()]],false,'E_BUDGET')
   assert(effects==0)
-  run_case('dynamic-string-members',[[local s='abc'; local m=s['sub']; assert(m(s,1)=='abc'); assert(s['ma'..'tch']==nil)]],true)
+  run_case('dynamic-string-members',[[local s='abc'; local m=s['sub']; assert(m(s,1)=='abc'); assert(s['ma'..'tch']==string.match and s['du'..'mp']==nil)]],true)
+  run_case('guest-metatables',[[
+    local methods={}; function methods:value() return self[1] end
+    local mt={__index=methods,__add=function(a,b) return a:value()+b end}
+    local t=setmetatable({2},mt); assert(t+3==5 and t:value()==2)
+    mt.__gc=true; mt.__mode='kv'; mt.__index=nil
+    local view=getmetatable(t); view.__mode='v'; view.__gc=true; view.__index=nil
+    methods.more=true; assert(t.more and not getmetatable(t).__mode and not getmetatable(t).__gc)
+    assert(not pcall(setmetatable,t,mt) and not pcall(setmetatable,t,{__mode=false}))
+    assert(not pcall(setmetatable,t,{__gc=false}) and not pcall(setmetatable,t))
+    assert(rawequal(setmetatable(t,nil),t) and getmetatable(t)==nil)
+    setmetatable(t,{__metatable=false}); assert(getmetatable(t)==false and not pcall(setmetatable,t,nil))
+    assert(not pcall(getmetatable,'s') and not pcall(getmetatable,math))
+    assert(not pcall(setmetatable,t,computer) and not pcall(setmetatable,{},computer))
+    assert(not pcall(setmetatable,computer,{}))
+    local function trap() error('hook') end
+    local a=setmetatable({3},{__pairs=trap,__ipairs=trap,__newindex=trap,__index=trap})
+    rawset(a,2,4); assert(rawget(a,1)==3 and rawlen(a)==2)
+    local sum=0; for _,v in pairs(a) do sum=sum+v end; for _,v in ipairs(a) do sum=sum+v end
+    assert(sum==14); table.insert(a,5); assert(table.remove(a)==5)
+  ]],true)
   run_case('library-mutation',[[string.sub=nil]],false,'E_ARGUMENT')
   run_case('finite-format-width-and-malformed-format',[[assert(#string.format('%32s','a')==32); assert(not pcall(string.format,'%'))]],true)
   run_case('finite-temporary-growth',[[local s=string.rep('a',32768); local t={}; for i=1,2048 do t[i]=i end; assert(#s==32768 and #t==2048)]],true)
   run_case('cyclic-service-data',[[local t={}; t.self=t; computer.log(t)]],false,'E_ARGUMENT')
   run_case('ordinary-protection',[[local ok,e=pcall(function() error({code='E_ARGUMENT',message='catchable'}) end); assert(not ok and e.code=='E_ARGUMENT')]],true)
   run_case('safe-reference-description',[[assert(tostring({})=='table'); assert(tostring(function() end)=='guest function')]],true)
-  for _,body in ipairs({'game.tick=1','return _ENV','return __tc','require("x")','return ("x"):sub(1)','::label::','goto label','_G.x=1','new_global=1'}) do
+  for _,body in ipairs({'game.tick=1','return _ENV','return __tc','require("x")','goto label','_G.x=1','new_global=1'}) do
     local ctx=admission.context(admission.new(),'bad-source',0)
     local plan,e=compiler.compile(source(body),ctx)
     assert(not plan and e.code=='E_PROGRAM',body..': '..(e and e.message or 'accepted forbidden source'))
   end
   report('closed-source-grammar')
+  local array={}; for i=1,5000 do array[i]=false end
+  local value,stats=data.copy(array)
+  assert(#value==5000 and value~=array and stats.bytes==16+5000*9 and data.measure(array).bytes==stats.bytes)
+  local shared={true}; local aliases=data.copy({shared,shared}); assert(aliases[1]~=aliases[2])
+  local deep=false; for i=1,limits.data_depth do deep={deep} end
+  assert(data.copy(deep) and not pcall(data.copy,{deep}))
+  assert(not pcall(data.copy,{[9007199254740991]=true}))
+  report('aggregate-data-depth-width-and-alias-cost')
   local ctx=admission.context(admission.new(),'syntax',0)
   local plan,e=compiler.compile(source('local ='),ctx)
   assert(not plan and e.line and e.column); report('source-diagnostic')
@@ -149,7 +178,7 @@ function M.run(report_total)
     context=context or admission.context(admission.new(),'declarations',0)
     local candidate,err=compiler.compile(text,context)
     assert(candidate,err and err.message)
-    assert(candidate.api_version==1 and candidate.compiler_version==3 and candidate.mode==nil)
+    assert(candidate.api_version==1 and candidate.compiler_version==4 and candidate.mode==nil)
     local accepted,diagnostic,control=compiler.run(candidate,name or 'start',{},services or {},context)
     return accepted,diagnostic,candidate,control,context
   end
@@ -238,7 +267,7 @@ end
     'function start() end; return 1',
     'return 1; function start() end',
     'function start() end; start()',
-    'local count=0; function start() end',
+    'local count=1+1; function start() end',
     'local p=peripheral.wrap("x"); function start() end',
     'computer.setState("x",1); function start() end',
     'x=1; function start() end',
@@ -263,19 +292,20 @@ end
     refused('function '..name..'() end')
     refused('local function '..name..'() end; function start() end')
   end
-  refused('function '..string.rep('x',limits.identifier_bytes+1)..'() end')
+  local long=string.rep('x',256)
+  assert(document('function '..long..'() end',long))
   report('declaration-reserved-public-and-private-identifiers')
   local declarations={}
-  for i=1,limits.handler_names do declarations[i]='function f'..i..'() end' end
+  for i=1,72 do declarations[i]='function f'..i..'() end' end
   local maximum=table.concat(declarations,'\n')
-  success,diagnostic,candidate=document(maximum,'f'..limits.handler_names)
+  success,diagnostic,candidate=document(maximum,'f'..72)
   assert(success,diagnostic and diagnostic.message)
   local export_count=0; for _ in pairs(candidate.handlers) do export_count=export_count+1 end
-  assert(export_count==limits.handler_names)
-  refused(maximum..'\nfunction overflow() end','E_LIMIT','handler count')
-  report('declaration-maximum-export-inventory')
+  assert(export_count==72)
+  assert(document(maximum..'\nfunction overflow() end','overflow'))
+  report('declaration-wide-export-inventory')
   declarations={}
-  for i=1,limits.handler_names do
+  for i=1,72 do
     local name='f'..string.rep('x',limits.identifier_bytes-4)..string.format('%03d',i)
     declarations[i]='function '..name..'() assert(type('..name..')=="function") end'
   end
@@ -283,7 +313,7 @@ end
   assert(success,diagnostic and diagnostic.message)
   report('declaration-maximum-identifier-and-binding-work')
   declarations={}
-  for i=1,limits.handler_names+1 do declarations[i]='local function h'..i..'() end' end
+  for i=1,72+1 do declarations[i]='local function h'..i..'() end' end
   success,diagnostic=document(table.concat(declarations,'\n')..'\nfunction start() h1(); h'..#declarations..'() end')
   assert(success,diagnostic and diagnostic.message)
   -- Native lexical limits still apply; no new unbounded private registry.
@@ -455,7 +485,7 @@ function sample() end
   }) do assert(run_case('xpcall-stop-'..tostring(tests),body,false,'E_STOP')==0) end
   local wide={}; for i=1,160 do wide[i]='nil' end
   run_case('native-xpcall-wide-status-inclusive-tuple','local t=table.pack(xpcall(function() return '..table.concat(wide,',')..' end,function() end)); assert(t.n==161)',true)
-  local constants={}; for i=1,limits.table_entries do constants[i]='false' end
+  local constants={}; for i=1,1500 do constants[i]='false' end
   run_case('rawset-native-growth-replacement-deletion',[[
     local t={]]..table.concat(constants,',')..[[}; local alias=t
     rawset(t,1,true); assert(rawget(alias,1)==true)

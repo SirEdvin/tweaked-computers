@@ -79,7 +79,7 @@ function M.revoke(computer,name,wire,reason,execution)
   local current_owner=execution and principal.matches(owner,computer,execution)
     or not execution and (principal.matches(owner,computer,program_owner) or principal.matches(owner,computer,shell_owner))
   if rec and rec.kind=='logic' and owner and owner.computer_id==computer.id
-    and owner.wire==wire and current_owner then lifecycle.clear_output(rec) end
+    and owner.wire==wire and current_owner and not registry.get().recovery_failure then lifecycle.clear_output(rec) end
   local names={}; for key in pairs(revocations) do names[#names+1]=key end; table.sort(names)
   local failed=false
   for _,key in ipairs(names) do
@@ -304,9 +304,9 @@ local function reason(computer,item)
   if not rec or rec.id~=item.name or rec.generation~=item.generation then return 'regrouped' end
   return 'wire_removed'
 end
-local function topology_state(version)
+local function topology_state()
   local s=registry.get().topology_interests
-  if type(s)~='table' or s.version~=(version or 2) or type(s.order)~='table' or type(s.computers)~='table'
+  if type(s)~='table' or s.version~=2 or type(s.order)~='table' or type(s.computers)~='table'
     or not errors.integer(s.cursor,1,math.max(1,#s.order)) then
     errors.raise('E_UNSUPPORTED','unsupported topology interest membership; observations retained')
   end
@@ -362,12 +362,8 @@ for _,event in ipairs({'peripheral_attach','peripheral_detach','dashboard_click'
 end
 registry.register_initializer('topology-interests',function(root)
   if not registry.supported(root) then return end
-  if root.topology_interests~=nil then
-    if type(root.topology_interests)~='table' or root.topology_interests.version~=1 then return end
-    local valid,prior=pcall(topology_state,1)
-    if not valid then root.scheduling_diagnostic=prior; return end
-    prior.version=2
-  else root.topology_interests={version=2,order={},computers={},cursor=1} end
+  if root.topology_interests~=nil then return end
+  root.topology_interests={version=2,order={},computers={},cursor=1}
   for _,id in ipairs(root.order) do
     local c=root.computers[id]
     if c and c.schema_version==1 and c.status=='running' and type(c.subscriptions)=='table' then
@@ -523,10 +519,15 @@ end
 runtime.register_services('peripheral',M.services)
 principal.register_cleanup('logic-output',function(c,p)
   local owned=registry.owned_outputs().computers[c.id] or {}
+  local failed=false
   for _,id in ipairs(sorted(owned)) do
     local rec=owned[id] and owned[id].record
-    if rec and rec.kind=='logic' and principal.matches(rec.output_owner,c,p) then lifecycle.clear_output(rec) end
+    if rec and registry.record(id)==rec and rec.kind=='logic' and principal.matches(rec.output_owner,c,p) then
+      local owner=rec.output_owner
+      if owner.wire~='red' and owner.wire~='green' or not pcall(lifecycle.clear_output,rec) then failed=true end
+    end
   end
+  if failed then error('output cleanup failed',0) end
 end)
 registry.register_cleanup('network-owned-output',function(computer,run_id,reason)
   if computer.kind~='computer' then return end
@@ -539,7 +540,7 @@ registry.register_cleanup('network-owned-output',function(computer,run_id,reason
   end
 end)
 scheduler.register_phase('lifecycle','01-network-output-authority',M.check_outputs,
-  function(root) return scheduler.order_pending(root.output_owners) end)
+  function(root) return not root.recovery_failure and scheduler.order_pending(root.output_owners) end)
 scheduler.register_phase('notifications','peripheral-topology',M.reconcile,
   function(root) return scheduler.order_pending(root.topology_interests) end)
 return M

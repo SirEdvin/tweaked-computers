@@ -40,7 +40,7 @@ Submitted commands, printed output, expression return values, and shell errors S
 
 #### Scenario: Console values and live Follow behavior
 - **WHEN** commands and output are displayed or Follow changes
-- **THEN** `print(...)` SHALL preserve nil/false positions and return no values. Zero-result expressions SHALL not display a fabricated nil. Follow-off SHALL keep the single Console text box live without automatic scrolling, preserving the reader's viewport rather than freezing output. Incoming changed text MAY clear native selection; native selection/copy SHALL work between updates and unchanged text SHALL NOT be reassigned. Follow-on SHALL resume tailing, without a separate snapshot view, per-entry widgets or Refresh action. Existing output bounds and visible truncation SHALL remain unchanged; discarded bytes SHALL NOT be recovered or unrelated bytes reselected.
+- **THEN** `print(...)` SHALL preserve nil/false positions and return no values. Zero-result expressions SHALL not display a fabricated nil. Follow-off SHALL keep the single Console text box live without automatic scrolling, preserving the reader's viewport rather than freezing output. Incoming changed text MAY clear native selection; native selection/copy SHALL work between updates and unchanged text SHALL NOT be reassigned. Follow-on SHALL resume tailing, without a separate snapshot view, per-entry widgets or Refresh action. Aggregate output bytes and visible truncation SHALL apply; discarded bytes SHALL NOT be recovered or unrelated bytes reselected.
 
 #### Scenario: Print a tuple without duplicate output
 - **WHEN** `print(false, nil, 3)` executes
@@ -58,7 +58,7 @@ Submitted commands, printed output, expression return values, and shell errors S
 - **AND** all attribution bytes count toward the existing output bound before publication or eviction.
 
 #### Scenario: Refused output cannot evict earlier entries
-- **WHEN** a command's next entry exceeds a byte bound or lacks work or allocation credit
+- **WHEN** a command's next entry exceeds a byte bound or lacks host-work credit
 - **THEN** that entry causes no partial append, history eviction, or truncation-flag change
 - **AND** earlier successful output remains committed, subject to ordinary retention by later output or host diagnostics.
 
@@ -76,7 +76,7 @@ The shell SHALL use native text entry and SHALL NOT retain a navigable command h
 - **AND** no command-recall cursor or replay record is created.
 
 ### Requirement: Durable shell values without saved executable objects
-Successful commands SHALL retain bounded scalar values, table graphs with scalar keys, and authentic peripheral bindings or captured peripheral methods as save-safe values. Aliases and cycles within supported table graphs SHALL survive. Persisting user-defined functions, reference-valued table keys, host objects, or mutable library namespaces SHALL fail without publishing an invalid environment.
+Successful commands SHALL retain bounded scalar values, table graphs with scalar keys, and authentic peripheral bindings or captured peripheral methods as save-safe values. Aliases and cycles within supported table graphs SHALL survive. Persisting tables with guest metatables, user-defined functions, reference-valued table keys, host objects, or mutable library namespaces SHALL fail without publishing an invalid environment.
 
 #### Scenario: Reuse a peripheral after cold reload
 - **WHEN** a successful `p = peripheral.wrap(name, "red")` is saved and loaded in a new process
@@ -225,7 +225,7 @@ Admitting a Console command SHALL wake that computer through existing shared sch
 - **THEN** its UI refresh membership is removed and pending commands follow existing authorization/cancellation rules without affecting another valid viewer.
 
 ### Requirement: Trusted native command language
-The shell SHALL accept Lua statements, expressions and shell-global assignments using the trusted native language and approved globals/libraries shared with saved programs, including `print`. Locals SHALL be scoped to one submission. Host globals, dynamic loading, coroutines and overwriting reserved API names SHALL remain forbidden. Console syntax SHALL be independent of the declaration-only saved-program grammar and SHALL NOT relax it.
+The shell SHALL accept Lua statements, expressions and shell-global assignments using the trusted native language and approved globals/libraries shared with saved programs, including `print`. Locals SHALL be scoped to one submission. Host globals, dynamic loading, coroutines and overwriting reserved API names SHALL remain forbidden. Console syntax SHALL be independent of the declaration saved-program grammar and SHALL NOT relax it.
 
 #### Scenario: Globals survive and locals do not
 - **WHEN** `x = 5; local y = 6` succeeds and the next line is `print(x, y)`
@@ -249,10 +249,10 @@ The shell SHALL accept Lua statements, expressions and shell-global assignments 
 #### Scenario: Console values remain ordinary Lua values
 - **WHEN** a Console command evaluates a table expression, assigns a scratch table, or calls an ephemeral local function within the same submission
 - **THEN** the existing expression/statement, temporary-table and native-call behavior remains available
-- **AND** the unchanged retention validator still rejects executable values in the committed shell graph.
+- **AND** the retention validator still rejects executable values in the committed shell graph.
 
 ### Requirement: Bounded command boundaries and deterministic ordering
-Console input, pending commands, source validation, host API work, retained graphs, and output SHALL retain their existing bounds. Pure Lua execution SHALL be unmetered. Commands SHALL execute once in synchronized non-reentrant order. Fair selection SHALL apply between returning invocations, without retrying commands after execution starts.
+Console submissions SHALL retain source and compilation checks, aggregate pending, scratch and output byte limits, session isolation and fair non-reentrant scheduling. Pure Lua SHALL be unmetered. Each started command SHALL have the same individual host allowance as a program callback. No started command SHALL be retried.
 
 #### Scenario: Flood the prompt with finite commands
 - **WHEN** players submit more finite commands than the pending queue accepts
@@ -267,7 +267,7 @@ Console input, pending commands, source validation, host API work, retained grap
 #### Scenario: Native temporary work is distinct from retention
 - **WHEN** a finite command creates an oversized temporary value and removes it before successful publication
 - **THEN** the former temporary-value ceiling does not reject that computation
-- **AND** the complete final scratch graph still must fit its existing byte, node, binding, and value rules.
+- **AND** the final scratch graph must fit aggregate bytes, traversal depth and save-safe value rules.
 
 #### Scenario: Oversized final graph
 - **WHEN** a command leaves a value that cannot fit the retained graph
@@ -305,3 +305,15 @@ Console SHALL retain authentic facades and captured methods as validated descrip
 - **WHEN** a temporary value contains a user closure, built-in function, library namespace, reference-valued key, or forged descriptor
 - **THEN** only values accepted by the existing graph contract can commit
 - **AND** no removed ownership tracker becomes permission to save executable or foreign objects.
+
+### Requirement: Charge retained Console data by size
+The shell SHALL charge each distinct retained table once, each edge and binding even for aliases, and positive metadata for records, pending commands and output. It SHALL NOT impose independent node, binding, pending-entry or output-entry ceilings. Recovery Mode SHALL preserve authorized pending work without executing or accepting commands.
+
+#### Scenario: Aliases and cycles
+- **WHEN** a valid cyclic graph with many references fits the byte and depth limits
+- **THEN** the shell retains identity across reload without charging repeated copies of the same table
+- **AND** additional empty bindings eventually exhaust capacity without partial publication.
+
+#### Scenario: Submission is unavailable
+- **WHEN** a player submits in recovery or the next record cannot fit pending bytes
+- **THEN** the refusal is visible, the draft remains editable and accepted work is not displaced.

@@ -66,8 +66,8 @@ After path deduplication, successful publication follows computer ID, receiver I
 Callbacks use scheduling, not reentrant calls.
 There is no guaranteed minimum one-tick delay.
 Identical transmissions remain independent.
-Queue overflow faults that recipient, skips its remaining deliveries and continues with other recipients.
-After partial publication, queue overflow is not a retryable sender error.
+A full queue drops and counts each refused delivery. The receiver continues to run.
+Other deliveries proceed in order. The sender gets no retry request.
 There is no ACK, delivery count, retry or guaranteed receipt.
 
 ### Lifetime
@@ -87,7 +87,7 @@ Disconnection of the same entity in the same scope retains dormant channels and 
 Reconnection restores access without replay of missed messages.
 Dormant records still consume identity, memory and save capacity.
 Targeted destruction does not transfer state.
-A compatible legacy upgrade removes recurring dormant work before the next tick.
+Recovery Mode suspends delivery. No messages accumulate during suspension.
 Unsupported saved state remains retained with E_UNSUPPORTED.
 
 There is no remote peripheral enumeration or call, rednet, os.pullEvent, network socket, HTTP, file or new global modem namespace.
@@ -130,7 +130,7 @@ No result positions. See the behavior notes for normal-return versus failure sem
 
 ### getLimits
 
-Read the exact transport map with string_bytes, table_entries, data_nodes and data_depth.
+Read the transport map with aggregate message bytes, message depth and Data depth.
 It is not the entire TC.Limits map.
 The method is available without power, but still requires physical reachability and generation/scope authority.
 No numeric infinity indicates unlimited range.
@@ -215,7 +215,7 @@ False, zero and an empty string are distinct.
 Top-level nil is the only Data exception.
 Nested nil, cycles, mixed or sparse tables, nonfinite numbers, functions, facades and native objects remain invalid.
 
-Before any packet effect, validation checks all bytes, nodes, depth and per-handler event copies.
+Before publication, the host checks aggregate payload bytes, depth and delivery costs.
 Payload size alone is not event size.
 Every recipient gets an independent snapshot.
 

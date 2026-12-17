@@ -137,6 +137,7 @@ def instrument(path, source):
             '    for _,item in ipairs(round) do': 'scheduler:ready-member',
             # Readiness-gated scheduler: the ready round is inside a non-empty-ring guard.
             '      for _,item in ipairs(round) do': 'scheduler:ready-member',
+            '      for i,item in ipairs(round) do': 'scheduler:ready-member',
             '    local rec=root.computers[item.id]': 'scheduler:due-timer-member',
         },
         'scripts/lifecycle.lua': {'local function observe(rec,tick,spend)': 'physical:due-observation'},

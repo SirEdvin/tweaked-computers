@@ -12,8 +12,8 @@ Source: public `api/` declarations. [All public types and globals](../types.md).
 This transient guest value has an intentionally open type.
 It includes nil, ordinary guest tables and functions, and authentic protected
 API handles where the called helper permits them.
-This notation does not authorize foreign objects, host reflection, persistence
-or arbitrary metatables. It does not authorize passing such values to Data-only services.
+Temporary guest tables can have guest metatables. Data and retained Console graphs cannot.
+The API does not permit foreign objects or host reflection.
 
 ```text
 any

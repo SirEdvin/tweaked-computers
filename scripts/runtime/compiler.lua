@@ -13,6 +13,7 @@ local M = {}
 -- warm/cold peers retain identical admission and partial-refusal behavior.
 -- Keyed by mode, then by the source string itself: building a mode-prefixed copy of
 -- a multi-kilobyte source on every dispatch only creates garbage.
+local cache_slots=64 -- Eviction policy only; never limits the running population.
 local cache,order={program={},shell={}},{}
 local function plan_copy(p)
   local names={}; for k,v in pairs(p.handlers) do names[k]=v end
@@ -21,7 +22,7 @@ local function plan_copy(p)
 end
 local globals = {}
 for _, name in ipairs({'assert','error','ipairs','pairs','next','pcall','select','tonumber','tostring','type',
-  'print','rawget','rawset','rawlen','rawequal','xpcall','unpack','_VERSION',
+  'print','getmetatable','setmetatable','rawget','rawset','rawlen','rawequal','xpcall','unpack','_VERSION',
   'math','string','table','colors','colours','computer','peripheral'}) do globals[name] = true end
 
 local function position(node)
@@ -38,8 +39,8 @@ local function reject(node, message, code)
   error(err, 0)
 end
 local function identifier(name, node)
-  if type(name) ~= 'string' or #name > limits.identifier_bytes or name == '_ENV' or name == '_G' or name:sub(1,4) == '__tc' then
-    reject(node, 'forbidden or oversized identifier')
+  if type(name) ~= 'string' or name == '_ENV' or name == '_G' or name:sub(1,4) == '__tc' then
+    reject(node, 'forbidden binding')
   end
   return name
 end
@@ -52,7 +53,7 @@ local forbidden={game=true,storage=true,script=true,remote=true,defines=true,set
 -- Declaration names cannot disguise either an approved API or an excluded
 -- facility. Keep this separate from the Console's existing binding policy.
 local declaration_reserved={print=true,rendering=true,loadstring=true,package=true,
-  rawget=true,rawset=true,rawequal=true,rawlen=true,getmetatable=true,setmetatable=true,collectgarbage=true}
+  rawget=true,rawset=true,rawequal=true,rawlen=true,collectgarbage=true}
 local function shell_name(name,node,write)
   identifier(name,node)
   if forbidden[name] or write and (globals[name] or name=='print') then reject(node,'unavailable shell global: '..name) end
@@ -66,20 +67,24 @@ local function validate(main,mode)
   local function visit(n)
     parsing.enter(1)
     nodes,nesting=nodes+1,nesting+1
-    if nodes>limits.source_nodes or nesting>limits.source_nesting then reject(n,'source AST limit exceeded','E_LIMIT') end
+    if nesting>limits.source_nesting then reject(n,'source nesting exceeded','E_LIMIT') end
   end
   local function leave() nesting=nesting-1 end
   local function list(xs) for _,n in ipairs(xs or {}) do expr(n) end end
   function func(n)
     visit(n)
-    if n.is_method then reject(n,'colon declarations are not supported') end
     for _,p in ipairs(n.params) do identifier(p.name,p) end
     body(n)
     leave()
   end
-  function expr(n)
+  function expr(n,literal)
     visit(n)
     local k=n.node_type
+    if literal and k~='number' and k~='string' and k~='boolean'
+      and not (k=='unop' and n.op=='-' and n.ex.node_type=='number')
+      and not (literal=='value' and (k=='nil' or k=='constructor')) then
+      reject(n,'literal configuration required')
+    end
     if k=='number' then
       if not errors.finite(n.value) then reject(n,'nonfinite numeric literal') end
     elseif k=='string' or k=='nil' or k=='boolean' or k=='vararg' then
@@ -91,13 +96,12 @@ local function validate(main,mode)
         elseif not globals[name] and not exports[name] then reject(n.suffix,'unavailable global: '..name) end
       else expr(n.ex); expr(n.suffix) end
     elseif k=='call' then
-      if n.is_selfcall then reject(n,'colon calls are not supported') end
       expr(n.ex); list(n.args)
     elseif k=='func_proto' then func(n.func_def)
     elseif k=='constructor' then
       for _,field in ipairs(n.fields) do
-        if field.type=='list' then expr(field.value)
-        elseif field.type=='rec' or field.type=='record' then expr(field.key); expr(field.value)
+        if field.type=='list' then expr(field.value,literal)
+        elseif field.type=='rec' or field.type=='record' then expr(field.key,literal and 'key'); expr(field.value,literal)
         else reject(n,'unsupported constructor field: '..tostring(field.type)) end
       end
     elseif k=='unop' then
@@ -121,7 +125,7 @@ local function validate(main,mode)
   function statement(n)
     visit(n)
     local k=n.node_type
-    if k=='empty' or k=='breakstat' then
+    if k=='empty' or k=='breakstat' or k=='label' or k=='gotostat' then
     elseif k=='localstat' then
       for _,p in ipairs(n.lhs) do identifier(p.name,p) end
       list(n.rhs)
@@ -154,32 +158,35 @@ local function validate(main,mode)
   end
   if mode=='shell' then body(main); return exports,nodes end
   -- Discover exports without changing lexical order or consuming native locals.
-  local seen,count={},0
+  local seen={}
+  local function declare(node)
+    local name=identifier(node.value or node.name,node)
+    parsing.enter(#name+1)
+    if globals[name] or forbidden[name] or declaration_reserved[name] then reject(node,'reserved declaration name: '..name) end
+    if seen[name] then reject(node,'duplicate declaration name: '..name) end
+    seen[name]=true
+    return name
+  end
   local stat=main.body.first
   while stat do
     parsing.enter(1)
     local kind=stat.node_type
-    if kind~='empty' then
-      local node
-      if kind=='funcstat' and global(stat.name) and not stat.func_def.is_method then node=stat.name.suffix
-      elseif kind=='localfunc' then node=stat.name
-      else reject(stat,'declaration document permits only simple function declarations') end
-      local name=identifier(node.value or node.name,node)
-      parsing.enter(#name+1)
-      if globals[name] or forbidden[name] or declaration_reserved[name] then reject(node,'reserved declaration name: '..name) end
-      if seen[name] then reject(node,'duplicate declaration name: '..name) end
-      seen[name]=true
-      if kind=='funcstat' then
-        count=count+1; exports[name]=true
-        if count>limits.handler_names then reject(node,'handler count exceeded','E_LIMIT') end
-      end
-    end
+    if kind=='funcstat' and global(stat.name) and not stat.func_def.is_method then
+      exports[declare(stat.name.suffix)]=true
+    elseif kind=='localfunc' then declare(stat.name)
+    elseif kind=='localstat' then
+      for _,node in ipairs(stat.lhs) do declare(node) end
+    elseif kind~='empty' then reject(stat,'expected a function or local literal declaration') end
     stat=stat.next
   end
-  if count==0 then reject(main.body.first,'exported function required') end
+  if not next(exports) then reject(main.body.first,'exported function required') end
   stat=main.body.first
   while stat do
     if stat.node_type=='funcstat' then visit(stat); func(stat.func_def); leave()
+    elseif stat.node_type=='localstat' then
+      visit(stat)
+      for _,value in ipairs(stat.rhs or {}) do expr(value,'value') end
+      leave()
     else statement(stat) end
     stat=stat.next
   end
@@ -208,15 +215,11 @@ function M.compile(source, context, mode)
       return plan_copy(retained.plan)
     end
     parsing.enter(#source * 2 + 1)
-    -- The bounded pinned tokenizer also validates identifiers before AST parsing.
+    -- Keep original EOF coordinates for both Console parse attempts.
     local iter,state,index = tokenize(source,'@computer')
-    local count = 0
     while true do
       local tok; index,tok = iter(state,index)
       if not tok or tok.token_type == 'eof' then break end
-      count = count + 1
-      if count > limits.source_tokens then reject(tok,'source token limit exceeded','E_LIMIT') end
-      if tok.token_type == 'ident' then identifier(tok.value,tok) end
     end
     local main, diagnostics, expression
     if mode=='shell' then
@@ -255,7 +258,7 @@ function M.compile(source, context, mode)
     return nil,plan
   end
   if charges and not charges.overflow then
-    if #order>=limits.active_computers then local old=table.remove(order,1); old[1][old[2]]=nil end
+    if #order>=cache_slots then local old=table.remove(order,1); old[1][old[2]]=nil end
     entries[source]={plan=plan_copy(plan),charges=charges}; order[#order+1]={entries,source}
   end
   return plan
@@ -284,6 +287,7 @@ local function scaffold(owner,plan,services)
     env=environment.new(nil,function(guard) return services(guard,frame) end)}
 end
 function M.run(plan, name, event, services, context, circuit, before, owner)
+  if registry.suspended() then return false,errors.new('E_UNSUPPORTED','Recovery Mode prevents execution') end
   if type(plan) ~= 'table' or plan.mode~=nil or plan.compiler_version ~= limits.compiler_version or plan.api_version ~= 1 then
     return false,errors.new('E_PROGRAM','unsupported compiler/API version; source retained')
   end
@@ -332,7 +336,7 @@ function M.run(plan, name, event, services, context, circuit, before, owner)
     end
     local handlers=env.construct(factory,executable.handlers)
     local input=circuit and event or env.snapshot(event)
-    if before then before(input,env); admission.finish_preparation(context) end
+    if before then before(input,env); admission.start(context) end
     return env.execute(handlers[name],input)
   end)
   -- Publish admitted program output on every exit, before any fault/stop entry.

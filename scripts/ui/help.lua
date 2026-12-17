@@ -5,10 +5,12 @@ local M={
   return value + 1
 end
 
+local config = {interval = 60}
+
 function start(event)
   local total = sample()
   print("Initial sample count:", total)
-  computer.every(60, "sample")
+  computer.every(config.interval, "sample")
 end
 
 function sample(event)
@@ -24,6 +26,18 @@ Search for an exact TC.* type name to find its fields and behavior.
 The public declaration files supply the API entries.
 
 WORKFLOW
+Start a new save. An unsupported save format is not a program fault.
+Before installation, back up the complete save and the matching mod set.
+Copy trusted source manually. Check the program with Validate.
+For rollback, restore the original save with its matching mod set.
+
+If a program does not return control, restart Factorio. You can lose unsaved work.
+Switch on Recovery Mode in the startup settings. Restart Factorio. Load a supported save.
+Recovery Mode cannot interrupt running code. It prevents program execution and Console commands after the reload.
+Open the local editor. Use Stop to cancel the program. Use Reset Shell to cancel only Console work.
+Save stores the source without activation. Run or Apply replaces the program without execution.
+Save the game. Switch off Recovery Mode. Restart Factorio. Load the repaired save.
+
 Editor is the workspace for source text. Focus hides tabs but keeps your source.
 Console holds live output within its limits. Follow off stops automatic scrolling, but updates continue.
 An update can clear the text selection. You can select and copy text between updates.
@@ -83,24 +97,26 @@ LANGUAGE
 function start(event) ... end; function sample(event) ... end
 Plain declarations export named handlers. API version 1 is implicit. start is optional.
 sample() calls directly into this program with ordinary arguments and results. It uses the same callback budget.
-computer.every(60, "sample") schedules a later TimerEvent.
+computer.every(config.interval, "sample") schedules a later TimerEvent.
 A name alone does not register a subscription. Registration uses strings, never function values.
 Declare a private local function before use. Private helpers are not exported.
 Exports are read-only and visible before their declarations. Parameters and locals can shadow them normally.
 Only declarations, comments, and semicolons are permitted at top level. At least one export is required.
-Top-level values, returns, calls, and effects are not permitted.
-Locals, helpers, if, loops, and tables have guarded work, depth, and allocation limits.
-Each callback has new functions and locals. Keep durable values in computer state.
+Use local configuration before the functions that read it. For example: local config = {interval = 60}
+Use only literals, including nested tables. Do not use calls, calculations or other variables in the initializer.
+Locals, helpers and configuration are new for each callback. Direct calls share them in that callback.
+Only explicit computer state keeps application values between callbacks.
 Console cannot call saved-program functions. The starter samples once immediately and logs the returned count.
 It then samples every 60 simulation ticks. It does not need a peripheral.
-No require, load, game, storage, remote, _ENV, _G, metatables, coroutine, patterns,
-random, string-method syntax, or colon calls are available. API calls use dots.
+Use methods and colon calls on guest objects. Use dot calls for host APIs.
+String methods support Lua patterns. Both modes have the same math, string and table helpers.
+Use getmetatable and setmetatable only on temporary guest tables. Weak tables and finalizers are not permitted.
+Do not store a table with a metatable in computer state or Console variables.
+No require, load, game, storage, remote, _ENV, _G, coroutine or random generator is available.
+Only run trusted Lua. A loop can stop the game. Temporary values can exhaust memory.
 
-New global names are reserved in public and private top-level declarations. Body locals and parameters are not subject to this restriction.
-Old active source with a conflicting declaration faults during synchronized reconstruction. Source and state remain available.
-Rename the declaration. Explicitly Save and Run the corrected source.
-A conflicting Console root reports E_UNSUPPORTED before effects. Its graph remains until confirmed Reset Shell discards it.
-Nested keys are permitted.
+New global names are reserved in all top-level declarations. Body locals and parameters can have API names.
+Rename conflicting declarations before you transfer source. Use Validate before you select Save and Run.
 
 COMBINED EXAMPLE
 Choose Examples for small, complete tutorials. They contain setup instructions, executable code, procedures, expected results, and failure notes.
@@ -116,7 +132,15 @@ Saved and active source can differ. Functions are reconstructed only on dispatch
 No player code runs on load. Startup is not replayed.
 Earlier successful effects remain after later faults. Keep complete save and mod backups before you change runtimes.
 Search TC.ApiError, TC.Data, and TC.Limits for the complete shared contract.
+General events: A full queue rejects only the new delivery. The host does not retry it.
+Maintenance shows lost events by type and limit. The Console reports losses at most once per 60 ticks.
+Timer event: A rejected one-shot expires. A recurring timer keeps its original schedule.
+Read the current device state after a loss. Cancellation does not count as a loss.
 Quotas are development limits. They do not guarantee a real-time response interval.
+The shared start threshold excludes reserved maintenance. Idle programs do not use dispatch slots.
+Each callback and Console command gets the full host setting minus maintenance after preparation.
+Actual charges can exceed the threshold. No further work starts in that tick except maintenance.
+Individual exhaustion causes E_BUDGET. No budget can interrupt a Lua loop.
 ]]
 }
 -- Categorized views of the same complete shipped reference, not a second API list.
@@ -149,6 +173,7 @@ local function block(topic,kind,text)
   topic.blocks[#topic.blocks+1]={kind=kind,text=text}
 end
 local subheadings={
+  ['If a program does not return']='Recovery Mode', ['Editor is the workspace']='Editor',
   ['Console holds']='Live Console', ['Peripherals inspects']='Discovery and navigation',
   ['Maintenance holds']='Editing and execution', ['Stop cancels']='Stopping and recovery',
   ['Ctrl+left-click']='World interaction', ['Open inspectors']='Local inspectors',

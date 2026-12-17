@@ -7,15 +7,16 @@ local peripheral=require('scripts.services.peripheral')
 local lifecycle=require('scripts.lifecycle')
 local validate=require('scripts.runtime.validate')
 local M={}
-local L={keys=128,bytes=16384,key_bytes=256,value_bytes=8192,hash_fields=128,hash_bytes=8192,
-  total_hash_fields=256,command_arguments=128,snapshot_bytes=65536,
+-- Reserve the deadline with each key, even before EXPIRE. Snapshot overhead
+-- (80/key, 48/field, 128 fixed) then fits for every live database.
+local KEY,HASH,FIELD=32,16,24
+local L={bytes=16384,command_arguments=128,snapshot_bytes=65536,
   reclaim_keys_per_device=8,reclaim_devices_per_tick=2,
-  peripheral_call_bytes=shared.peripheral_call_bytes,peripheral_call_entries=shared.peripheral_call_entries}
+  peripheral_call_bytes=shared.peripheral_call_bytes}
 local MAX=9007199254740991
 local function fail(code,message) errors.raise(code,message) end
-local function byte(s,maximum)
+local function byte(s)
   if type(s)~='string' then fail('E_ARGUMENT','byte string required; no coercion') end
-  if #s>maximum then fail('E_LIMIT','byte string exceeds operation limit') end
   return s
 end
 local function clock(tick)
@@ -70,9 +71,9 @@ end
 local function publish(rec,d,spend)
   local order=sorted(d.entries,spend); local bytes,fields=0,0
   for _,k in ipairs(order) do
-    local e=d.entries[k]; bytes=bytes+#k+e.bytes; fields=fields+(e.count or 0)
+    local e=d.entries[k]; bytes=bytes+KEY+#k+e.bytes; fields=fields+(e.count or 0)
   end
-  if #order>L.keys or bytes>L.bytes or fields>L.total_hash_fields then fail('E_CAPACITY','database content capacity exceeded') end
+  if bytes>L.bytes then fail('E_CAPACITY','database content capacity exceeded') end
   spend(#order+1)
   d.order=order; d.bytes=bytes; d.fields=fields
   schedule(rec,d,spend)
@@ -91,16 +92,14 @@ end
 local function call(name,rec,tick,spend,...)
   local a=arguments(name,...); clock(tick)
   if name=='getLimits' then local out={}; for k,v in pairs(L) do out[k]=v end; spend(32); return out end
-  local payload=0
+  local payload=a.n*8
   for i=1,a.n do
     if not (name=='expire' and i==2) then
-      local maximum=L.key_bytes
-      if name=='set' and i==2 or name=='hset' and i>1 and i%2==1 then maximum=L.value_bytes end
-      byte(a[i],maximum); payload=payload+#a[i]
+      payload=payload+#byte(a[i])
     end
   end
   if payload>L.peripheral_call_bytes then fail('E_LIMIT','command payload exceeds call limit') end
-  spend(payload+a.n*8+1)
+  spend(payload+1)
   if name=='expire' then
     if not errors.integer(a[2],-MAX,MAX) then fail('E_RANGE','integer simulation seconds required') end
     if a[2]>0 and a[2]>math.floor((MAX-tick)/60) then fail('E_RANGE','expiry deadline exceeds safe integer range') end
@@ -162,9 +161,8 @@ local function call(name,rec,tick,spend,...)
     else
       for i=2,a.n do if fields[a[i]]~=nil then result=result+1; fields[a[i]]=nil end end
     end
-    local count,bytes=0,0
-    for f,v in pairs(fields) do spend(#f+#v+1); count=count+1; bytes=bytes+#f+#v end
-    if count>L.hash_fields or bytes>L.hash_bytes then fail('E_CAPACITY','hash field/byte capacity exceeded') end
+    local count,bytes=0,HASH
+    for f,v in pairs(fields) do spend(#f+#v+1); count=count+1; bytes=bytes+FIELD+#f+#v end
     if count>0 then candidate.entries[k]={type='hash',fields=fields,count=count,bytes=bytes,deadline=e and e.deadline}
     else candidate.entries[k]=nil end
   else fail('E_ARGUMENT','unknown database command') end
@@ -274,32 +272,31 @@ end
 function M.audit(d,spend)
   spend=spend or noop
   if type(d)~='table' or d.version~=1 or type(d.entries)~='table' then fail('E_UNSUPPORTED','unsupported retained database') end
-  local n=dense(d.order,L.keys); local seen={}; local bytes,fields,count=0,0,0
+  local n=dense(d.order,math.floor(L.bytes/KEY)); local seen={}; local bytes,fields,count=0,0,0
   for i=1,n do
-    local k=byte(d.order[i],L.key_bytes)
+    local k=byte(d.order[i])
     if seen[k] or d.entries[k]==nil then fail('E_ARGUMENT','retained database index is not one-to-one') end
     seen[k]=true; spend(#k+1)
   end
   for k,e in pairs(d.entries) do
     count=count+1
-    if count>L.keys or not seen[k] or type(e)~='table' then fail('E_ARGUMENT','retained database index mismatch') end
-    byte(k,L.key_bytes)
+    if not seen[k] or type(e)~='table' then fail('E_ARGUMENT','retained database index mismatch') end
+    byte(k)
     if e.deadline~=nil and not errors.integer(e.deadline,0,MAX) then fail('E_ARGUMENT','invalid retained deadline') end
     local size=0
-    if e.type=='string' then size=#byte(e.value,L.value_bytes)
+    if e.type=='string' then size=#byte(e.value)
     elseif e.type=='hash' and type(e.fields)=='table' then
-      local fc=0
+      size=HASH; local fc=0
       for f,v in pairs(e.fields) do
-        fc=fc+1; if fc>L.hash_fields then fail('E_CAPACITY','retained hash field limit') end
-        byte(f,L.key_bytes); byte(v,L.value_bytes); size=size+#f+#v
-        if size>L.hash_bytes then fail('E_CAPACITY','retained hash byte limit') end
+        fc=fc+1; size=size+FIELD+#byte(f)+#byte(v)
+        if bytes+KEY+#k+size>L.bytes then fail('E_CAPACITY','retained database byte limit') end
         spend(#f+#v+1)
       end
       if fc==0 or e.count~=fc then fail('E_ARGUMENT','retained hash accounting mismatch') end
       fields=fields+fc
     else fail('E_ARGUMENT','invalid retained database type') end
-    bytes=bytes+#k+size
-    if e.bytes~=size or bytes>L.bytes or fields>L.total_hash_fields then fail('E_CAPACITY','retained database accounting mismatch') end
+    bytes=bytes+KEY+#k+size
+    if e.bytes~=size or bytes>L.bytes then fail('E_CAPACITY','retained database accounting mismatch') end
     spend(#k+size+8)
   end
   if count~=n or bytes~=d.bytes or fields~=d.fields then fail('E_ARGUMENT','retained database inventory/accounting mismatch') end
@@ -309,33 +306,33 @@ function M.import(snapshot,spend)
   spend=spend or noop
   shape(snapshot,{version=true,entries=true})
   if snapshot.version~=1 then fail('E_UNSUPPORTED','unsupported database item snapshot; original item retained') end
-  local n=dense(snapshot.entries,L.keys); local candidate=empty(); local bytes,fields=0,0
+  local n=dense(snapshot.entries,math.floor(L.bytes/KEY)); local candidate=empty(); local bytes,fields=0,0
   for i=1,n do
     local item=snapshot.entries[i]
     shape(item,{key=true,type=true,value=true,fields=true,deadline=true})
-    local k=byte(item.key,L.key_bytes)
+    local k=byte(item.key)
     if candidate.entries[k] then fail('E_ARGUMENT','duplicate snapshot key') end
     if item.deadline~=nil and not errors.integer(item.deadline,0,MAX) then fail('E_RANGE','invalid absolute snapshot deadline') end
     local e={type=item.type,deadline=item.deadline}
     if e.type=='string' then
       if item.fields~=nil then fail('E_ARGUMENT','string snapshot contains hash fields') end
-      e.value=byte(item.value,L.value_bytes); e.bytes=#e.value
+      e.value=byte(item.value); e.bytes=#e.value
     elseif e.type=='hash' then
       if item.value~=nil then fail('E_ARGUMENT','hash snapshot contains string value') end
-      e.count=dense(item.fields,L.hash_fields)
+      e.count=dense(item.fields,math.floor(L.bytes/FIELD))
       if e.count==0 then fail('E_ARGUMENT','empty stored hash') end
-      e.fields={}; e.bytes=0
+      e.fields={}; e.bytes=HASH
       for j=1,e.count do
         local pair=item.fields[j]; shape(pair,{field=true,value=true})
-        local f=byte(pair.field,L.key_bytes); local v=byte(pair.value,L.value_bytes)
+        local f=byte(pair.field); local v=byte(pair.value)
         if e.fields[f]~=nil then fail('E_ARGUMENT','duplicate snapshot hash field') end
-        e.fields[f]=v; e.bytes=e.bytes+#f+#v
+        e.fields[f]=v; e.bytes=e.bytes+FIELD+#f+#v
       end
-      if e.bytes>L.hash_bytes then fail('E_CAPACITY','snapshot hash byte capacity exceeded') end
+      if e.bytes>L.bytes then fail('E_CAPACITY','snapshot hash byte capacity exceeded') end
       fields=fields+e.count
     else fail('E_ARGUMENT','unknown snapshot key type') end
-    bytes=bytes+#k+e.bytes
-    if bytes>L.bytes or fields>L.total_hash_fields then fail('E_CAPACITY','snapshot content capacity exceeded') end
+    bytes=bytes+KEY+#k+e.bytes
+    if bytes>L.bytes then fail('E_CAPACITY','snapshot content capacity exceeded') end
     spend(#k+e.bytes+(e.count or 0)*4+8); candidate.entries[k]=e
   end
   -- Conservative metadata reservation never consumes the live-content allowance.
@@ -354,7 +351,7 @@ function M.reclaim(rec,tick,spend)
     spend(#k+e.bytes+(e.count or 0)*4+#d.order+8)
     if e.deadline and tick>=e.deadline then
       d.entries[k]=nil; table.remove(d.order,cursor)
-      d.bytes=d.bytes-#k-e.bytes; d.fields=d.fields-(e.count or 0)
+      d.bytes=d.bytes-KEY-#k-e.bytes; d.fields=d.fields-(e.count or 0)
     else cursor=cursor+1 end
     if #d.order==0 then d.cursor=1; return end
     d.cursor=cursor>#d.order and 1 or cursor

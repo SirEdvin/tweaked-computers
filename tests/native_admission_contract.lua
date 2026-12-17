@@ -32,7 +32,7 @@ function M.run()
   local maintenance={maintenance_tick=17,maintenance_spent=123}
   local machine={work=50,compile=20}
   local current_ledger={version=2,tick=17,total=100,machines={canonical=machine},maintenance=maintenance}
-  assert(admission.upgrade(current_ledger) and current_ledger.total==100)
+  assert(admission.valid(current_ledger) and current_ledger.total==100)
   local remaining=admission.host_ceiling(current_ledger,17)-current_ledger.total
   assert(admission.reserve(admission.context(current_ledger,'canonical',17),'work',remaining))
   assert(not admission.reserve(admission.context(current_ledger,'neighbor',17),'work',1))
@@ -44,7 +44,7 @@ function M.run()
     {version=2,tick=17,total=1,machines={legacy={work=50,compile=20}}}
   }) do
     local version,total,machines=bad.version,bad.total,bad.machines
-    assert(not admission.upgrade(bad))
+    assert(not admission.valid(bad))
     assert(bad.version==version and bad.total==total and bad.machines==machines)
   end
   log('TC_CONTRACT native-ledger-validation-without-legacy-upgrade')
@@ -79,6 +79,33 @@ function M.run()
   assert(not admission.bind(c)(1001) and not admission.finish_preparation(c))
   limits.host_work_per_tick,limits.compile_work,limits.maintenance_work_per_tick=host,compile,maintenance_limit
   log('TC_CONTRACT preparation-prefix-admission-without-credit-refunds')
-  log('TC_CONTRACT_TOTAL 3')
+  for _,kind in ipairs({'work','compile'}) do
+    for _,mode in ipairs({'direct','bound','replay'}) do
+      local ctx=admission.context(admission.new(),'last',1)
+      local bound=admission.bind(ctx)
+      local limit=admission.host_ceiling(ctx.ledger,1)
+      assert(admission.reserve(ctx,'work',limit-1))
+      admission.begin_preparation(ctx)
+      assert(admission.reserve(ctx,kind,1))
+      admission.start(ctx)
+      assert(not admission.reserve(admission.context(ctx.ledger,'other',1),'work',1))
+      assert(admission.reserve(ctx,'compile',2))
+      if mode=='direct' then assert(admission.reserve(ctx,'work',limit-2))
+      elseif mode=='bound' then assert(bound(limit-2))
+      else assert(not admission.replay_work(ctx,{limit-3,1,1,total=limit-1})) end
+      assert(not bound(1) and not admission.reserve(ctx,'work',1) and not admission.replay_compile(ctx,{1,total=1}))
+      assert(ctx.remaining==0 and ctx.ledger.total==limit*2 and admission.valid(ctx.ledger))
+    end
+  end
+  log('TC_CONTRACT exact-individual-last-shared-unit-both-kinds-no-refund')
+  local max=999800000
+  local peak=admission.new(); peak.tick=8; peak.closed=max; peak.total=max*2
+  peak.machines.a={work=peak.total,compile=0}
+  assert(admission.valid(peak) and admission.context(peak,'a',8).machine.work==max*2)
+  peak.total=peak.total+1; assert(not admission.valid(peak))
+  peak.total=max*2; peak.closed=max-1; assert(not admission.valid(peak))
+  peak.closed=nil; assert(not admission.valid(peak))
+  log('TC_CONTRACT maximum-retained-shared-plus-started-work')
+  log('TC_CONTRACT_TOTAL 5')
 end
 return M

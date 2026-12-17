@@ -12,7 +12,7 @@ Source: public `api/` declarations. [All public types and globals](types.md).
 These approved math helpers use native conversion, domains, results, and errors.
 Temporary results can be nonfinite. Persistent Data and device arguments still require their documented domains.
 There is no mod work, allocation, tuple, or call-depth quota.
-The library exposes no random, randomseed, huge, or fallback to other host functions.
+The library exposes no random, randomseed or fallback to other host functions.
 
 ### abs
 
@@ -164,6 +164,27 @@ Extra arguments ignored by the native helper.
 result: number
 Native cosine result.
 
+### cosh
+
+Calculate the hyperbolic cosine with native numeric conversion.
+
+```text
+cosh(x: TC.Numeric, ...: TC.GuestValue) -> result: number
+```
+
+### Parameters
+
+x: TC.Numeric
+Input number or convertible numeric string.
+
+... (zero or more positions): TC.GuestValue
+Extra arguments ignored by the native helper.
+
+### Returns
+
+result: number
+Native hyperbolic cosine.
+
 ### deg
 
 Convert radians to degrees under native rules.
@@ -251,6 +272,62 @@ Extra arguments ignored by the native helper.
 result: number
 Native remainder, including native nonfinite behavior.
 
+### frexp
+
+Calculate the binary decomposition with native numeric conversion.
+
+```text
+frexp(x: TC.Numeric, ...: TC.GuestValue) -> fraction: number, exponent: integer
+```
+
+### Parameters
+
+x: TC.Numeric
+Input number or convertible numeric string.
+
+... (zero or more positions): TC.GuestValue
+Extra arguments ignored by the native helper.
+
+### Returns
+
+fraction: number
+Signed fraction of x.
+
+exponent: integer
+Binary exponent such that x equals fraction times two to this power for finite x.
+
+### huge
+
+Read-only positive infinity. You cannot store it as Data.
+
+```text
+number
+```
+
+### ldexp
+
+Calculate the product of x and two to the power of y with native numeric conversion.
+
+```text
+ldexp(x: TC.Numeric, y: TC.Numeric, ...: TC.GuestValue) -> result: number
+```
+
+### Parameters
+
+x: TC.Numeric
+Input number or convertible numeric string.
+
+y: TC.Numeric
+Exponent for the calculation.
+
+... (zero or more positions): TC.GuestValue
+Extra arguments ignored by the native helper.
+
+### Returns
+
+result: number
+Native product of x and two to the power of y.
+
 ### log
 
 Return the native logarithm. Omitted or nil base selects the natural logarithm.
@@ -274,6 +351,27 @@ Extra arguments ignored by the native helper.
 
 result: number
 Native logarithm result, which can be nonfinite.
+
+### log10
+
+Calculate the base-ten logarithm with native numeric conversion.
+
+```text
+log10(x: TC.Numeric, ...: TC.GuestValue) -> result: number
+```
+
+### Parameters
+
+x: TC.Numeric
+Input number or convertible numeric string.
+
+... (zero or more positions): TC.GuestValue
+Extra arguments ignored by the native helper.
+
+### Returns
+
+result: number
+Native base-ten logarithm.
 
 ### max
 
@@ -349,6 +447,30 @@ Read-only native pi constant.
 number
 ```
 
+### pow
+
+Calculate the power with native numeric conversion.
+
+```text
+pow(x: TC.Numeric, y: TC.Numeric, ...: TC.GuestValue) -> result: number
+```
+
+### Parameters
+
+x: TC.Numeric
+Input number or convertible numeric string.
+
+y: TC.Numeric
+Exponent for the calculation.
+
+... (zero or more positions): TC.GuestValue
+Extra arguments ignored by the native helper.
+
+### Returns
+
+result: number
+Native power.
+
 ### rad
 
 Convert degrees to radians under native rules.
@@ -390,6 +512,27 @@ Extra arguments ignored by the native helper.
 
 result: number
 Native sine result.
+
+### sinh
+
+Calculate the hyperbolic sine with native numeric conversion.
+
+```text
+sinh(x: TC.Numeric, ...: TC.GuestValue) -> result: number
+```
+
+### Parameters
+
+x: TC.Numeric
+Input number or convertible numeric string.
+
+... (zero or more positions): TC.GuestValue
+Extra arguments ignored by the native helper.
+
+### Returns
+
+result: number
+Native hyperbolic sine.
 
 ### sqrt
 
@@ -433,6 +576,27 @@ Extra arguments ignored by the native helper.
 result: number
 Native tangent result.
 
+### tanh
+
+Calculate the hyperbolic tangent with native numeric conversion.
+
+```text
+tanh(x: TC.Numeric, ...: TC.GuestValue) -> result: number
+```
+
+### Parameters
+
+x: TC.Numeric
+Input number or convertible numeric string.
+
+... (zero or more positions): TC.GuestValue
+Extra arguments ignored by the native helper.
+
+### Returns
+
+result: number
+Native hyperbolic tangent.
+
 <a id="symbol-math"></a>
 
 ### math
@@ -440,7 +604,7 @@ Native tangent result.
 These approved math helpers use native conversion, domains, results, and errors.
 Temporary results can be nonfinite. Persistent Data and device arguments still require their documented domains.
 There is no mod work, allocation, tuple, or call-depth quota.
-The library exposes no random, randomseed, huge, or fallback to other host functions.
+The library exposes no random, randomseed or fallback to other host functions.
 
 ```text
 TC.MathLibrary

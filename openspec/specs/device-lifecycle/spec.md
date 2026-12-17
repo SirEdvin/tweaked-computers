@@ -125,11 +125,16 @@ Blueprints, clipboard copies, entity clones and settings copy SHALL carry applic
 - **AND** settings copy onto an existing dashboard follows ordinary tab-replacement compatibility rules for the destination's own chart data.
 
 ### Requirement: Save and migration integrity
-Ordinary saves SHALL preserve complete live state, data, deadlines and ownership. Schema changes SHALL migrate on permitted synchronized lifecycle stages, never during read-only load. Unsupported/corrupt representations SHALL preserve recoverable user data and refuse unsafe activation.
+This release SHALL require a new save. Supported saves SHALL preserve complete live state, data, deadlines and ownership. Previous, unknown or corrupt storage SHALL block activation without conversion, deletion or replacement. The diagnostic SHALL explain how to reopen the backup with the matching mod version. Load SHALL be read-only.
 
 #### Scenario: Cold save/load
 - **WHEN** the packaged mod saves a running factory and another process reloads it
 - **THEN** identities, data, current display, timers and active source remain consistent without duplicate startup effects.
+
+#### Scenario: An older factory is opened
+- **WHEN** a prior-format factory is opened with this release in normal or Recovery Mode
+- **THEN** neither guest code nor a migration runs and unsupported records are not initialized as empty data
+- **AND** the error distinguishes the new-save requirement from a recoverable program fault.
 
 ### Requirement: Attributable adapted artwork
 The custom devices SHALL retain the Factorio-industrial visual family defined by `device-visual-identity`. Radar modems SHALL use its native-radar exception. Original authored assets, committed renders of authored models and native Factorio asset references are preferred; retained Greg Flavored inputs SHALL keep pinned provenance and MIT notices. Runtime sprites SHALL match perspective, geometry and connectors. Unresolved provenance SHALL block only affected assets.
@@ -228,12 +233,12 @@ The dashboard SHALL be a recognizable base-material control panel with a single 
 - **THEN** its body, connector and native feedback remain legible and no internal helper appears as a separately buildable peripheral.
 
 ### Requirement: Entity-owned computer data
-A placed computer's saved source, label and explicit application state SHALL belong to that physical computer's save-backed logical record. Ordinary save/load and an update introducing this policy MUST NOT reset placed-computer data or retarget player drafts. Physical replacement SHALL allocate a new identity; only explicit blueprint or qualifying undo snapshots SHALL supply its contents.
+A placed computer's saved source, label and explicit application state SHALL belong to that physical computer's save-backed logical record. Ordinary save/load and supported configuration changes MUST NOT reset placed-computer data or retarget player drafts. Physical replacement SHALL allocate a new identity; only explicit blueprint or qualifying undo snapshots SHALL supply its contents.
 
 #### Scenario: Update a populated world
-- **WHEN** a world with placed computers, active programs, stored state and retained player drafts is upgraded to this policy
+- **WHEN** a supported world with placed computers, active programs, stored state and retained player drafts changes its configuration
 - **THEN** those placed records, running-program behavior and drafts remain intact without blanket resets or startup replay
-- **AND** future computer item transport follows the new plain-item policy.
+- **AND** future computer item transport follows the plain-item policy.
 
 #### Scenario: Stale handle or draft after restoration
 - **WHEN** a computer is removed and a replacement or undo-restored computer appears at the same coordinates

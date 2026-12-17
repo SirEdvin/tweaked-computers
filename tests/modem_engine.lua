@@ -37,7 +37,7 @@ end
 local function guest(c,source,handler,event)
   local ctx=admission.context(admission.new(),c.id,game.tick)
   local plan,e=compiler.compile(source,ctx); assert(plan,e and e.message)
-  c.active={source=source,revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=1,handlers=plan.handlers}
+  c.active={source=source,revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=limits.storage_version,handlers=plan.handlers}
   c.status='running'; c.run_id=c.run_id or c.id..'/fixture'
   local ok,problem=compiler.run(plan,handler or 'start',event or {name='start'},function(g) return runtime.services(c,game.tick,g) end,ctx)
   assert(ok,problem and (problem.code..': '..problem.message))
@@ -56,7 +56,7 @@ end
 ]]
 local function subscribe(c)
   guest(c,receiver_source,'received',{name='modem_message',message='setup'})
-  c.state={}; c.state_sizes={}; c.state_bytes=16; c.state_entries=0; c.state_nodes=1; c.state_node_sizes={}
+  c.state={}; c.state_sizes={}; c.state_bytes=16
   local interests=registry.get().topology_interests; local next_binding=interests.order[interests.cursor]
   local id=runtime.subscribe(c,'modem_message','received',nil,nop)
   assert(not next_binding or interests.order[interests.cursor]==next_binding,'new interest reset topology rotation')
@@ -117,7 +117,7 @@ function M.run()
   subscribe(d); call(d,s,'open',42); call(c,r,'open',42)
   local root=registry.get()
   root.modem_subscribers=nil; root.modem_channels=nil
-  registry.initialize()
+  registry.reconfigure()
   assert(root.modem_subscribers[d.id] and not root.modem_subscribers[c.id])
   assert(root.modem_channels[42][r.id] and root.modem_channels[42][s.id])
   -- Include the real facade/service return boundary, not just the
@@ -200,14 +200,15 @@ local function failures(c,r,d,s)
   assert(#d.queue==before); old.destroy()
   call(c,r,'transmit',42,17,false); assert(#d.queue==before+1 and d.queue[#d.queue].event.message==false)
   clear(d)
-  -- One overflowing receiver faults, without a retryable sender failure.
+  -- One full receiver drops only this delivery.
   local healthy=build('computer',d.body.surface,1000,-6); connect(healthy,s,'red'); subscribe(healthy)
   for _=1,limits.event_queue_entries do assert(runtime.enqueue(d,'received',{name='modem_message'},game.tick)) end
-  call(c,r,'transmit',42,17,'overflow'); assert(d.status=='faulted' and d.diagnostic.code=='E_CAPACITY' and #d.queue==0)
-  assert(not registry.get().modem_subscribers[d.id])
+  local first=d.queue[1]; call(c,r,'transmit',42,17,'overflow')
+  assert(d.status=='running' and d.loss.totals.modem_message.entries==1 and d.queue[1]==first)
+  assert(registry.get().modem_subscribers[d.id])
   assert(healthy.status=='running' and #healthy.queue==1 and healthy.queue[1].event.message=='overflow')
   lifecycle.remove(healthy.id,'fixture-cleanup',true)
-  subscribe(d)
+  clear(d)
   report('invalid-payload-no-prefix-incomplete-proof-false-and-recipient-overflow')
 end
 local function duplicates(c,r,d,s)
@@ -294,10 +295,10 @@ local function envelope(c,r,d,s)
   log('TC_MODEM_ENVELOPE '..serpent.line(f().maximum))
   clear(d); unsubscribe_all(d); runtime.subscribe(d,'modem_message','received',nil,nop)
   guest(c,[[function start(e)
-    local nodes={}; for i=1,255 do nodes[i]=false end
+    local nodes={}; for i=1,453 do nodes[i]=false end
     peripheral.find('modem','red').transmit(42,17,nodes)
   end]])
-  assert(#d.queue==1 and #d.queue[1].event.message==255); clear(d)
+  assert(#d.queue==1 and #d.queue[1].event.message==453); clear(d)
   c.shell={version=1,id=c.id..'/shell-quota-fixture',pending={},pending_bytes=0}
   local ok,e=shell.evaluate(c,"peripheral.find('modem','green').transmit(42,17,nil)",game.tick,'quota')
   assert(not ok and e.code=='E_LIMIT' and #d.queue==0,serpent.line(e))
@@ -308,7 +309,7 @@ local function global_rate(c,r,d,s)
   local depth='value'; for _=1,8 do depth={child=depth} end
   call(c,r,'transmit',42,17,depth); clear(d)
   error_is('E_LIMIT',function() call(c,r,'transmit',42,17,{child=depth}) end)
-  local nodes={}; for i=1,256 do nodes[i]=false end
+  local nodes={}; for i=1,454 do nodes[i]=false end
   error_is('E_LIMIT',function() call(c,r,'transmit',42,17,nodes) end)
   call(c,r,'transmit',999,17,'no-recipient')
   local others={}
@@ -326,7 +327,7 @@ local function global_rate(c,r,d,s)
     assert(not ok and e.code=='E_LIMIT')
   end]])
   for _,rec in ipairs(others) do lifecycle.remove(rec.id,'fixture-cleanup',true) end
-  report('depth-node-boundaries-sixteen-global-transmits-and-no-op-accounting')
+  report('depth-byte-boundaries-sixteen-global-transmits-and-no-op-accounting')
 end
 local function lifecycle_cases(c,r,d,s)
   local peer=build('computer',c.body.surface,0,-6); connect(peer,r,'green')

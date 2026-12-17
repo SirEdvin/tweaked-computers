@@ -89,10 +89,7 @@ See the [player API](player/api/recipe-searcher.md) and
 [separate candidate evidence](recipe-searcher-validation.md).
 
 Custom electrical cycling never pauses callbacks, discards queued work, clears
-owned outputs or blanks a monitor. The legacy `power_restored` registration name
-is accepted but produces no new events. Already accepted events remain historical
-queue entries. On upgrade, only exactly owned old electrical helpers are retired.
-Their inert compatibility prototypes remain loadable for old saves/blueprints.
+owned outputs or blanks a monitor.
 
 Live identity, exact role ownership, geometry, direction, force, surface and
 selected wire authority still gate operations. Stop/fault/removal and invalid

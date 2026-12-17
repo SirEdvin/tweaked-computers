@@ -39,8 +39,8 @@ Persisted copies still need their separate state allowance.
 
 ### Completeness and failure
 
-Full sorted lists can fail existing table/node/depth/string/result-byte and
-shared host-work limits even when exact-name lookup fits.
+Complete sorted lists can exceed aggregate result bytes, depth or
+invocation work even when exact-name lookup fits.
 The API adds no catalog quota, pagination, successful prefix, truncation or asynchronous index.
 The native circuit transfer exception does not apply.
 Native materialization costs do not establish CPU or heap bounds.
@@ -69,7 +69,7 @@ getFluid(name: string) -> fluid: TC.FluidInfo
 ### Parameters
 
 name: string
-Required nonempty case-sensitive internal fluid ID within string_bytes.
+Required nonempty case-sensitive internal fluid ID within the call byte allowance.
 
 ### Returns
 
@@ -87,7 +87,7 @@ getItem(name: string) -> item: TC.ItemInfo
 ### Parameters
 
 name: string
-Required nonempty case-sensitive internal item ID within string_bytes.
+Required nonempty case-sensitive internal item ID within the call byte allowance.
 
 ### Returns
 

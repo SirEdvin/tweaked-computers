@@ -9,22 +9,14 @@ DESCRIPTIONS = {
     'compiler_version': 'Saved compiler representation version. This is not a capacity.',
     'storage_version': 'Saved storage representation version. This is not a capacity.',
     'source_bytes': 'Maximum number of bytes in saved program source.',
-    'source_nodes': 'Maximum number of parsed source nodes.',
-    'source_tokens': 'Maximum number of parsed source tokens.',
     'source_nesting': 'Maximum nesting depth of source syntax.',
-    'handler_names': 'Maximum number of exported handler names in one program.',
-    'identifier_bytes': 'Maximum bytes in an ordinary identifier or label. Individual APIs can have different limits.',
+    'identifier_bytes': 'Maximum bytes for device labels and API identifiers where specified, not Lua names or state keys.',
     'compile_work': 'Shared work units for validation and reconstruction per computer per tick.',
-    'host_work_per_tick': 'Maximum world source/API/host work, not ordinary Lua execution. Reserved maintenance is included, not additional.',
-    'active_computers': 'Maximum number of saved programs that can be active at the same time.',
+    'host_work_per_tick': 'Shared start threshold including maintenance. Each invocation gets this amount less maintenance. Actual charges can exceed the threshold.',
     'aggregate_subscriptions': 'Maximum number of subscription registrations in the world.',
     'state_bytes': 'Accounting bytes for retained application Data per computer, including metadata.',
-    'state_entries': 'Maximum number of explicit state keys per computer.',
-    'data_nodes': 'Maximum nodes in a generic Data graph. Native Logic transfer is exempt.',
     'data_depth': 'Maximum nesting depth of generic Data. Native Logic transfer is exempt.',
-    'string_bytes': 'Maximum bytes in an ordinary Data string, not a temporary Lua string.',
-    'table_entries': 'Maximum entries in an ordinary Data table, not a temporary Lua table. Native Logic transfer remains separate.',
-    'event_queue_entries': 'Maximum pending event entries per computer. Overflow faults the saved run.',
+    'event_queue_entries': 'Maximum pending event entries per computer. Overflow drops the incoming delivery.',
     'event_queue_bytes': 'Accounting bytes for pending event envelopes and payloads. Trusted native Logic graphs are excluded.',
     'timers': 'Maximum pending timers owned by a run, including queued one-shot deliveries.',
     'subscriptions': 'Maximum subscription registrations per computer or run. This limit is checked on registration.',
@@ -36,16 +28,11 @@ DESCRIPTIONS = {
     'sync_group_cells': 'Total terminal cells in one synchronization selection.',
     'sync_groups_per_run': 'Maximum monitor synchronization selections per execution owner.',
     'peripheral_call_bytes': 'Byte allowance for ordinary peripheral call transport and accounting.',
-    'peripheral_call_entries': 'Entry allowance for ordinary peripheral call transport.',
-    'console_entries': 'Maximum retained Console entries. The oldest entries can be removed.',
-    'console_bytes': 'Maximum retained Console text bytes and maximum individual output size.',
+    'console_bytes': 'Maximum retained bytes including entry metadata and prefixes.',
     'fail_safe_latency_ticks': 'Published tick bound for observing cleanup of still-owned Logic output.',
     'shell_source_bytes': 'Maximum source bytes in one submitted Console line. CR and LF are not permitted.',
-    'shell_bindings': 'Maximum number of retained Console root bindings.',
     'shell_value_bytes': 'Accounting units for retained Console graphs, including edges and metadata.',
-    'shell_nodes': 'Maximum retained Console graph elements. These are not ordinary Data nodes.',
-    'shell_pending_entries': 'Maximum queued Console commands per computer.',
-    'shell_pending_bytes': 'Maximum total source bytes for queued Console commands per computer.',
+    'shell_pending_bytes': 'Maximum total bytes including metadata for queued Console commands per computer.',
     'shell_sessions': 'Maximum retained Console session records in the world, including idle sessions.',
     'registry_entries': 'Maximum registered physical device records.',
     'owned_children': 'Maximum host-owned child entities per device record.',
@@ -68,13 +55,7 @@ DESCRIPTIONS = {
     'render_commit_work': 'Maximum indivisible render commit work. An increase to maintenance does not increase this limit.',
     'render_object_limit': 'Calculated native rendering-object allowance.',
     'render_retained_cells': 'Calculated allowance for all retained presentation cells.',
-    'keys': 'Maximum live keys per physical KV database.',
     'bytes': 'Maximum accounting bytes for live content per physical KV database.',
-    'key_bytes': 'Maximum bytes in a KV key or hash field. Empty strings and NUL are permitted.',
-    'value_bytes': 'Maximum bytes in a KV string value. Values are never coerced.',
-    'hash_fields': 'Maximum distinct fields in one live KV hash.',
-    'hash_bytes': 'Maximum content accounting bytes in one live KV hash.',
-    'total_hash_fields': 'Maximum distinct live hash fields in one physical KV database.',
     'command_arguments': 'Maximum total positional arguments in one KV command.',
     'snapshot_bytes': 'KV transfer and save snapshot allowance. This is separate from live content.',
     'reclaim_keys_per_device': 'Maximum expired-key maintenance visits per due database.',
@@ -83,7 +64,6 @@ DESCRIPTIONS = {
     'channel_max': 'Largest numeric modem channel, inclusive.',
     'open_channels': 'Maximum shared open numeric channels per physical modem.',
     'message_bytes': 'Maximum accounted modem message bytes per transmit.',
-    'message_nodes': 'Maximum modem message Data nodes per transmit.',
     'message_depth': 'Maximum modem message Data nesting depth per transmit.',
     'routing_candidates': 'Maximum candidate radar receivers per transmission.',
     'deliveries_per_transmit': 'Maximum handler deliveries per accepted transmission, including fan-out.',
@@ -101,7 +81,6 @@ DESCRIPTIONS = {
     'target_nodes': 'Maximum nodes in Configurator target-network traversal.',
     'target_edges': 'Maximum edges in Configurator target-network traversal.',
     'configuration_bytes': 'Maximum accounting bytes in a normalized configuration.',
-    'configuration_nodes': 'Maximum nodes in a normalized configuration.',
     'patch_fields': 'Maximum fields in one Configurator patch.',
     'sections': 'Maximum supported target sections.',
     'section_filters': 'Maximum supported filters in one Configurator section.',
@@ -159,8 +138,7 @@ def declarations(root=ROOT):
         'ModemLimits': (None, closed_table('scripts/services/modem.lua', 'local limits={')),
         'SpeakerLimits': ('Limits', closed_table('scripts/speaker-limits.lua', 'return {')),
     }
-    for key in ('string_bytes', 'table_entries', 'data_nodes', 'data_depth'):
-        groups['ModemLimits'][1][key] = common[key]
+    groups['ModemLimits'][1]['data_depth'] = common['data_depth']
     recipe_source = source('scripts/services/recipe-searcher.lua')
     groups['RecipeSearcherLimits'] = ('Limits', {'recipe_search_results': integer(r'local MAX_RESULTS=(\d+)', recipe_source)})
     logic_source = source('scripts/services/logic.lua')
@@ -179,8 +157,8 @@ def declarations(root=ROOT):
     def bound(expression):
         if expression.isdecimal():
             return int(expression)
-        if expression == 'maintenance_max':
-            return integer(r'local maintenance_max=(\d+)', settings_source)
+        if expression in ('maintenance_max', 'host_max'):
+            return integer(rf'local {expression}=(\d+)', settings_source)
         match = re.fullmatch(r'limits\.(\w+)(\+1)?', expression)
         if match:
             return common[match[1]] + bool(match[2])

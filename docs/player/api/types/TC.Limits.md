@@ -13,14 +13,6 @@ Independent copy of effective limits. These defaults are not current values.
 Counts limit admission. They do not give calibrated heap, latency, or FPS guarantees.
 Settings changes keep spent credits. Lower limits never permit data loss.
 
-### active_computers
-
-Maximum number of saved programs that can be active at the same time. Default: 64.
-
-```text
-integer
-```
-
 ### aggregate_subscriptions
 
 Maximum number of subscription registrations in the world. Default: 1024.
@@ -47,7 +39,7 @@ integer
 
 ### compiler_version
 
-Saved compiler representation version. This is not a capacity. Default: 3.
+Saved compiler representation version. This is not a capacity. Default: 4.
 
 ```text
 integer
@@ -55,15 +47,7 @@ integer
 
 ### console_bytes
 
-Maximum retained Console text bytes and maximum individual output size. Default: 16384.
-
-```text
-integer
-```
-
-### console_entries
-
-Maximum retained Console entries. The oldest entries can be removed. Default: 64.
+Maximum retained bytes including entry metadata and prefixes. Default: 16384.
 
 ```text
 integer
@@ -72,14 +56,6 @@ integer
 ### data_depth
 
 Maximum nesting depth of generic Data. Native Logic transfer is exempt. Default: 16.
-
-```text
-integer
-```
-
-### data_nodes
-
-Maximum nodes in a generic Data graph. Native Logic transfer is exempt. Default: 4096.
 
 ```text
 integer
@@ -95,7 +71,7 @@ integer
 
 ### event_queue_entries
 
-Maximum pending event entries per computer. Overflow faults the saved run. Default: 128.
+Maximum pending event entries per computer. Overflow drops the incoming delivery. Default: 128.
 
 ```text
 integer
@@ -104,14 +80,6 @@ integer
 ### fail_safe_latency_ticks
 
 Published tick bound for observing cleanup of still-owned Logic output. Default: 1.
-
-```text
-integer
-```
-
-### handler_names
-
-Maximum number of exported handler names in one program. Default: 64.
 
 ```text
 integer
@@ -127,7 +95,7 @@ integer
 
 ### host_work_per_tick
 
-Maximum world source/API/host work, not ordinary Lua execution. Reserved maintenance is included, not additional. Default: 5000000. Runtime-global setting: tc-host-work-per-tick. Requested integer domain: 200001..1000000000.
+Shared start threshold including maintenance. Each invocation gets this amount less maintenance. Actual charges can exceed the threshold. Default: 5000000. Runtime-global setting: tc-host-work-per-tick. Requested integer domain: 200001..1000000000.
 
 ```text
 integer
@@ -135,7 +103,7 @@ integer
 
 ### identifier_bytes
 
-Maximum bytes in an ordinary identifier or label. Individual APIs can have different limits. Default: 64.
+Maximum bytes for device labels and API identifiers where specified, not Lua names or state keys. Default: 64.
 
 ```text
 integer
@@ -181,14 +149,6 @@ Byte allowance for ordinary peripheral call transport and accounting. Default: 6
 integer
 ```
 
-### peripheral_call_entries
-
-Entry allowance for ordinary peripheral call transport. Default: 4096.
-
-```text
-integer
-```
-
 ### registry_entries
 
 Maximum registered physical device records. Default: 4096.
@@ -197,33 +157,9 @@ Maximum registered physical device records. Default: 4096.
 integer
 ```
 
-### shell_bindings
-
-Maximum number of retained Console root bindings. Default: 64.
-
-```text
-integer
-```
-
-### shell_nodes
-
-Maximum retained Console graph elements. These are not ordinary Data nodes. Default: 1024.
-
-```text
-integer
-```
-
 ### shell_pending_bytes
 
-Maximum total source bytes for queued Console commands per computer. Default: 16384.
-
-```text
-integer
-```
-
-### shell_pending_entries
-
-Maximum queued Console commands per computer. Default: 8.
+Maximum total bytes including metadata for queued Console commands per computer. Default: 16384.
 
 ```text
 integer
@@ -269,22 +205,6 @@ Maximum nesting depth of source syntax. Default: 48.
 integer
 ```
 
-### source_nodes
-
-Maximum number of parsed source nodes. Default: 4096.
-
-```text
-integer
-```
-
-### source_tokens
-
-Maximum number of parsed source tokens. Default: 4096.
-
-```text
-integer
-```
-
 ### state_bytes
 
 Accounting bytes for retained application Data per computer, including metadata. Default: 65536.
@@ -293,25 +213,9 @@ Accounting bytes for retained application Data per computer, including metadata.
 integer
 ```
 
-### state_entries
-
-Maximum number of explicit state keys per computer. Default: 256.
-
-```text
-integer
-```
-
 ### storage_version
 
-Saved storage representation version. This is not a capacity. Default: 1.
-
-```text
-integer
-```
-
-### string_bytes
-
-Maximum bytes in an ordinary Data string, not a temporary Lua string. Default: 16384.
+Saved storage representation version. This is not a capacity. Default: 2.
 
 ```text
 integer
@@ -352,14 +256,6 @@ integer
 ### sync_groups_per_run
 
 Maximum monitor synchronization selections per execution owner. Default: 1.
-
-```text
-integer
-```
-
-### table_entries
-
-Maximum entries in an ordinary Data table, not a temporary Lua table. Native Logic transfer remains separate. Default: 1024.
 
 ```text
 integer

@@ -22,7 +22,7 @@ TC.Int32
 
 ### previous
 
-Prior admitted count, zero when previously absent.
+Prior observed count, zero when previously absent.
 
 ```text
 TC.Int32

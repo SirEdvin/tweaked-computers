@@ -12,14 +12,16 @@ Factorio objects, and no command history.
 **Run only trusted code.** An infinite loop can stop the game.
 Temporary Lua values can use all available memory. Stop cannot interrupt code that does not return control to the host.
 Source validation, current API authority, host-work admission, and persistence limits still apply.
-See [runtime upgrade and rollback](lifecycle.md#upgrading-to-trusted-native-lua) before you load a save from 0.1.20 or older.
+**Start a new save for this build.** See [manual source transfer and rollback](lifecycle.md#upgrading-to-trusted-native-lua).
 
 ## Start here
 
-Published **0.1.24 ALPHA** accepts all **Factorio 2.1** patches, base alone or optional Space
-Age. Verification remains on 2.1.23, not every patch. It gives the devices new
-[CC peripheral art](artwork.md) and changes no API. Since 0.1.23, callbacks use less host
-work. Since 0.1.22, monitors have a graphics mode and
+**0.1.25 ALPHA** requires **Factorio 2.1**. Space Age is optional.
+Use [Recovery Mode](editor.md#recovery-mode) to repair a program after a restart.
+If the event queue fills, the computer continues to run.
+Check [lost events](lifecycle.md#lost-events-and-cancellation) in Maintenance.
+See the [artwork guide](artwork.md) to identify each device.
+Since 0.1.22, monitors have a graphics mode and
 draw terminal rows as text. Since 0.1.21, it runs trusted native Lua without the execution
 and temporary-memory settings. Since 0.1.20, the website and in-game
 Reference share one public typed Lua API library, including complete nested types and overloads.
@@ -104,7 +106,7 @@ late-join/cold-server checks. The new campaign also has real inspector/Reference
 workflows, independently captured speaker PCM and actual two-client fresh/cold
 radar/speaker/inspector cases in base and Space Age. Representative cases do not
 cover every wire topology, platform, mixer configuration or IME.
-The declaration starter also has real native editor input checks in both modes.
+Earlier native editor checks used the previous starter, without the local configuration table.
 Historical connected-peer receipts keep their original source/scope. This
 release does not claim exhaustive multiplayer compatibility or independent
 client-storage equality from server-authored peer receipts.

@@ -36,7 +36,7 @@ local function probe(body,keep_run)
   local plan,problem=compiler.compile(source,context); assert(plan,problem and serpent.line(problem))
   if not keep_run then
     c.status='running'; c.run_id=c.id..'/native-probe'
-    c.active={source=source,revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=1,handlers=plan.handlers}
+    c.active={source=source,revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=limits.storage_version,handlers=plan.handlers}
   end
   local ok,e=compiler.run(plan,'start',{name='start'},function(g) return runtime.services(c,game.tick,g) end,context)
   assert(ok,e and serpent.line(e))
@@ -168,10 +168,9 @@ function M.on_tick(event)
         assert(sub.details.previous~=c.queue[1].event.current and sub.details.previous[1100].signal~=c.queue[1].event.current[1100].signal)
       end
       assert(c.queue[1].event.current[1100].signal~=c.queue[2].event.current[1100].signal)
-      c.queue[1].circuit=nil -- Emulate the older host-only queue record.
-      registry.get().logic_observers=nil
-      registry.initialize() -- Synchronized migration, never an on_load rebuild.
-      assert(c.queue[1].circuit==true and #registry.get().logic_observers.order==2)
+      local observers=registry.get().logic_observers
+      registry.reconfigure()
+      assert(c.queue[1].circuit==true and registry.get().logic_observers==observers and #observers.order==2)
       for _,entry in ipairs(c.queue[1].event.current) do entry.signal.quality='normal' end
       for _,sub in pairs(c.subscriptions) do
         for _,entry in ipairs(sub.details.previous) do entry.signal.quality='normal' end
@@ -181,6 +180,26 @@ function M.on_tick(event)
       io.logic_sample={tick=event.tick,red={}}; io.output_bank={{signal={name='iron-plate'},count=-1}}
       x.phase='frozen'; game.server_save('tc03-snapshot'); log('TC_COLD_SNAPSHOT_REQUESTED'); return
     end
+  end
+  if x.phase=='drop-change' or x.phase=='after-drop' then
+    if event.tick-x.since<4 then return end
+    local c=registry.computer(x.computer)
+    logic.sample(event.tick,scheduler.maintenance(registry.get(),event.tick))
+    if x.phase=='drop-change' then
+      assert(c.loss.totals.signal_changed.entries==2 and #c.queue==limits.event_queue_entries)
+      for _,sub in pairs(c.subscriptions) do assert(#sub.details.previous==65) end
+      c.queue={}; c.queue_bytes=0; registry.ready_changed(c)
+      put(x.red,inventory(64)); x.phase='after-drop'; x.since=event.tick
+    else
+      local e=c.queue[1].event
+      assert(#c.queue==1 and #e.previous==65 and #e.current==64 and #e.changes==1 and not e.initial and not e.resync)
+      assert(c.run_id==x.run and registry.record(x.logic).output_owner==x.owner)
+      runtime.stop(c.id); local observers=registry.get().logic_observers
+      assert(#observers.order==0 and #observers.input_order==0 and next(observers.inputs)==nil and next(observers.computers)==nil)
+      log('TC_CONTRACT native-genuine-queue-entry-loss-kept-owner-and-advanced-baseline')
+      x.phase='sample-pressure'; x.since=event.tick
+    end
+    return
   end
   scheduler.tick(event.tick)
   assert(event.tick-x.since<60,'native circuit fixture deadline')
@@ -284,14 +303,12 @@ function M.on_tick(event)
       while #c.queue<limits.event_queue_entries do
         assert(runtime.enqueue(c,'changed',{name='backlog'},event.tick))
       end
-      for _,sub in pairs(c.subscriptions) do sub.details.initial=true end
+      for _,sub in pairs(c.subscriptions) do sub.details.initial=true; sub.details.resync=true end
       logic.sample(event.tick,spend)
-      assert(c.status=='faulted' and c.diagnostic.code=='E_CAPACITY' and #c.queue==0 and c.queue_bytes==0)
-      assert(not io.output_owner and #logic.inspect_output(io,function() end)==0)
-      local observers=registry.get().logic_observers
-      assert(#observers.order==0 and #observers.input_order==0 and next(observers.inputs)==nil and next(observers.computers)==nil,'fault retained a signal observer')
-      log('TC_CONTRACT native-genuine-queue-entry-overflow-clears-owner-and-byte-counter')
-      x.phase='sample-pressure'; x.since=event.tick
+      assert(c.status=='running' and c.loss.totals.signal_changed.entries==1 and #c.queue==limits.event_queue_entries)
+      assert(io.output_owner==x.owner and #logic.inspect_output(io,function() end)==1100)
+      for _,sub in pairs(c.subscriptions) do assert(not sub.details.initial and not sub.details.resync) end
+      put(x.red,inventory(65)); x.phase='drop-change'; x.since=event.tick
     end
   elseif x.phase=='sample-pressure' then
     local c=registry.computer(x.computer); local events=c.state.events

@@ -362,7 +362,7 @@ getLimits()''',
                     self.assertEqual(package.read(prefix + relative), (build.ROOT / relative).read_bytes())
                 planning = [name[len(prefix):] for name in names if '/openspec/' in name]
                 self.assertEqual(set(planning), set(build.CONTRACT_FILES))
-                self.assertEqual(len(build.CONTRACT_FILES), 21)
+                self.assertIn('openspec/specs/runtime-recovery/spec.md', planning)
                 self.assertFalse(any(name.startswith('openspec/changes/') for name in planning))
                 for relative in ('openspec/specs/program-source/spec.md',
                                  'docs/player/api/language.md'):
@@ -454,7 +454,8 @@ class CanonicalContractTests(unittest.TestCase):
                         '2026-11-09-monitor-graphics-mode',
                         '2026-11-11-reduce-callback-validation-and-proof-overhead',
                         '2026-11-12-cc-peripheral-artwork',
-                        '2026-12-12-refactor-mod-architecture-and-runtime-hotpaths')
+                        '2026-12-12-refactor-mod-architecture-and-runtime-hotpaths',
+                        '2026-12-17-simplify-trusted-runtime')
 
     def archived_replacement(self, capability, name, canonical):
         import re

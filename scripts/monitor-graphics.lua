@@ -271,7 +271,6 @@ local function payload(props,spend)
     if type(stats)=='table' and stats.code=='E_CAPACITY' then fail('E_LIMIT','graphics payload exceeds the per-call byte allowance') end
     error(stats,0)
   end
-  if stats.nodes>L.peripheral_call_entries then fail('E_LIMIT','graphics payload exceeds the per-call entry allowance') end
   return props
 end
 local function id_arg(id)

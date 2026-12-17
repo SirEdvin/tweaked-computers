@@ -2,7 +2,7 @@
 local errors=require('scripts.runtime.errors')
 local M={limits={width_tiles=6,height_tiles=6,cells=10584,write_bytes=16384,
   render_latency_ticks=256,tiles=256,aggregate_cells=80000,render_cells_per_tick=1024,
-  peripheral_call_bytes=65536,peripheral_call_entries=4096,
+  peripheral_call_bytes=65536,
   sync_group_refs=8,sync_group_members=4,sync_group_cells=10584,sync_groups_per_run=1,
   render_snapshot_cells=80000,render_staging_cells=10584,render_retired_cells=10584,
   render_staging_frames=256,render_retired_frames=256,render_commit_objects=42352,
