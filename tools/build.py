@@ -33,6 +33,7 @@ CONTRACT_FILES = (
     'openspec/specs/program-source/spec.md',
     'openspec/specs/peripheral-inspection/spec.md',
     'openspec/specs/radar-modem/spec.md',
+    'openspec/specs/runtime-recovery/spec.md',
     'openspec/specs/speaker-peripheral/spec.md',
 )
 

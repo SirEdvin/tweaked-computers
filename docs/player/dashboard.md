@@ -2,8 +2,7 @@
 
 A Dashboard is an electricity-free 1×1 control panel with up to six shared tabs. Its
 physical identity and data belong to the device, not to the last computer that
-wrote to it. This feature is unreleased. Its complete acceptance is still in
-progress. The dependency evidence below does not replace native or peer gates.
+wrote to it. The dependency checks below do not verify the display or multiplayer operation.
 
 <a id="construction-power-and-identity"></a>
 

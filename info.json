@@ -1,10 +1,10 @@
 {
   "name": "tweaked-computers",
-  "version": "0.1.24",
+  "version": "0.1.25",
   "title": "Tweaked Computers (ALPHA)",
   "author": "Tweaked Computers contributors",
   "factorio_version": "2.1",
-  "description": "ALPHA: trusted native Lua, Console, dashboards, native Factoriopedia and production statistics, monitors, KV, circuits, configurators, recipes, radars and speakers. Run only trusted code. Infinite loops can stop the game. Temporary values can use all memory. Computer items are plain hardware. Back up saves before upgrading. Factorio 2.1; not stable.",
+  "description": "ALPHA for Factorio 2.1. Start a new save. Back up the old save and its matching mods before installation. Use trusted Lua to control circuits, monitors, dashboards and factory devices. Recovery Mode lets you repair programs after a restart. Infinite loops can stop the game. Temporary values can use all memory. Computer items are plain hardware.",
   "homepage": "https://siredvin.github.io/tweaked-computers/",
   "dependencies": ["base >= 2.1.0", "? space-age >= 2.1.0", "? factorio-charts >= 1.2.0"]
 }

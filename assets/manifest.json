@@ -298,7 +298,7 @@
     },
     {
       "path": "assets/socket-layout.json",
-      "sha256": "b40aff5f222745b5171e7cda6e7d3b52e867816f799dcb43818ef3acbb610b9f"
+      "sha256": "ff02ae272921d2413522d65dd99aef35cdcb1a6ede661d1f3d51350205087b5a"
     },
     {
       "path": "scripts/device-definitions.lua",

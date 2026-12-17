@@ -1,11 +1,19 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.25
-Date: Unreleased
-  Compatibility:
+Date: 2026-12-17
+  Info:
     - Start a new save. The mod does not convert earlier saves. An unsupported save format is not a program fault.
     - Before installation, back up the complete save and the matching mod set. Keep the originals unchanged.
     - Copy trusted source manually. Remove registrations for power_restored and references to obsolete limit fields. Validate each program before use.
     - To go back, restore the original save with the matching mod set. Do not open the new save with the old mod.
+  Features:
+    - Use Recovery Mode at startup to suspend programs and Console commands. Repair the affected computer in the editor.
+    - Check Maintenance for lost events by type and limit. A full queue rejects the new event but keeps the computer running.
+  Changes:
+    - Programs can use more native Lua syntax and helper functions. Run only trusted code. Recovery Mode cannot interrupt a running program.
+    - Data limits now use the total size, depth and work for each operation.
+  Optimizations:
+    - The scheduler selects computers with work ready to run. Idle computers do not use a share of the callback budget.
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.24
 Date: 2026-11-12

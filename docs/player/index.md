@@ -16,10 +16,12 @@ Source validation, current API authority, host-work admission, and persistence l
 
 ## Start here
 
-Published **0.1.24 ALPHA** accepts all **Factorio 2.1** patches, base alone or optional Space
-Age. Verification remains on 2.1.23, not every patch. It gives the devices new
-[CC peripheral art](artwork.md) and changes no API. Since 0.1.23, callbacks use less host
-work. Since 0.1.22, monitors have a graphics mode and
+**0.1.25 ALPHA** requires **Factorio 2.1**. Space Age is optional.
+Use [Recovery Mode](editor.md#recovery-mode) to repair a program after a restart.
+If the event queue fills, the computer continues to run.
+Check [lost events](lifecycle.md#lost-events-and-cancellation) in Maintenance.
+See the [artwork guide](artwork.md) to identify each device.
+Since 0.1.22, monitors have a graphics mode and
 draw terminal rows as text. Since 0.1.21, it runs trusted native Lua without the execution
 and temporary-memory settings. Since 0.1.20, the website and in-game
 Reference share one public typed Lua API library, including complete nested types and overloads.
