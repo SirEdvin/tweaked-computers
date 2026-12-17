@@ -12,7 +12,7 @@ Start with [review.html](review.html) in a browser: a native-styled tab/focus la
 | RD2 | Five distinct industrial device designs, all directions/icons/states | RD1 |
 | RD3 | Complete code-first tabbed computer UI with preserved recovery/authority | None |
 | RD4 | Correct monitor layers and native deconstruction feedback | RD1, RD2 |
-| RD5 | Integrated candidate, player documentation and source-grounded developer OpenWiki | RD2, RD3, RD4 |
+| RD5 | Integrated candidate and player documentation | RD2, RD3, RD4 |
 | RD6 | Actual 0.1.2 ALPHA portal/GitHub release and live player documentation | RD5 |
 
 Kanban implementation/release cards (the original blocked planning hold is superseded):

@@ -16,7 +16,7 @@ The published alpha exposes connector helper entities as generic NETWORK targets
 - Develop a distinct Factorio-industrial visual family inspired by combinators, circuit connectors, cabinets and display panels: a low control console, a storage cabinet, a modular flat monitor, a three-bay signal processor and a two-bay configuration controller. Redraw shape, perspective, materials, shadows and sockets instead of recoloring or repeating the same computer cube.
 - Restore native monitor deconstruction/selection visibility over live graphics, including partial marked arrays, cancellation and robot removal. The reported X means the red deconstruction marker, explicitly confirmed by the user.
 - Preserve the version-1 Lua APIs, same-color physical discovery, separate I/O/target roles, device footprints, durable drafts/data and existing blueprint/item behavior. Provide safe upgrade handling if physical connector ownership changes.
-- Update player instructions and developer OpenWiki with the integrated changes. Deliver a reviewable implementation branch/PR and candidate for user playtesting; this planning request does not authorize another publication, main-branch merge, protection change or worker dispatch.
+- Update player instructions with the integrated changes. Deliver a reviewable implementation branch/PR and candidate for user playtesting; this planning request does not authorize another publication, main-branch merge, protection change or worker dispatch.
 - Approval boundary: create dependency-linked Albina tasks already blocked. No task is released until the user validates this package and explicitly approves work.
 
 ## Capabilities
@@ -36,6 +36,6 @@ The established capability paths above currently live in the unarchived `add-nat
 
 ## Impact
 
-Primary touch points: `prototypes/devices.lua`, `scripts/device-definitions.lua`, `scripts/lifecycle.lua`, `scripts/registry.lua`, `scripts/blueprints.lua`, `scripts/network.lua`, `scripts/ui/editor.lua`, `scripts/ui/editor-model.lua`, `prototypes/editor.lua`, `scripts/rendering.lua`, `scripts/device-art.lua`, `assets/`, `control.lua`, locale/player docs and managed OpenWiki. Reuse the runtime/services and native GUI controls; no web UI runtime, new OS/filesystem, Lua API expansion, broad engine upgrade or Factory Planner dependency is proposed.
+Primary touch points: `prototypes/devices.lua`, `scripts/device-definitions.lua`, `scripts/lifecycle.lua`, `scripts/registry.lua`, `scripts/blueprints.lua`, `scripts/network.lua`, `scripts/ui/editor.lua`, `scripts/ui/editor-model.lua`, `prototypes/editor.lua`, `scripts/rendering.lua`, `scripts/device-art.lua`, `assets/`, `control.lua` and locale/player docs. Reuse the runtime/services and native GUI controls; no web UI runtime, new OS/filesystem, Lua API expansion, broad engine upgrade or Factory Planner dependency is proposed.
 
 Baseline: implementation PR head `cb300e62ebad6a4a9a38a0679f21e251009f1d16`, including published alpha 0.1.1. Research is source/API inspection, not proof of the redesigned native-client experience. Existing TC17's required-CI administrative blocker is separate; do not silently weaken its contract or mark it complete here.

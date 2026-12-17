@@ -174,7 +174,7 @@ Top-level exports and private helpers SHALL NOT use any exposed built-in name. I
 - **AND** the global expansion does not force a blanket compiler/storage version rejection or startup replay.
 
 ### Requirement: Consistent function-only repository content
-Every repository-owned saved-program example and authoring reference SHALL describe or use the declaration grammar exclusively. This includes shipped content, tests, generators, maintained and historical documentation, archived plans, and generated evidence indexes. Unrelated Lua-table values, host modules and runtime metadata SHALL retain their existing meaning.
+Every repository-owned saved-program example and authoring reference SHALL describe or use the declaration grammar exclusively. This includes shipped content, tests, generators, maintained and historical documentation, and archived plans. Unrelated Lua-table values, host modules and runtime metadata SHALL retain their existing meaning.
 
 #### Scenario: Compile the runnable source corpus
 - **WHEN** bundled examples, Reference tutorials, planning examples and behavioral fixture sources are checked through the saved-program compiler
@@ -182,9 +182,9 @@ Every repository-owned saved-program example and authoring reference SHALL descr
 - **AND** deliberately invalid cases exercise the documented grammar and safeguards without preserving a second authoring surface.
 
 #### Scenario: Check the whole checkout and generated package
-- **WHEN** repository content and a freshly built package are audited after regenerating derived documentation and evidence indexes
+- **WHEN** repository content and a freshly built package are audited after regenerating derived documentation
 - **THEN** saved-program language descriptions, complete examples, comments and relevant names consistently describe the accepted grammar
-- **AND** historical checkout documents and hidden generated claim metadata receive the same review as maintained documentation.
+- **AND** historical checkout documents receive the same review as maintained documentation.
 
 #### Scenario: Preserve independent history and evidence
 - **WHEN** historical checkout prose or examples are cleaned up

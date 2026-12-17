@@ -153,7 +153,7 @@ Require repeatable reporting-cost improvement under matched settings before clai
 
 The complete replacement drafts are `api/common.d.lua`, `api/computer.d.lua`, `api/globals.d.lua`, and `api/peripheral.d.lua` within this change. They change explanatory contracts, not signatures, annotations, return arity, or public identities. No public identity is removed. Generated limit declarations remain unchanged because the limits themselves do not change.
 
-During implementation, promote the reviewed drafts into canonical `api/`. Regenerate both references with the existing tools. Update runtime documentation in the same task groups as the corresponding code. Use ASD-STE100 Issue 9 for new maintained prose. Do not hand-edit generated Reference pages or OpenWiki.
+During implementation, promote the reviewed drafts into canonical `api/`. Regenerate both references with the existing tools. Update runtime documentation in the same task groups as the corresponding code. Use ASD-STE100 Issue 9 for new maintained prose. Do not hand-edit generated Reference pages.
 
 Behavioral spec synchronization is a later, separate workflow. Archiving the change does not promote typed declarations automatically.
 

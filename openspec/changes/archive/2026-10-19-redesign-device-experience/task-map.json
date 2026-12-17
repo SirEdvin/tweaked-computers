@@ -141,7 +141,7 @@
       "skills": [
         "factorio-modding"
       ],
-      "files": "integration conflicts; packaging; player docs; existing developer OpenWiki; candidate manifest and focused user playtest checklist",
+      "files": "integration conflicts; packaging; player docs; candidate manifest and focused user playtest checklist",
       "contracts": "all redesigned capabilities for integration only; do not repeat completed feature work",
       "id": "t_d31d7ca7",
       "parent_ids": [

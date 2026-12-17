@@ -64,4 +64,4 @@ python tools/smoke.py --factorio "$FACTORIO" --archive "$ARCHIVE" \
 ## Workflow follow-up
 
 - Implementation requires a new `/openspec-apply-change` request. This proposal does not authorize applying code, publishing or merging a release.
-- Keep later commits/review/PR actions scoped to authorized work. Synchronize canonical specs and archive only through the later requested OpenSpec workflow; do not hand-edit generated OpenWiki.
+- Keep later commits/review/PR actions scoped to authorized work. Synchronize canonical specs and archive only through the later requested OpenSpec workflow.

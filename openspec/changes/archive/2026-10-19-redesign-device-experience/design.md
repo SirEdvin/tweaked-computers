@@ -94,7 +94,7 @@ RD4 covers mark/cancel, marked subset of an array, unpowered/powered, ongoing up
 2. In a permitted synchronized migration phase, snapshot existing logical identity, state and each actual role/color/target wire; stage replacement shell/power/pads without guest execution.
 3. Publish the new ownership mapping only after native connection and power validation. Retain data and report conversion refusal on failure; invalidate obsolete GUI sessions safely while keeping player drafts.
 4. Support old blueprint ghosts and tagged items through the same compatibility path. Remove old helpers only after successful handoff; no double drops or automatic startup replay.
-5. Integrate art/UI/monitor changes and focused regression evidence, update player docs/OpenWiki and give the user the exact candidate plus a concise playtest checklist. Rollback means restoring the backed-up world and old mod version, not promising a destructive reverse migration.
+5. Integrate art/UI/monitor changes and focused regression evidence, update player docs and give the user the exact candidate plus a concise playtest checklist. Rollback means restoring the backed-up world and old mod version, not promising a destructive reverse migration.
 
 ## Approval and delivery boundary
 

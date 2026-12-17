@@ -162,4 +162,4 @@ budgets, relaxing the 256-tick target, or freezing a supported envelope here.
 Full admitted-world stress, matched CPU/latency and input-to-visible performance
 remain **SC3** (`native` 7.1 / `buffer` 6.2), unchecked. Cross-project final
 consolidation/PR is SC4; SC2 does not merge, publish, bump versions, alter
-protection, edit generated OpenWiki, reopen command history or archive changes.
+protection, reopen command history or archive changes.

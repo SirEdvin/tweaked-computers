@@ -85,5 +85,5 @@ screenshots, desktop/browser automation, join matrix or performance campaign ran
   player draft is exported in a blueprint/item, and removed drafts remain locally
   recoverable. Do not silently drop recovery slots during player/force cleanup.
 - TC14 already owns public repository/Pages setup, TC15 full player API docs,
-  TC16 developer OpenWiki and TC17 consolidated PR/alpha publication. This feature
+  and TC17 consolidated PR/alpha publication. This feature
   checkpoint does not merge their work, publish a partial mod or archive OpenSpec.

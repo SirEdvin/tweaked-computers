@@ -73,7 +73,7 @@ The implementation inventory includes these surfaces:
 | Authoritative API docs | `api/**/*.d.lua`; grammar in `docs/player/api/language.md`; retained examples under `examples/`; see `api-reconciliation.md` |
 | Maintained and historical docs | `README.md`, `changelog.txt`, all relevant `docs/` pages; observed anchors include `docs/computer-runtime.md`, `docs/kv-database.md`, `docs/player/api/language.md`, `docs/player/console.md`, `docs/release-0.1.10.md`, `docs/release-0.1.11.md`, `docs/sc4-final-acceptance.md` |
 | Planning history | `openspec/changes/archive/`, any active changes and this change; historical artifacts are not exempt |
-| Generated material | `examples/planning-programs.lua`, `docs/player/examples.md`, other affected player output, `openwiki/runtime/compiler-and-sandbox.md`, `openwiki/.claims/runtime/compiler-and-sandbox.json` and any other affected generated page/claim/index |
+| Generated material | `examples/planning-programs.lua`, `docs/player/examples.md` and other affected player output |
 | Harnesses | `tools/planning_examples.py`, `tools/player_docs.py`, source-dependent `tools/test_*.py`, `tools/rd1_upgrade.py`, `tools/monitor_upgrade.py`, `tools/factoriopedia_upgrade.py`, `tools/recipe_searcher_upgrade.py`, `tools/radar_upgrade.py`, and client/animation wrappers that consume changed fixtures |
 
 This is a grounded starting inventory, not a claim that lexical matches alone establish completeness. Audit tracked files plus new implementation files, hidden metadata, filenames, comments, string-built programs and freshly built ZIP entries. Review context rather than blanket-deleting ordinary terms used for unrelated data structures. Keep any one-off search expressions and audit receipts outside git; do not add a permanent retired-syntax corpus as the cleanup test.
@@ -82,7 +82,7 @@ Sync the four behavioral spec deltas during implementation; API/source companion
 
 The source delta explicitly removes and replaces the boundary, lifecycle, globals and reserved-name requirements. Their replacement blocks preserve supported scenarios but deliberately retire superseded authoring cases. This is not an implicit scenario deletion inside `MODIFIED`: OpenSpec requires that operation to retain existing scenario names. Review each removal together with its named replacement and retain all independent safety/lifecycle assertions.
 
-Regenerate player outputs from their inputs. Refresh affected OpenWiki pages and their claims together after source/docs cleanup, using its existing generation workflow; a clean rendered page with stale hidden claims is not complete. Do not merely change evidence hashes or preserve a claim that no longer has source support. The maintainer explicitly included generated content in scope; if regeneration is blocked, disclose the incomplete gate rather than treating it as optional.
+Regenerate player outputs from their inputs. Do not merely change evidence hashes or preserve a claim that no longer has source support. The maintainer explicitly included generated content in scope; if regeneration is blocked, disclose the incomplete gate rather than treating it as optional.
 
 For historical receipts, remove obsolete source examples or unsupported passages while preserving accurate unrelated facts. Never rewrite a workload and leave prose claiming the replacement was executed in an old run. External frozen evidence and Git history remain untouched; new verification gets new receipts.
 

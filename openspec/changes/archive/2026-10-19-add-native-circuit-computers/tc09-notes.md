@@ -135,5 +135,5 @@ validation. Initial/intermediate logs and archives remain outside git.
   no graphical client, screenshots or UI automation ran. Keep these alpha warnings
   and the user's deferred verification policy; they are not implementation blockers.
 - TC12 owns the remaining full lifecycle/blueprint/clone/configuration matrix;
-  TC13 owns the combined resource candidate; TC15/TC16/TC17 own final public docs,
-  developer wiki and actual alpha publication. Existing lanes are not duplicated.
+  TC13 owns the combined resource candidate; TC15 and TC17 own final public docs
+  and actual alpha publication. Existing lanes are not duplicated.

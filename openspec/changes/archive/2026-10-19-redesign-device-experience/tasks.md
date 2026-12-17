@@ -69,7 +69,7 @@ and user-owned. These checked implementation tasks do not close that client chec
 Parents: RD2, RD3, RD4. Owns cross-capability integration only; earlier cards owe their own tests/docs.
 
 - [x] 5.1 Merge all verified prerequisite commits and resolve cross-stream behavior; run the focused packaged regression set once on the integrated candidate, verifying upgrade/data/wires, author-save-run flow, role isolation and monitor mark/cancel state, with commit ancestry and exact artifact hashes recorded.
-- [x] 5.2 Reconcile player guides/API compatibility and refresh source-grounded developer OpenWiki for the integrated source; verify documentation build/links and that docs describe devices/tabs rather than internal helper tiles or superseded controls.
+- [x] 5.2 Reconcile player guides/API compatibility for the integrated source; verify documentation build/links and that docs describe devices/tabs rather than internal helper tiles or superseded controls.
 - [x] 5.3 Deliver the installable review candidate, complete contact sheets, test results and one concise user playtest checklist; verify exact archive content/version/hash and distinguish implementation completion from deferred native visual acceptance. Do not publish, merge the default branch, change protections or mark unperformed client checks passed.
 
 RD5 integration/evidence: `docs/rd5-candidate.md`, external candidate manifest and
@@ -81,7 +81,7 @@ unperformed. One integrated checklist lives in `docs/player/editor.md`.
 
 Parent: RD5. Card: `t_f930ba9e`. Authorized explicitly by the user on 2026-10-15.
 
-- [x] 6.1 Verify RD1–RD5 ancestry, reconcile approval/delivery notes, update release/install/source documentation and retain the source-grounded developer OpenWiki.
+- [x] 6.1 Verify RD1–RD5 ancestry, reconcile approval/delivery notes and update release/install/source documentation.
 - [x] 6.2 Build deterministic `tweaked-computers_0.1.2.zip` and verify the final archive with focused base/Space Age, populated-0.1.1 upgrade, cold persistence, wiring authority and GUI model/render-state checks; retain deferred native QA honestly.
 - [x] 6.3 Commit/push exact source, publish an immutable matching GitHub alpha prerelease/tag with checked ZIP/checksums, deploy player docs from that source and verify the live source marker.
 - [x] 6.4 Publish to the existing Factorio Mods listing using the official upload API; read back exactly one 0.1.2 release with matching filename/compatibility/SHA-1 and edited description/source metadata. Never replace an existing different release.

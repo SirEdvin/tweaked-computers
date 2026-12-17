@@ -118,12 +118,8 @@ versions, wiring, source and error code. Remove private literals before you shar
 The [0.1.12 ALPHA source](https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.12) includes
 source, notices and examples. Report problems in its
 [issue tracker](https://github.com/SirEdvin/tweaked-computers/issues).
-The separately generated
-[developer OpenWiki](https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.12/openwiki)
-explains implementation internals. This site, not that wiki, is the player and
-public Lua API reference. This link identifies the source-grounded developer
-wiki snapshot independently of the repository's default branch. Generated wiki
-pages can lag source changes. Source/tests and this guide remain authoritative.
+Use this guide for player instructions and the public Lua API reference.
+Check the source and tests for implementation details.
 
 Project source, the original industrial device family and the independently
 authored character atlas are MIT licensed. Approved historical Greg Flavored

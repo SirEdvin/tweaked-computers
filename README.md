@@ -115,7 +115,6 @@ Install from the [Factorio Mod Portal](https://mods.factorio.com/mod/tweaked-com
 and follow the guide above. Report problems with engine/mod versions, wiring,
 source and diagnostics. Remove private literals before you share a report.
 
-The source includes a separate [developer OpenWiki](openwiki/quickstart.md).
 See the [0.1.5 monitor buffering evidence](docs/monitor-buffer-verification.md),
 [0.1.4 interaction hotfix notes](docs/interaction-release.md),
 [integrated verification](docs/rd5-candidate.md) and
@@ -135,7 +134,7 @@ The release source is [alpha-0.1.20](https://github.com/SirEdvin/tweaked-compute
 ## Development
 
 Validation runs locally, not in GitHub CI. Follow the [local checks](docs/documentation-maintenance.md#required-local-validation).
-Documentation publishing and optional OpenWiki updates remain automated.
+GitHub Actions publishes the player documentation.
 
 Before you change device scheduling, use the [granular scheduling benchmarks](docs/scheduling-benchmarks.md).
 These include isolated idle and active cases, separate timing, profile and structural lanes, and a portable Markdown report with exact-archive evidence.

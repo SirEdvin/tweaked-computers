@@ -11,7 +11,7 @@ are promoted on the review branch; historical public alpha archives stay immutab
 
 Target: exactly Factorio **2.0.77**, base-only or optional Space Age. This is a
 complete eight-capability implementation for user testing, not a stable or
-client-verified release. Public player documentation, developer OpenWiki and
+client-verified release. Public player documentation and
 Mod Portal publication are separate downstream delivery stages. Back up saves;
 never assume an arbitrary newer-schema save can be downgraded safely.
 

@@ -148,7 +148,7 @@ These components are live in the baseline. They become obsolete only after their
 
 Also search `tests/speaker_admission.lua`, `tests/network_engine.lua`, `tests/monitor_optimization_contract.lua`, and scheduling/client fixtures for guard doubles. Replace necessary boundary doubles; remove no-op methods that only imitate deleted execution machinery. Update build/test selectors and imports if a fixture moves. Preserve unrelated assertions and historical evidence.
 
-Do not delete `parse_admission.lua`, `data.lua`, `principal.lua`, or `shell-values.lua`. Their remaining callers enforce surviving contracts. Do not hand-edit generated OpenWiki or rewrite old change artifacts.
+Do not delete `parse_admission.lua`, `data.lua`, `principal.lua`, or `shell-values.lua`. Their remaining callers enforce surviving contracts. Do not rewrite old change artifacts.
 
 ### 9. Typed API promotion and compatibility
 

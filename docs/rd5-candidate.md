@@ -54,7 +54,6 @@ with the matrix archive before reusing its evidence.
 Contact sheets are regenerated from the integrated artwork and include ordinary /
 enlarged cardinal views, sockets, icons and every status frame. They are asset
 composites, not screenshots. Editable exporters/provenance remain in source.
-The source-grounded developer OpenWiki is a separate repository deliverable.
 
 ## User review and remaining acceptance
 
