@@ -8,6 +8,7 @@ local network=require('scripts.network')
 local defs=require('scripts.device-definitions')
 local limits=require('scripts.runtime.limits')
 local renderer=require('scripts.rendering')
+local graphics=require('scripts.monitor-graphics')
 local native=require('tests.monitor_buffer_engine').native
 local M={}; local loaded=false
 local function f() return storage.tc_budget_live end
@@ -25,7 +26,9 @@ end
 local function render(tick,spend)
   local x=f(); if not x or x.phase~='running' then return end
   if not x.cleanup_queued and registry.get().monitors then
-    spend(8); renderer.retire(registry.get().monitors,{cells={},panel=x.cleanup_object}); x.cleanup_queued=true
+    spend(8); graphics.count(1)
+    renderer.retire(registry.get().monitors,{width=1,height=1,rows={},panel=x.cleanup_object})
+    x.cleanup_queued=true
   end
   if registry.get().scheduler.render_reserved_work>60000 then
     local profiler=helpers.create_profiler(); local work=0
