@@ -4,16 +4,25 @@ Use the [generated modem reference](api/modem.md) for calls, fields and routing.
 These operational notes preserve the workload and balance context. They do not
 claim new timing, graphical or multiplayer acceptance.
 
+## Lost messages
+
+A successful `transmit` does not confirm delivery. A full inbox rejects only the incoming `modem_message` for that registration.
+Other recipients can still receive their messages. The host does not retry a rejected delivery.
+A request that fails before transmission sends no messages.
+
+Check **Maintenance** on the receiving computer for losses by event type and limit.
+The Console combines warnings at intervals of at least 60 simulation ticks.
+Read the current device state before you repeat an action.
+
 ## Competing factory workloads
 
 The packaged competition scene combines four 6×6 charts and one maximum-size
 transmission to eight handler registrations every 15 ticks.
-It also includes a live logic controller that polls every 15 ticks. This is not a promise that every independent
-cap can be saturated simultaneously. In particular, the separate lossless
-every-tick logic subscription can visibly refuse with `E_BUSY` under full-wall
-maintenance pressure. Owned outputs fail closed rather than lose observations.
-Polling/reapplying an appropriate controller or reducing workload is explicit
-player recovery, not an automatic change to a saved program. Headless publication
+It also includes a live Logic controller that polls every 15 ticks.
+If the host cannot sample an input, the run can fail with `E_BUSY`.
+The host clears outputs that the failed run still owns.
+A full event queue does not stop sampling or clear outputs.
+Reduce the load before you restart the controller. Headless publication
 intervals and a 30 FPS recording are not measured client FPS.
 
 ## Space Age progression
@@ -37,14 +46,8 @@ freezing surfaces, separately from its 1 MW electrical consumption.
 
 ## Upgrade and recovery
 
-Version 0.1.16 partitions previously registered radars out of generic ticking
-before the first ordinary tick after upgrading 0.1.15. No mining, rewiring or
-gameplay cleanup sweep is required. Ordinary cold reload preserves that separation.
-Dormant records still use memory/save space and count toward identity capacity.
-Factorio's own native radar simulation is unchanged.
-
-Back up the save and complete mod set before upgrade. Roll back by restoring that
-backup with its prior mods. Older code assumes a different registry layout, so do
-not downgrade a newly saved 0.1.16 world in place. A live-save downgrade or Space Age removal can cause data loss.
-Advanced entities and research can disappear. Unknown/corrupt modem
-state is retained inert with `E_UNSUPPORTED`, not silently reset.
+Start a new save for this runtime. Do not load an older save with this version.
+Keep the original save and its complete mod set together.
+For rollback, restore both from the same backup. Do not downgrade a new save.
+Removal of Space Age can cause data loss. Advanced entities and research can disappear.
+The host retains unsupported modem data without activation and reports `E_UNSUPPORTED`.

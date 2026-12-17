@@ -101,7 +101,7 @@ local function observation_contract(c,io)
   runtime.stop(peer.id)
   assert(#peer.queue==0 and #s.order==1 and #s.input_order==1 and not s.computers[peer.id])
   assert(lifecycle.remove(peer.id,'fixture',true))
-  assert(registry.initialize().logic_observers==s and #s.order==1)
+  assert(registry.reconfigure().logic_observers==s and #s.order==1)
   log('TC_CONTRACT logic-shared-watch-colors-filters-isolation-off-refusal-and-stop-retirement')
 end
 local function unchanged()

@@ -1,13 +1,13 @@
 ---@meta
 
 ---This API provides dot calls for the current computer.
----A saved document contains exported function declarations and optional private
----local functions. The start handler is optional. Save only commits source.
+---A saved document can contain exported handlers, private local functions and local literal configuration.
+---Each callback gets fresh configuration. The start handler is optional. Save only commits source.
 ---Run/Apply validates a new generation before activation.
 ---
 ---Failed candidate validation preserves the old run.
 ---Successful replacement retires old timers, subscriptions, queued work and
----still-owned outputs. It then queues start.
+---still-owned outputs. The host queues start if declared. Recovery Mode defers execution until a normal reload.
 ---Explicit application state survives unless the user deliberately resets it.
 ---Each callback has fresh locals and functions. Only explicit supported storage lasts.
 ---
@@ -62,8 +62,8 @@ function computer.getTick() end
 
 ---Read a defensive complete map of effective limits and representation versions.
 ---Defaults are not live values. A settings change does not replenish spent host credit.
----Retired execution, allocation, depth, tuple, and generated-source fields are absent.
----string_bytes and table_entries constrain boundary data, not temporary Lua values.
+---The host sets no running population limit. Source bytes, nesting and compilation work limit preparation.
+---Aggregate bytes and nesting limit Data, not temporary Lua values.
 ---@return TC.Limits limits Current common limits, not a native settings object.
 function computer.getLimits() end
 
@@ -72,7 +72,7 @@ function computer.getLimits() end
 ---False, an empty string and an empty table remain valid present values.
 ---Copy admission can fail with E_LIMIT/E_BUDGET.
 ---The method never reports failure as absence.
----@param key string Nonempty state key of at most identifier_bytes, not string_bytes.
+---@param key string Nonempty state key. The key counts toward state_bytes.
 ---@return TC.Data|nil value Independent copy, or exactly one nil when absent.
 function computer.getState(key) end
 
@@ -83,13 +83,13 @@ function computer.getState(key) end
 ---
 ---Earlier writes survive a later callback error. Nil does not delete a value.
 ---Use deleteState explicitly.
----@param key string Nonempty state key of at most identifier_bytes, not string_bytes.
+---@param key string Nonempty state key. The key counts toward state_bytes.
 ---@param value TC.Data Required nonnil plain Data; no handles, cycles or functions.
 function computer.setState(key, value) end
 
 ---Remove one state key. This method returns one boolean.
 ---Repeated removal causes no harm.
----@param key string Nonempty state key of at most identifier_bytes, not string_bytes.
+---@param key string Nonempty state key. The key counts toward state_bytes.
 ---@return boolean removed True only when a present value was removed.
 function computer.deleteState(key) end
 
@@ -98,7 +98,7 @@ function computer.deleteState(key) end
 ---precede publication. Existing Console retention can evict old entries.
 ---Logging uses the admitted execution owner. It does not repeat physical owner discovery for each entry.
 ---Canceled executions cannot append guest output.
----Both byte and entry bounds apply, including for empty entries.
+---Each entry costs metadata bytes, even for empty text.
 ---A refused append does not evict retained entries or change their truncation flag.
 ---Separate host diagnostics retain their existing output policy.
 ---
@@ -107,7 +107,7 @@ function computer.deleteState(key) end
 ---Saved programs require exactly one argument.
 ---The current Console override ignores additional arguments.
 ---This compatibility exception applies only to Console, not to arity in general.
----@param text string Exact bytes; text plus any shell prefix must fit console_bytes.
+---@param text string Exact bytes. Text, metadata and any shell prefix must fit console_bytes.
 function computer.log(text) end
 
 ---This method does not return normally. It ends the active saved run through
@@ -121,8 +121,6 @@ function computer.stop() end
 ---Each call creates an independent registration, not a replacement.
 ---The handler name must be an export in the active source.
 ---Registrations survive reload without startup replay.
----The method accepts power_restored only for compatibility.
----The power_restored registration produces no new events.
 ---
 ---The method delivers no initial inventory. Discover explicitly after registration.
 ---Invalid names cause E_ARGUMENT. Excess registrations cause E_CAPACITY.
@@ -144,7 +142,7 @@ function computer.off(subscription_id) end
 ---Schedule one named saved handler. The absolute deadline is the current tick
 ---plus the delay. This addition must stay within the safe integer domain, or the
 ---method raises E_RANGE. The method copies the optional payload at registration.
----Event admission consumes one-shot ownership once, but cancelTimer can still
+---A failed delivery to a full queue consumes the one-shot. The host reports the loss. You can still use cancelTimer to
 ---remove a queued delivery. A full timer inventory causes E_CAPACITY.
 ---
 ---Console calls cause E_UNSUPPORTED.

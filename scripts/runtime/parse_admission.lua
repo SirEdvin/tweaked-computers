@@ -11,6 +11,7 @@ function M.enter(cost)
     errors.raise('E_BUDGET', 'source compilation work exhausted')
   end
   if trace then
+    -- Trace size bounds the cache only. A larger document is parsed again.
     if #trace<32768 then
       trace[#trace+1]=cost; trace.total=(trace.total or 0)+cost
     else trace.overflow=true; trace=nil end

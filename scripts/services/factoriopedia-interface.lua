@@ -14,7 +14,6 @@ local function arity(n,...)
 end
 local function name(value,spend)
   if type(value)~='string' or #value==0 then errors.raise('E_ARGUMENT','nonempty name required','name') end
-  if #value>limits.string_bytes then errors.raise('E_LIMIT','name exceeds string limit','name') end
   spend(#value+1)
   return value
 end
@@ -68,7 +67,6 @@ local function project(p,kind,spend)
       result.rocket_capacity=number(math.floor(result.default_rocket_lift_weight/result.weight),'rocket_capacity',0,true)
     end
     if type(result.fuel_categories)~='table' then unsupported('fuel_categories') end
-    if #result.fuel_categories>limits.table_entries then errors.raise('E_LIMIT','fuel categories exceed Data limits') end
     local categories={}
     for i,v in ipairs(result.fuel_categories) do
       if type(v)~='string' then unsupported('fuel_categories') end
@@ -105,19 +103,18 @@ local function names(kind,spend,...)
   arity(0,...)
   spend(32)
   local catalogue=native(function() return prototypes[kind] end)
-  local result={}; local bytes=0
+  local result={}; local bytes=16
   local iterator=native(function() return {pairs(catalogue)} end)
   local key
-  -- Bound staging by the same dense-array Data entry/node/byte allowances.
+  -- Bound staging by the same dense-array Data accounting as the facade.
   while true do
     spend(1)
     key=native(function() return iterator[1](iterator[2],key) end)
     if key==nil then break end
     if type(key)~='string' then unsupported('name') end
     local count=#result+1
-    bytes=bytes+#key
-    if count>limits.table_entries or count+1>limits.data_nodes or #key>limits.string_bytes
-      or bytes>limits.peripheral_call_bytes then errors.raise('E_LIMIT','complete catalogue exceeds Data limits') end
+    bytes=bytes+#key+16
+    if bytes>limits.peripheral_call_bytes then errors.raise('E_LIMIT','complete catalogue exceeds Data limits') end
     spend(#key+1); result[count]=key
   end
   table.sort(result,function(a,b) spend(#a+#b+1); return a<b end)

@@ -309,14 +309,14 @@ function M.run()
       tab(f,2); local output=f.content.console.output; local text=output.text; local writes=output.text_writes; local scrolls=output.scrolls
       local follow=f.content.console.follow; follow.state=false
       editor.on_checked{player_index=a.index,element=follow,tick=tick}
-      for i=1,limits.console_entries+3 do runtime.log(rec,'[font=bad]'..i,tick) end
+      for i=1,700 do runtime.log(rec,'[font=bad]'..i,tick) end
       for _=1,3 do editor.refresh(a) end
       tab(f,1); tab(f,2)
       assert(output.text~=text and output.text_writes==writes+1 and output.scrolls==scrolls)
       local live_writes=output.text_writes; editor.refresh(a); assert(output.text_writes==live_writes)
       follow.state=true; editor.on_checked{player_index=a.index,element=follow,tick=tick}
       runtime.log(rec,'last bounded output',tick); editor.refresh(a)
-      assert(#rec.logs==limits.console_entries and output.tooltip[1]=='tc-editor.console-bounded' and output.scrolls>scrolls)
+      assert(#rec.logs>64 and rec.log_truncated and output.tooltip[1]=='tc-editor.console-bounded' and output.scrolls>scrolls)
       assert(c.source.text==exact and f.content.selected_tab_index==2)
     end)
     group('workspace-real-wire-color-inventory-powered-and-disconnected-rows',function()

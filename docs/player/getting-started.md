@@ -8,6 +8,8 @@ Crafting takes 2 seconds. No electricity is needed. Connect its Network body to 
 green Network. Ordinary opening shows identity/status. Queries are read-only guest
 calls, not a catalogue GUI. No item/fluid input is needed.
 
+**This build requires a new save.** The installation steps below identify the published version, not this development build.
+
 1. Back up the save and its mod configuration. Keep that backup outside the active
    save slot. Device removal or destruction is not a backup strategy.
 2. In Factorio's Mods screen, find **Tweaked Computers** (`tweaked-computers`) on
@@ -20,13 +22,13 @@ calls, not a catalogue GUI. No item/fluid input is needed.
    versions. Enable the mod. Restart Factorio. The ZIP's internal folder must match its
    numeric version. GitHub's automatic source archives are not installable mod ZIPs.
    Record the exact engine/mod versions when reporting a bug.
-4. Load a copy of the save first. Tested engine: **2.1.23**. Base alone works.
+4. Start a new save. Tested engine: **2.1.23**. Base alone works.
    Space Age is optional, not a required dependency. Expansion settings and quality
    names require their corresponding installed prototypes. This guide does not
    claim other Factorio 2.1 patches or arbitrary mod combinations are verified.
 
 Since 0.1.21, the mod runs trusted native Lua. It has different execution and migration rules from 0.1.20.
-Read [the upgrade warning](lifecycle.md#upgrading-to-trusted-native-lua) before you upgrade a save.
+Read [the upgrade warning](lifecycle.md#upgrading-to-trusted-native-lua) before you transfer source text.
 Since 0.1.20, the website and in-game Reference come from one public typed Lua library.
 
 Since 0.1.19, saved programs require function declarations only. Before you run legacy
@@ -111,8 +113,8 @@ Both native carriers keep their original GUI, circuits and mining result.
 Hidden radar radio links never grant discovery authority, and hearing sound never
 grants speaker control. The optional interplanetary radar has separate Space Age research.
 
-New built-ins reserve only top-level function declaration names, not ordinary
-locals/parameters or nested scratch fields. An older colliding
+In this build, built-in names are reserved for all top-level declarations.
+This restriction does not apply to body locals, parameters or nested fields. An older colliding
 active declaration faults at synchronized reconstruction while preserving exact
 source/state. Rename the declaration. Select Save. Then select Run. An older colliding
 Console root returns named `E_UNSUPPORTED` before effects and keeps its graph.

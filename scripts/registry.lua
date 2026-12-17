@@ -2,7 +2,7 @@
 local limits = require('scripts.runtime.limits')
 local errors = require('scripts.runtime.errors')
 local admission = require('scripts.runtime.admission')
-local M = {}
+local M = {recovery=settings.startup['tc-recovery-mode'].value}
 local cleanup = {} -- Ephemeral host hooks, registered during control parsing.
 local initializers = {}
 function M.register_initializer(name,fn)
@@ -106,23 +106,10 @@ function M.track_physical(rec)
     if binding and binding.id==rec.id and binding.role==role then binding.destruction_registration=script.register_on_object_destroyed(entity) end
   end
 end
+local unsupported='Unsupported Tweaked Computers save format. Start a new save. To restore your backup, use the matching mod version.'
 function M.initialize()
-  local root=storage.tweaked_computers
-  if root then
-    -- Unsupported or pre-0.1.24 roots remain inert and readable; never reset or migrate them.
-    if not M.supported(root) or not M.scheduling_supported(root) then return root end
-    -- Canonical saves can contain invalid children; the binding still knows their unit numbers.
-    for unit,binding in pairs(root.entities) do
-      local rec=M.record(binding.id)
-      if rec then
-        rec.bound_units=rec.bound_units or {}
-        rec.bound_units[unit]=true
-      end
-    end
-    initialize_services(root)
-    return root
-  end
-  root={schema_version=limits.storage_version,next_id=1,next_sequence=1,
+  assert(storage.tweaked_computers==nil,unsupported)
+  local root={schema_version=limits.storage_version,next_id=1,next_sequence=1,
     entities={},computers={},devices={},player_drafts={},order={},ledger=admission.new(),
     scheduler={cursor=1,last_tick=-1,work_version=1,ready={},ready_count=0,ready_head=nil,deadlines={},deadline_positions={}},
     tracking_version=1,retained_count=0,radar_destructions={}}
@@ -131,6 +118,10 @@ function M.initialize()
   return root
 end
 function M.get() return storage.tweaked_computers end
+function M.suspended()
+  local r=M.get()
+  return M.recovery or type(r)=='table' and r.recovery_failure~=nil
+end
 local monitor_observer
 function M.register_monitor_observer(fn)
   assert(type(fn)=='function' and not monitor_observer)
@@ -141,8 +132,53 @@ function M.monitor_changed(rec,topology)
   if monitor_observer then monitor_observer(M.get(),rec,topology) end
 end
 function M.supported(root)
-  return root and root.schema_version==limits.storage_version and root.tracking_version==1
+  return type(root)=='table' and root.schema_version==limits.storage_version and root.tracking_version==1
     and errors.integer(root.retained_count,0,9007199254740991) and type(root.radar_destructions)=='table'
+end
+-- Read-only on load, including a peer joining between ticks.
+function M.retained()
+  local root=M.get()
+  assert(type(root)=='table' and not getmetatable(root) and M.supported(root) and M.scheduling_supported(root)
+    and errors.integer(root.next_id,1,9007199254740991) and errors.integer(root.next_sequence,1,9007199254740991)
+    and type(root.entities)=='table' and type(root.computers)=='table' and type(root.devices)=='table'
+    and type(root.order)=='table' and type(root.player_drafts)=='table'
+    and (root.topology_interests==nil or type(root.topology_interests)=='table' and root.topology_interests.version==2)
+    and (root.monitors==nil or type(root.monitors)=='table' and root.monitors.notification_version==1)
+    and store.clocks_supported(root.scheduler.due_work)
+    and errors.integer(root.scheduler.last_tick,-1,9007199254740991)
+    and admission.valid(root.ledger) and (root.ledger.maintenance==nil or root.ledger.maintenance==root.scheduler),unsupported)
+  local count,ordered=0,{}
+  for index,id in pairs(root.order) do
+    local rec=M.record(id)
+    assert(errors.integer(index,1,#root.order) and type(rec)=='table' and rec.kind~='radar' and not ordered[id],unsupported)
+    ordered[id]=true
+  end
+  for _,records in ipairs({root.computers,root.devices}) do
+    for id,rec in pairs(records) do
+      assert(type(id)=='string' and type(rec)=='table' and rec.id==id and rec.schema_version==1
+        and type(rec.kind)=='string' and (rec.kind=='computer')==(records==root.computers)
+        and (ordered[id] or rec.kind=='radar') and type(rec.bound_units)=='table' and type(rec.children)=='table',unsupported)
+      for unit in pairs(rec.bound_units) do
+        local binding=root.entities[unit]
+        assert(type(binding)=='table' and binding.id==id,unsupported)
+      end
+      count=count+1
+    end
+  end
+  assert(count==root.retained_count,unsupported)
+  for unit,binding in pairs(root.entities) do
+    local rec=type(binding)=='table' and M.record(binding.id)
+    assert(rec and rec.bound_units[unit],unsupported)
+  end
+  return root
+end
+function M.reconfigure(event)
+  local change=event and event.mod_changes[script.mod_name]
+  assert(not change or change.old_version,unsupported)
+  local root=M.retained()
+  assert(root.ledger.tick<=game.tick,unsupported)
+  initialize_services(root)
+  return root
 end
 local function writable()
   local root=M.get()
@@ -189,8 +225,7 @@ function M.register(kind,body)
   track_destruction(root,rec)
   if kind=='computer' then
     rec.saved_source=''; rec.saved_revision=0; rec.run_generation=0; rec.status='stopped'
-    rec.state={}; rec.state_bytes=16; rec.state_entries=0; rec.state_sizes={}
-    rec.state_nodes=1; rec.state_node_sizes={}
+    rec.state={}; rec.state_bytes=16; rec.state_sizes={}
     rec.logs={}; rec.log_bytes=0; rec.queue={}; rec.queue_bytes=0
     rec.timers={}; rec.subscriptions={}
     root.computers[id]=rec
@@ -276,8 +311,8 @@ function M.remove(id,reason)
     local valid,problem=pcall(M.maintenance_clock,'physical')
     if not valid then root.scheduling_diagnostic=problem; return false end
   end
-  if rec.kind=='kv' then
-    local valid,problem=pcall(M.maintenance_clock,'kv')
+  if rec.kind=='kv' or rec.loss then
+    local valid,problem=pcall(M.maintenance_clock,rec.kind=='kv' and 'kv' or 'loss')
     if not valid then root.scheduling_diagnostic=problem; return false end
   end
   if not rec.native_carrier then
@@ -294,6 +329,7 @@ function M.remove(id,reason)
   M.ready_changed(rec); M.timer_remove(rec.id)
   if rec.kind~='radar' then M.maintenance_remove('physical',rec.id) end
   if rec.kind=='kv' then M.maintenance_remove('kv',rec.id) end
+  if rec.loss then M.maintenance_remove('loss',rec.id) end
   if not rec.native_carrier then M.maintenance_remove('art',rec.id) end
   unbind(root,rec)
   root.computers[id]=nil; root.devices[id]=nil

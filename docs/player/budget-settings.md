@@ -16,18 +16,30 @@ These settings limit host work, not ordinary Lua execution or temporary memory.
 Temporary Lua values can use all available memory. Stop cannot interrupt code that does not return control to the host.
 The former execution-work and guest-allocation settings are removed.
 
-Source validation, reconstruction, API calls, output, and Console graph encoding share host credits.
-Source work also uses the compilation allowance. Maintenance retains its separate reservation.
-Earlier spending can delay unstarted preparation until a later tick. The pending item keeps its order, and accepted preparation charges remain spent.
-Preparation that cannot fit fresh allowances fails. After execution starts, host-work refusal causes `E_BUDGET`, without replay of earlier effects.
+### When a callback can start
 
-Changes never reset spending. A budget increase adds only the difference.
-If the budget decreases below spent credits, the runtime refuses further charged operations
-until a later tick or another increase. Existing faulted programs still require
-Run to restart. Validate, Run validation and callback reconstruction share
-compilation credits. Higher budgets can reduce UPS. These are not speed or
-frame-rate controls. Source, persistent Data, Console graph, monitor, and other retained capacities remain unchanged.
-Data depth, `string_bytes`, and `table_entries` apply at their documented boundaries, not to ordinary temporary Lua values.
+The shared start threshold is the host setting minus the effective maintenance reservation.
+If maintenance already used more units in this tick, subtract that larger amount instead.
+Validation and preparation use shared units. Source work also uses the computer's compilation allowance.
+Idle programs need no dispatch slots. The mod does not limit the number of running programs.
+
+The scheduler delays preparation if earlier work leaves too few units. The item keeps its position.
+Accepted charges stay in the total. Preparation fails if it cannot fit a fresh allowance.
+
+After preparation, each callback or Console command gets the full host setting minus effective maintenance.
+This individual allowance includes API calls, output and Console value storage.
+This rule applies even if preparation used the last shared unit.
+The runtime also adds each accepted charge to the shared total.
+Thus, actual charges can exceed the threshold. The threshold is not a hard limit on total work per tick.
+When an invocation exhausts the shared allowance, no more invocations start in that tick.
+A settings change, reset or reload cannot reopen that tick.
+
+With the defaults, the start threshold is 4800000 units. A callback can start with 100 shared units left after preparation.
+If this callback uses 300 API units, the total is 4800200. Maintenance keeps its 200000 units.
+
+Individual exhaustion causes a fatal `E_BUDGET`. The refused operation has no effect.
+The runtime does not repeat completed operations. These settings cannot interrupt a Lua loop.
+Higher budgets can reduce UPS. They do not control the frame rate.
 
 ### Maintenance and shared headroom
 

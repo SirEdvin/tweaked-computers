@@ -12,8 +12,8 @@ Source: public `api/` declarations. [All public types and globals](../types.md).
 The host copies this host-owned event envelope for each delivery.
 Handlers run through the scheduler, never recursively from service or GUI calls.
 Ordinary load does not replay earlier effects.
-Queue overflow faults the affected saved run and clears its still-owned Logic outputs.
-Overflow is not a successful empty event.
+A full queue drops the new delivery, not the run. Maintenance shows counts by event and reason.
+The Console reports losses at intervals. The host does not retry lost events.
 
 ### computer_id
 

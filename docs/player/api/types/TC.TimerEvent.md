@@ -13,7 +13,7 @@ This event delivers a named timer.
 The scheduled_tick field gives the first due deadline.
 The tick field gives actual callback dispatch, which can be later.
 Recurring timers coalesce overdue intervals into one event.
-They advance to the first aligned deadline after admission.
+They advance to the next aligned deadline even if the queue drops the delivery.
 
 Equal deadlines retain timer creation order through reload.
 Cancellation removes pending deadlines and queued, undispatched timer events without replay.

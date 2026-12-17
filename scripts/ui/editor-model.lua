@@ -6,6 +6,11 @@ local limits=require('scripts.runtime.limits')
 local errors=require('scripts.runtime.errors')
 local shell=require('scripts.runtime.shell')
 local M={draft_slots=8}
+registry.register_initializer('editor-recovery',function(root)
+  if not registry.recovery then
+    for _,c in pairs(root.computers) do c.recovery_run=nil end
+  end
+end)
 local function bucket(index)
   local root=registry.get()
   if not registry.supported(root) then errors.raise('E_UNSUPPORTED','unsupported storage; drafts retained') end
@@ -97,7 +102,12 @@ function M.action(player,token,action,tick,arg)
     end
     local run,e=runtime.activate(rec.id,tick,d.base_revision)
     if not run then s.validation={kind='saved',revision=d.base_revision,diagnostic=e}; return nil,e end
-    s.validation=nil; s.reset=nil; return 'Saved source activated.'
+    s.validation=nil; s.reset=nil
+    if registry.recovery then
+      rec.recovery_run=run
+      return 'Revision accepted. Execution starts after a normal reload.'
+    end
+    return 'Saved source activated.'
   elseif action=='stop' then
     s.reset=nil
     if not runtime.stop(rec.id) then return nil,rec.diagnostic end

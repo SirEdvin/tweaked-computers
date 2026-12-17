@@ -17,24 +17,27 @@ function M.register_shell_lifecycle(fn) assert(not shell_lifecycle); shell_lifec
 -- Reviewed: these methods change no entity, wire, owner or run, so callback-local proofs stay valid.
 local stable={'getID','getLabel','setLabel','getTick','getLimits','getState','setState','deleteState','log',
   'on','off','after','every','cancelTimer'}
-local general={peripheral_attach=true,peripheral_detach=true,monitor_resize=true,monitor_touch=true,power_restored=true,modem_message=true}
+local general={peripheral_attach=true,peripheral_detach=true,monitor_resize=true,monitor_touch=true,modem_message=true}
 local MAX=9007199254740991
 local function root() local r=registry.get(); if not registry.supported(r) then errors.raise('E_UNSUPPORTED','unsupported storage; data retained') end; return r end
 local function arity(n,min,max) if n<min or n>(max or min) then errors.raise('E_ARGUMENT','unexpected argument count; use dot calls') end end
 local function count(t) local n=0; for _ in pairs(t) do n=n+1 end; return n end
 function M.context(rec,tick) return admission.context(root().ledger,rec.id,tick) end
+-- log_bytes counts text (including attribution); reserve tick and entry metadata separately.
+M.log_overhead=16
+local function fits(text,count) return text+count*M.log_overhead<=limits.console_bytes end
 function M.log_work(rec,bytes)
   local n=#rec.logs
-  return 4+((n>=limits.console_entries or rec.log_bytes+bytes>limits.console_bytes) and 3*n or 0)
+  return 4+((not fits(rec.log_bytes+bytes,n+1)) and 3*n or 0)
 end
--- Admit entries, then drop the oldest until both limits hold. Sequential appends keep
+-- Admit entries, then drop the oldest until the byte allowance holds. Sequential appends keep
 -- the longest fitting suffix too, so a batch yields the same Console. Every surviving
 -- entry is written once.
 local function append(rec,entries)
   local logs,n,m,bytes=rec.logs,#rec.logs,#entries,rec.log_bytes
   for i=1,m do bytes=bytes+#entries[i].text end
   local first=1
-  while n+m-first+1>limits.console_entries or bytes>limits.console_bytes do
+  while not fits(bytes,n+m-first+1) do
     bytes=bytes-#(first<=n and logs[first] or entries[first-n]).text; first=first+1
   end
   local kept=first<=n and n-first+1 or 0
@@ -52,7 +55,7 @@ end
 local pending=setmetatable({},{__mode='k'})
 function M.log(rec,text,tick,spend)
   if type(text)~='string' then errors.raise('E_ARGUMENT','log requires a string') end
-  if #text>limits.console_bytes then errors.raise('E_LIMIT','log entry too large') end
+  if not fits(#text,1) then errors.raise('E_LIMIT','log entry too large') end
   if spend then spend(M.log_work(rec,#text)) end
   if pending[rec] then pending[rec]() end -- Keep buffered program output ahead of this entry.
   append(rec,{{text=text,tick=tick}})
@@ -93,8 +96,7 @@ function M.reset_state(id)
   root()
   local rec=registry.computer(id)
   if rec.status=='running' then errors.raise('E_BUSY','stop the computer before resetting state') end
-  rec.state={}; rec.state_sizes={}; rec.state_bytes=16; rec.state_entries=0
-  rec.state_nodes=1; rec.state_node_sizes={}
+  rec.state={}; rec.state_sizes={}; rec.state_bytes=16
 end
 function M.save(id,source,expected_revision)
   root(); local rec=registry.computer(id)
@@ -110,12 +112,9 @@ function M.validate(id,tick)
   return compiler.compile(rec.saved_source,M.context(rec,tick))
 end
 function M.activate(id,tick,expected_revision)
-  local r=root(); local rec=registry.computer(id)
+  root(); local rec=registry.computer(id)
   if expected_revision~=nil and expected_revision~=rec.saved_revision then return nil,errors.new('E_BUSY','saved revision changed') end
   if rec.schema_version~=1 then return nil,errors.new('E_UNSUPPORTED','unsupported computer schema; data retained') end
-  local active=0
-  for _,other in pairs(r.computers) do if other.status=='running' then active=active+1 end end
-  if rec.status~='running' and active>=limits.active_computers then return nil,errors.new('E_CAPACITY','active computer capacity reached') end
   if not errors.integer(rec.run_generation,0,MAX-1) then return nil,errors.new('E_CAPACITY','run generation exhausted') end
   local plan,e=M.validate(id,tick)
   if not plan then rec.candidate_diagnostic=e; return nil,e end
@@ -136,39 +135,20 @@ function M.check_active(rec)
   if rec.schema_version~=1 or type(a)~='table' or getmetatable(a) or a.api_version~=1
     or a.compiler_version~=limits.compiler_version
     or a.storage_version~=limits.storage_version or type(a.source)~='string' or #a.source>limits.source_bytes
-    or not errors.integer(a.revision,1,MAX) or type(a.handlers)~='table' or getmetatable(a.handlers)
+    or not errors.integer(a.revision,1,MAX)
     or type(rec.run_id)~='string' or #rec.run_id==0 or #rec.run_id>128 then return false end
   for key in pairs(a) do if not active_fields[key] then return false end end
-  local n=0
-  for name,value in pairs(a.handlers) do
-    n=n+1
-    if n>limits.handler_names or type(name)~='string' or #name>limits.identifier_bytes
-      or not name:match('^[a-zA-Z_][a-zA-Z_0-9]*$') or value~=true then return false end
+  return M.valid_handlers(a.handlers,a.source)
+end
+function M.valid_handlers(handlers,source)
+  if type(handlers)~='table' or getmetatable(handlers) or not next(handlers) then return false end
+  local remaining=#source
+  for name,value in pairs(handlers) do
+    if type(name)~='string' or #name>remaining or value~=true or not name:match('^[a-zA-Z_][a-zA-Z_0-9]*$') then return false end
+    remaining=remaining-#name
   end
   return true
 end
-function M.migrate(r,tick)
-  tick=tick or game.tick
-  local ledger=r.ledger
-  if type(ledger)~='table' or not errors.integer(ledger.tick,-1,tick)
-    or ledger.maintenance~=nil and ledger.maintenance~=r.scheduler or not admission.upgrade(ledger) then
-    local diagnostic=errors.new('E_UNSUPPORTED','unsupported admission data; restore a supported save; source/queues/credits retained')
-    r.scheduling_diagnostic=diagnostic
-    for _,id in ipairs(r.order) do
-      local rec=r.computers[id]
-      if rec and rec.status=='running' then M.fault(rec,diagnostic,tick,true) end
-    end
-    return false
-  end
-  for _,id in ipairs(r.order) do
-    local rec=r.computers[id]
-    if rec and rec.status=='running' and not M.check_active(rec) then
-      M.fault(rec,errors.new('E_UNSUPPORTED','unsupported active source metadata; review and activate saved source; accepted data retained'),tick,true)
-    end
-  end
-  return true
-end
-registry.register_initializer('zz-native-runtime',M.migrate)
 local function handler(rec,name)
   if type(name)~='string' or not M.check_active(rec) or rec.active.handlers[name]~=true then errors.raise('E_ARGUMENT','declared handler name required') end
   return name
@@ -204,6 +184,7 @@ function M.unsubscribe(rec,id,spend)
   rec.subscriptions[id]=nil; return sub~=nil
 end
 function M.prepare_event(rec,name,payload,tick,spend,metadata)
+  if registry.suspended() and not (name=='start' and type(payload)=='table' and payload.name=='start') then return false,'suspended' end
   if rec.status~='running' then return false,'inactive' end
   handler(rec,name)
 
@@ -225,20 +206,60 @@ function M.prepare_event(rec,name,payload,tick,spend,metadata)
     end
   end
   if type(event)~='table' or type(event.name)~='string' then errors.raise('E_ARGUMENT','named event payload required') end
-  if stats.nodes+7>limits.data_nodes then errors.raise('E_LIMIT','event leaves no room for envelope metadata') end
   -- Host overrides all authoritative envelope fields, never trusts injected ones.
   event.tick=tick; event.computer_id=rec.id; event.run_id=rec.run_id
   local bytes=stats.bytes+128+#rec.id+#rec.run_id
   return {handler=name,event=event,bytes=bytes,timer_id=metadata and metadata.timer_id,circuit=circuit or nil}
 end
+-- Diagnostic history belongs to the physical computer, not the current run.
+local function increment(counts,name,reason)
+  local row=counts[name]
+  if not row then row={}; counts[name]=row end
+  local n=row[reason] or 0
+  if n<MAX then row[reason]=n+1 else row[reason..'_saturated']=true end
+end
+function M.lost(rec,name,reason,tick)
+  assert((general[name] or name=='timer' or name=='dashboard_click' or name=='signal_changed')
+    and (reason=='entries' or reason=='bytes'),'unsupported delivery loss')
+  local loss=rec.loss
+  if not loss then loss={totals={}}; rec.loss=loss end
+  if not loss.pending then
+    local due=loss.last and math.max(tick,loss.last+60) or tick
+    registry.maintenance_set('loss',rec.id,rec,math.min(MAX,due))
+    loss.pending={}
+  end
+  increment(loss.totals,name,reason); increment(loss.pending,name,reason)
+  return false,reason
+end
+function M.loss_text(counts,separator)
+  local rows={}
+  for name,row in pairs(counts) do
+    for _,reason in ipairs({'entries','bytes'}) do
+      if row[reason] then
+        local number=string.format('%d',row[reason])..(row[reason..'_saturated'] and '+ (saturated)' or '')
+        rows[#rows+1]=name..' ('..reason..'): '..number
+      end
+    end
+  end
+  table.sort(rows); return table.concat(rows,separator)
+end
+function M.warn_loss(item,tick,spend)
+  local rec=item.owner; local loss=rec.loss
+  if registry.get().computers[item.id]~=rec or not loss or not loss.pending then return end
+  if loss.last and tick-loss.last<60 then return 'pending' end
+  spend(512)
+  local text='Lost events: '..M.loss_text(loss.pending,'; ')
+  spend(#text)
+  if not pcall(M.log,rec,text,tick,spend) then return 'pending' end
+  loss.last=tick; loss.pending=nil
+end
 -- Immediate trusted publication of an owned, prepaid prepare_event result.
 function M.publish_event(rec,item,tick)
+  if registry.suspended() and item.event.name~='start' then return false,'suspended' end
   if rec.status~='running' or item.event.run_id~=rec.run_id then return false,'inactive' end
   local bytes=item.bytes
-  if #rec.queue>=limits.event_queue_entries or rec.queue_bytes+bytes>limits.event_queue_bytes then
-    M.fault(rec,errors.new('E_CAPACITY','event queue overflow; run stopped and owned outputs cleared'),tick)
-    return false,'overflow'
-  end
+  if #rec.queue>=limits.event_queue_entries then return M.lost(rec,item.event.name,'entries',tick) end
+  if rec.queue_bytes+bytes>limits.event_queue_bytes then return M.lost(rec,item.event.name,'bytes',tick) end
   item.event.sequence=registry.sequence()
   rec.queue[#rec.queue+1]=item
   rec.queue_bytes=rec.queue_bytes+bytes
@@ -251,9 +272,10 @@ function M.enqueue(rec,name,payload,tick,spend,metadata)
   return M.publish_event(rec,item,tick)
 end
 function M.emit(id,event_name,payload,tick,spend)
+  if registry.suspended() then return false end
   local rec=registry.computer(id)
   if not general[event_name] then errors.raise('E_ARGUMENT','unsupported general event') end
-  if rec.status~='running' or event_name=='power_restored' then return false end
+  if rec.status~='running' then return false end
   if spend then spend(#rec.queue+limits.subscriptions^2+limits.subscriptions+1) end
   local subscriptions={}
   for _,sub in pairs(rec.subscriptions) do if sub.event_name==event_name then subscriptions[#subscriptions+1]=sub end end
@@ -263,10 +285,11 @@ function M.emit(id,event_name,payload,tick,spend)
   local copied,stats=data.copy(payload or {},spend,limits.event_queue_bytes); copied.name=event_name
   -- Reserve every delivery before publication; deferral cannot deliver a prefix.
   if spend then spend(#subscriptions*(stats.bytes+stats.nodes*2+#event_name+32)) end
+  local complete=true
   for _,sub in ipairs(subscriptions) do
-    if not M.enqueue(rec,sub.handler,copied,tick,nil) then return false end
+    if not M.enqueue(rec,sub.handler,copied,tick,nil) then complete=false end
   end
-  return true
+  return complete
 end
 function M.register_services(name,fn)
   assert(type(name)=='string' and type(fn)=='function' and not providers[name],'invalid/duplicate host service provider')
@@ -286,8 +309,15 @@ function M.services(rec,tick,guard,execution,output_prefix)
   if guard.bind_output then
     -- Program output is buffered per callback and flushed once by the runtime;
     -- Console command output (output_prefix) keeps its immediate stepwise path.
-    local buffer,buffered_bytes,evicting,dropped
+    local buffer,buffered_bytes,evicting,dropped,offset
+    local function compact()
+      if offset==0 then return end
+      local kept={}
+      for i=offset+1,#buffer do kept[#kept+1]=buffer[i] end
+      buffer,offset=kept,0
+    end
     local function flush()
+      compact()
       local entries,lost=buffer,dropped; buffer,buffered_bytes,dropped={},0,false; pending[rec]=nil
       -- A dropped buffered entry did not fit with later ones, so no older entry survives either.
       if lost then
@@ -301,14 +331,14 @@ function M.services(rec,tick,guard,execution,output_prefix)
       local check,invalidate=principal.proof(rec,execution)
       guard.check_owner=check
       guard.invalidate_authority=invalidate
-      buffer,buffered_bytes,evicting,dropped={},0,false,false
+      buffer,buffered_bytes,evicting,dropped,offset={},0,false,false,0
     end
     if guard.on_bind then guard.on_bind(bind) else bind() end
     if output_prefix then
       guard.bind_output(function(text)
         guard.check(); guard.check_owner()
         local bytes=#text+#output_prefix
-        if bytes>limits.console_bytes then errors.raise('E_LIMIT','log entry too large') end
+        if not fits(bytes,1) then errors.raise('E_LIMIT','log entry too large') end
         guard.spend(M.log_work(rec,bytes))
         guard.spend(bytes+1)
         M.log(rec,output_prefix..text,frame.tick)
@@ -319,16 +349,16 @@ function M.services(rec,tick,guard,execution,output_prefix)
       buffered_entry=function(text,cost)
         guard.check(); guard.check_owner()
         if type(text)~='string' then errors.raise('E_ARGUMENT','log requires a string') end
-        if #text>limits.console_bytes then errors.raise('E_LIMIT','log entry too large') end
-        local overflow=not evicting and (#rec.logs+#buffer>=limits.console_entries
-          or rec.log_bytes+buffered_bytes+#text>limits.console_bytes)
+        if not fits(#text,1) then errors.raise('E_LIMIT','log entry too large') end
+        local overflow=not evicting and not fits(rec.log_bytes+buffered_bytes+#text,#rec.logs+#buffer+1)
         guard.spend(cost+4+(overflow and 3*#rec.logs or 0))
         if overflow then evicting=true end
         buffer[#buffer+1]={text=text,tick=frame.tick}; buffered_bytes=buffered_bytes+#text
-        -- Older buffered entries that cannot survive the flush need not be retained.
-        while #buffer>limits.console_entries or buffered_bytes>limits.console_bytes do
-          buffered_bytes=buffered_bytes-#buffer[1].text; table.remove(buffer,1); dropped=true
+        while not fits(buffered_bytes,#buffer-offset) do
+          offset=offset+1; dropped=true
+          buffered_bytes=buffered_bytes-#buffer[offset].text; buffer[offset]=false
         end
+        if offset*2>=#buffer then compact() end
         pending[rec]=flush
       end
       guard.bind_output(function(text) buffered_entry(text,#text+1) end,flush)
@@ -351,24 +381,23 @@ function M.services(rec,tick,guard,execution,output_prefix)
   method('getLimits',0,0,function() return (data.copy(limits,spend)) end)
   method('getState',1,1,function(key)
     data.key(key); spend(#key+1)
-    if rec.state[key]~=nil then return (data.copy(rec.state[key],spend)) end
+    if rec.state[key]~=nil then
+      local value=data.copy(rec.state[key],spend)
+      if type(value)=='table' then return guard.transfer_result(value) end
+      return value
+    end
     return nil
   end)
   method('setState',2,2,function(key,value)
     data.key(key); spend(#key+1)
-    local copied,stats=data.copy(value,spend)
-    local old=rec.state_sizes[key] or 0; local size=stats.bytes+#key+16
-    local entries=rec.state_entries+(rec.state[key]==nil and 1 or 0)
-    local nodes=rec.state_nodes-(rec.state_node_sizes[key] or 0)+stats.nodes
-    if entries>limits.state_entries or rec.state_bytes-old+size>limits.state_bytes or nodes>limits.data_nodes then errors.raise('E_CAPACITY','state capacity exceeded') end
-    rec.state[key]=copied; rec.state_sizes[key]=size; rec.state_entries=entries; rec.state_bytes=rec.state_bytes-old+size
-    rec.state_nodes=nodes; rec.state_node_sizes[key]=stats.nodes
+    local used=rec.state_bytes-(rec.state_sizes[key] or 0)
+    local copied,size=data.state_value(key,value,used,spend)
+    rec.state[key]=copied; rec.state_sizes[key]=size; rec.state_bytes=used+size
   end)
   method('deleteState',1,1,function(key)
     data.key(key); spend(#key+1)
     if rec.state[key]==nil then return false end
-    rec.state[key]=nil; rec.state_bytes=rec.state_bytes-rec.state_sizes[key]; rec.state_sizes[key]=nil; rec.state_entries=rec.state_entries-1
-    rec.state_nodes=rec.state_nodes-rec.state_node_sizes[key]; rec.state_node_sizes[key]=nil
+    rec.state[key]=nil; rec.state_bytes=rec.state_bytes-rec.state_sizes[key]; rec.state_sizes[key]=nil
     return true
   end)
   method('log',1,1,function(text)
@@ -392,7 +421,6 @@ function M.services(rec,tick,guard,execution,output_prefix)
     local copied,size
     if payload~=nil then
       copied,size=data.copy(payload,spend,limits.event_queue_bytes-512)
-      if size.nodes+10>limits.data_nodes then errors.raise('E_LIMIT','timer payload leaves no room for event metadata') end
     end
     local seq=registry.sequence(); local id=rec.run_id..'/timer-'..string.format('%.0f',seq)
     rec.timers[id]={id=id,handler=name,deadline=tick+delay,interval=recurring and delay or nil,payload=copied,payload_bytes=size and size.bytes or 0,sequence=seq}
@@ -412,6 +440,8 @@ function M.services(rec,tick,guard,execution,output_prefix)
     registry.ready_changed(rec); registry.timers_changed(rec)
     return exists
   end)
+  -- setState validates synchronously and takes its own copy before publication.
+  guard.borrow_input(api.setState)
   if guard.stable_service then for _,name in ipairs(stable) do guard.stable_service(api[name]) end end
   local map={computer=api,peripheral={}}
   local names={}; for name in pairs(providers) do names[#names+1]=name end; table.sort(names)

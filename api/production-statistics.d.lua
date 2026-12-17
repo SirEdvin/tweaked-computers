@@ -95,7 +95,7 @@
 ---This custom device needs no electricity.
 ---Every method checks exact identity, scope and explicit-color reachability again.
 ---Console captures never bypass those checks.
----Complete native inventories, with modded names and qualities, can still exceed generic Data or shared host-work limits.
+---Complete native inventories, with modded names and qualities, can still exceed generic Data or invocation work limits.
 ---There is no implied circuit-only transport exception, quota increase, partial-success record or credit renewal for retries.
 ---
 ---### Errors
@@ -136,7 +136,7 @@ function Statistics.getRates(kind, window) end
 ---Arbitrary unknown names cause failure, never invented zeros.
 ---Native item identity includes quality; other kinds use only the name.
 ---@param kind TC.StatisticsKind Required exact namespace.
----@param name string Nonempty exact installed item, fluid or entity name, or current pollution key. The string_bytes bound applies.
+---@param name string Nonempty exact installed item, fluid or entity name, or current pollution key. Call bytes apply.
 ---@param window TC.StatisticsWindow Required symbolic history precision.
 ---@param quality? string Item-only installed quality. Omission or nil means normal. Other kinds accept only omission or nil.
 ---@return TC.HistorySnapshot snapshot Exactly one complete 300-sample-per-side snapshot.

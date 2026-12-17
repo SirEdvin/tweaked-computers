@@ -29,49 +29,9 @@ Maximum total positional arguments in one KV command. Default: 128.
 integer
 ```
 
-### hash_bytes
-
-Maximum content accounting bytes in one live KV hash. Default: 8192.
-
-```text
-integer
-```
-
-### hash_fields
-
-Maximum distinct fields in one live KV hash. Default: 128.
-
-```text
-integer
-```
-
-### key_bytes
-
-Maximum bytes in a KV key or hash field. Empty strings and NUL are permitted. Default: 256.
-
-```text
-integer
-```
-
-### keys
-
-Maximum live keys per physical KV database. Default: 128.
-
-```text
-integer
-```
-
 ### peripheral_call_bytes
 
 Byte allowance for ordinary peripheral call transport and accounting. Default: 65536.
-
-```text
-integer
-```
-
-### peripheral_call_entries
-
-Entry allowance for ordinary peripheral call transport. Default: 4096.
 
 ```text
 integer
@@ -96,22 +56,6 @@ integer
 ### snapshot_bytes
 
 KV transfer and save snapshot allowance. This is separate from live content. Default: 65536.
-
-```text
-integer
-```
-
-### total_hash_fields
-
-Maximum distinct live hash fields in one physical KV database. Default: 256.
-
-```text
-integer
-```
-
-### value_bytes
-
-Maximum bytes in a KV string value. Values are never coerced. Default: 8192.
 
 ```text
 integer

@@ -24,26 +24,21 @@ local function active_copy(a)
   shape(a,{source=true,revision=true,api_version=true,compiler_version=true,storage_version=true,handlers=true},6)
   local result={source=text(a.source,limits.source_bytes),revision=integer(a.revision),
     api_version=integer(a.api_version),compiler_version=integer(a.compiler_version),storage_version=integer(a.storage_version),handlers={}}
-  if type(a.handlers)~='table' or getmetatable(a.handlers)~=nil then fail('plain retained handler inventory required') end
-  local n=0
-  for name,v in pairs(a.handlers) do
-    n=n+1; if n>limits.handler_names or type(name)~='string' or #name==0 or #name>limits.identifier_bytes or v~=true then fail('invalid retained handler inventory') end
+  if not runtime.valid_handlers(a.handlers,result.source) then fail('invalid retained handler inventory') end
+  for name in pairs(a.handlers) do
     result.handlers[name]=true
   end
   return result
 end
 local function state_copy(state)
   if type(state)~='table' or getmetatable(state)~=nil then fail('plain computer state map required') end
-  local out,sizes,node_sizes={}, {}, {}; local bytes,nodes,count=16,1,0
+  local out,sizes,bytes={},{},16
   for k,v in pairs(state) do
-    data.key(k); count=count+1
-    if count>limits.state_entries then errors.raise('E_CAPACITY','state entry capacity exceeded') end
-    local copy,stats=data.copy(v)
-    local size=stats.bytes+#k+16; bytes=bytes+size; nodes=nodes+stats.nodes
-    if bytes>limits.state_bytes or nodes>limits.data_nodes then errors.raise('E_CAPACITY','state aggregate capacity exceeded') end
-    out[k]=copy; sizes[k]=size; node_sizes[k]=stats.nodes
+    data.key(k)
+    out[k],sizes[k]=data.state_value(k,v,bytes)
+    bytes=bytes+sizes[k]
   end
-  return out,bytes,nodes,count,sizes,node_sizes
+  return out,bytes,sizes
 end
 function M.import_computer(s,settings_only)
   shape(s,{version=true,saved_source=true,saved_revision=true,active=true,state=true,label=true},6)
@@ -52,10 +47,10 @@ function M.import_computer(s,settings_only)
   if s.label~=nil then c.label=text(s.label,limits.identifier_bytes) end
   if not settings_only then
     c.active=active_copy(s.active)
-    c.state,c.state_bytes,c.state_nodes,c.state_entries,c.state_sizes,c.state_node_sizes=state_copy(s.state)
+    c.state,c.state_bytes,c.state_sizes=state_copy(s.state)
   elseif s.active~=nil or s.state~=nil then fail('blueprint/settings must not carry state or active execution') end
-  -- Content ceilings leave a separate fixed reservation for keys/headers/labels.
-  local bytes=#c.saved_source+(c.active and #c.active.source or 0)+(c.state_bytes or 16)+limits.state_entries*80+8192
+  -- State already includes keys. Handler names fit within the active source length.
+  local bytes=#c.saved_source+(c.active and 2*#c.active.source or 0)+(c.state_bytes or 16)+8192
   if bytes>M.computer_snapshot_bytes then errors.raise('E_CAPACITY','computer snapshot metadata reservation exceeded') end
   return c
 end
@@ -78,7 +73,7 @@ function M.restore_computer(rec,s,settings_only)
   rec.saved_source=c.saved_source; rec.saved_revision=settings_only and rec.saved_revision+1 or c.saved_revision
   rec.label=c.label; rec.active=c.active
   if not settings_only then
-    for _,k in ipairs({'state','state_bytes','state_nodes','state_entries','state_sizes','state_node_sizes'}) do rec[k]=c[k] end
+    for _,k in ipairs({'state','state_bytes','state_sizes'}) do rec[k]=c[k] end
   end
   rec.run_id=nil; rec.diagnostic=nil; rec.candidate_diagnostic=nil
   rec.network_views=nil; rec.network_job=nil; rec.needs_input_resync=nil
@@ -173,16 +168,7 @@ function M.apply_settings(rec,s)
 end
 function M.initialize_existing()
   local root=registry.get(); if not root then return end
-  if not registry.supported(root) then
-    -- Fixed cleanup only. Unknown data stays untouched, no source execution.
-    local n=0
-    for _,rec in pairs(root.computers or {}) do n=n+1; if n>limits.registry_entries then break end
-      registry.cleanup(rec,rec.run_id,'unsupported_storage'); rec.status='faulted'; rec.powered=false
-      registry.art_changed(rec)
-      if rec.body and rec.body.valid then rec.body.minable_flag=false end
-    end
-    return
-  end
+  if not registry.supported(root) then return end
   for _,id in ipairs(root.order) do
     local rec=registry.record(id)
     if rec and rec.kind=='computer' and rec.body.valid then M.initialize_computer(rec)

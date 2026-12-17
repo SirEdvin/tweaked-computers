@@ -11,9 +11,9 @@ Source: public `api/` declarations. [All public types and globals](types.md).
 
 These approved helpers operate on immutable byte strings, not Unicode.
 Temporary inputs and outputs have no mod byte, allocation, or work ceiling.
-Native errors and coercions apply except for documented safe-format and literal-find rules.
+Native errors and conversions apply except for safe formatting and protected objects.
 String indexing exposes only this approved surface, never hidden host string members.
-Use dot calls: string.sub(s,...) instead of the forbidden string-method syntax.
+Use string.sub(s,...) or s:sub(...). Both forms use the same helpers.
 
 ### byte
 
@@ -62,63 +62,62 @@ Constructed byte string including any NUL values.
 
 ### find
 
-This helper searches only for literal text. The plain argument must be explicitly true.
-The helper supports no Lua patterns or captures.
-A match returns first,last (inclusive). No match returns exactly one nil.
-
-The helper uses native index conversion. Omitted or nil init means 1.
-A negative init counts from the end.
+Search with a Lua pattern or a literal string. Native pattern errors apply.
+A negative start counts from the end. Position captures return numbers.
 
 ```text
-find(s: TC.StringInput, needle: TC.StringInput, init: TC.Numeric|nil, plain: true) -> first: integer, last: integer
+find(s: TC.StringInput, needle: TC.StringInput, init?: TC.Numeric, plain?: boolean) -> first: integer, last: integer, ...: string|integer
 ```
 
 ### Parameters
 
 s: TC.StringInput
-Haystack bytes or a native-coercible number.
+Source bytes or a convertible number.
 
 needle: TC.StringInput
-Literal search bytes or a native-coercible number. Empty strings are permitted.
+Lua pattern or literal search bytes.
 
-init: TC.Numeric|nil
-Third position. Explicit nil selects the default 1.
+init (optional): TC.Numeric
+Start position. The default is 1.
 
-plain: true
-Required fourth position. The helper refuses any other value.
+plain (optional): boolean
+True selects literal search without captures. The default is false.
 
 ### Returns
 
 first: integer
-One-based first matching byte when found.
+First matching byte on success.
 
 last: integer
-Inclusive final matching byte. An empty match can precede first.
+Inclusive final matching byte. An empty match ends before first.
+
+... (zero or more positions): string|integer
+Captures in order, or no additional results without captures.
 
 ```text
-find(s: TC.StringInput, needle: TC.StringInput, init: TC.Numeric|nil, plain: true) -> absent: nil
+find(s: TC.StringInput, needle: TC.StringInput, init?: TC.Numeric, plain?: boolean) -> absent: nil
 ```
 
-No match returns exactly one nil (absent), not two nil values.
+No match returns exactly one nil (absent).
 
 ### Parameters
 
 s: TC.StringInput
-Haystack bytes or a native-coercible number.
+Source bytes or a convertible number.
 
 needle: TC.StringInput
-Literal search bytes or a native-coercible number. Empty strings are permitted.
+Lua pattern or literal search bytes.
 
-init: TC.Numeric|nil
-Third position. Explicit nil selects the default 1.
+init (optional): TC.Numeric
+Start position. The default is 1.
 
-plain: true
-Required fourth position. The helper refuses any other value.
+plain (optional): boolean
+True selects literal search without captures. The default is false.
 
 ### Returns
 
 absent: nil
-No match returns exactly one nil (absent), not two nil values.
+No match returns exactly one nil (absent).
 
 ### format
 
@@ -146,6 +145,61 @@ Conversion operands. Each conversion validates its domain.
 
 text: string
 Complete formatted bytes, never a successful truncated prefix.
+
+### gmatch
+
+Get a temporary iterator over successive Lua pattern matches. A leading ^ does not anchor this iterator.
+Each step returns the captures or the whole match without captures. The last step returns no values.
+
+```text
+gmatch(s: TC.StringInput, pattern: TC.StringInput) -> iterator: fun(): ...: string|integer
+```
+
+### Parameters
+
+s: TC.StringInput
+Source bytes or a convertible number.
+
+pattern: TC.StringInput
+Lua pattern. Position captures return integers.
+
+### Returns
+
+iterator: fun(): ...: string|integer
+One iterator for this invocation. You cannot save it.
+
+### gsub
+
+Replace pattern matches. A function receives all captures or the whole match without captures.
+A table uses the first capture or the whole match as its key.
+A nil or false result keeps the original text. Other results must be strings or numbers.
+Errors do not reverse previous effects. Stop and fatal host refusal still apply.
+
+```text
+gsub(s: TC.StringInput, pattern: TC.StringInput, replacement: TC.StringInput|TC.GuestTable|TC.Callable, n?: TC.Numeric) -> result: string, count: integer
+```
+
+### Parameters
+
+s: TC.StringInput
+Source bytes or a convertible number.
+
+pattern: TC.StringInput
+Lua pattern. Native pattern errors apply.
+
+replacement: TC.StringInput|TC.GuestTable|TC.Callable
+Replacement text with native percent substitutions, a guest lookup table or a function.
+
+n (optional): TC.Numeric
+Maximum matches to process. Omission selects all matches.
+
+### Returns
+
+result: string
+Complete output bytes.
+
+count: integer
+Number of matches processed, including unchanged matches.
 
 ### len
 
@@ -182,6 +236,30 @@ Source bytes or native-coercible number.
 
 text: string
 Independent lowercase string value.
+
+### match
+
+Find the first match of a Lua pattern. Invalid patterns can raise an error.
+
+```text
+match(s: TC.StringInput, pattern: TC.StringInput, init?: TC.Numeric) -> ...: string|integer|nil
+```
+
+### Parameters
+
+s: TC.StringInput
+Source bytes or a convertible number.
+
+pattern: TC.StringInput
+Lua pattern with optional captures.
+
+init (optional): TC.Numeric
+Initial byte index, normally 1. Negative indices count from the end.
+
+### Returns
+
+... (zero or more positions): string|integer|nil
+Ordered captures, the whole match without captures, or exactly one nil for no match.
 
 ### rep
 
@@ -276,9 +354,9 @@ Independent uppercase string value.
 
 These approved helpers operate on immutable byte strings, not Unicode.
 Temporary inputs and outputs have no mod byte, allocation, or work ceiling.
-Native errors and coercions apply except for documented safe-format and literal-find rules.
+Native errors and conversions apply except for safe formatting and protected objects.
 String indexing exposes only this approved surface, never hidden host string members.
-Use dot calls: string.sub(s,...) instead of the forbidden string-method syntax.
+Use string.sub(s,...) or s:sub(...). Both forms use the same helpers.
 
 ```text
 TC.StringLibrary
@@ -286,6 +364,8 @@ TC.StringLibrary
 
 ## Referenced types
 
+- [TC.Callable](types/TC.Callable.md#symbol-TC.Callable)
+- [TC.GuestTable](types/TC.GuestTable.md#symbol-TC.GuestTable)
 - [TC.GuestValue](types/TC.GuestValue.md#symbol-TC.GuestValue)
 - [TC.Numeric](types/TC.Numeric.md#symbol-TC.Numeric)
 - [TC.StringInput](types/TC.StringInput.md#symbol-TC.StringInput)

@@ -84,8 +84,8 @@ local cases={
     refused('E_ARGUMENT',s.getLimits,nil)
     assert(refused('E_RANGE',s.getItem,'IRON-PLATE').field=='name')
     refused('E_RANGE',s.getFluid,'iron-plate'); refused('E_RANGE',s.getItem,'water')
-    local l=s.getLimits(); assert(l.table_entries==1024 and not l.catalogue_entries)
-    l.table_entries=1; assert(s.getLimits().table_entries==1024)
+    local l=s.getLimits(); assert(not l.table_entries and l.peripheral_call_bytes==65536 and not l.catalogue_entries)
+    l.peripheral_call_bytes=1; assert(s.getLimits().peripheral_call_bytes==65536)
   ]]},
   {'namespace-native-item-fluid-fields-and-isolation',[[
     local a=s.getItem('tc-fp-overlap'); local b=s.getFluid('tc-fp-overlap')
@@ -212,8 +212,11 @@ function M.on_tick(event)
     local case=cases[x.case]
     if case then
       if x.large and x.case==4 then
-        guest(c,prefix..[[refused('E_LIMIT',s.listItems); refused('E_LIMIT',s.listFluids); assert(s.getItem('iron-plate').stack_size>0 and s.getFluid('water').fuel_value==0)]])
-        log('TC_FACT native-large-both-catalogues-complete-refusal-and-independent-lookups')
+        guest(c,prefix..[[refused('E_LIMIT',s.listItems); local fluids=s.listFluids(); assert(#fluids>1024)
+          computer.setState('fluids',fluids); fluids[1]='changed'
+          assert(s.getItem('iron-plate').stack_size>0 and s.getFluid('water').fuel_value==0)]])
+        native_names(c.state.fluids,'fluid')
+        log('TC_FACT wide-fluid-catalogue-complete-items-refused-independent-lookups')
       else guest(c,prefix..case[2]); log('TC_FACT '..case[1]) end
       x.case=x.case+1
       if case[1]=='namespace-native-item-fluid-fields-and-isolation' then native_fields(c.state.item,'item'); native_fields(c.state.fluid,'fluid') end
@@ -238,7 +241,7 @@ function M.on_tick(event)
     assert(peripheral.inventory(c,'red',nop)[x.relay] and peripheral.inventory(c,'green',nop)[s.id])
     assert(not peripheral.inventory(c,'red',nop)[x.mixed],'mixed colors granted authority')
     s.powered=false
-    guest(c,prefix..[[assert(s.getLimits().table_entries==1024); assert(s.getItem('iron-plate').name=='iron-plate'); ]]..
+    guest(c,prefix..[[assert(s.getLimits().peripheral_call_bytes==65536); assert(s.getItem('iron-plate').name=='iron-plate'); ]]..
       (x.large and [[refused('E_LIMIT',s.listItems)]] or [[assert(#s.listItems()>0)]]))
     assert(peripheral.inventory(c,'red',nop)[x.relay],'unpowered relay lost discovery')
     s.powered=true

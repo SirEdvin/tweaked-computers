@@ -9,7 +9,8 @@ local layout=require('scripts.ui.editor-layout')
 local scheduler=require('scripts.scheduler')
 local console_shell=require('scripts.runtime.shell')
 local M={frame_name='tc_program_editor'}
-local ui_version=5
+local runtime=require('scripts.runtime.computer')
+local ui_version=7
 local inspector -- Fixed parsing-time callback; never persisted or exposed to guests.
 function M.register_inspector(fn) assert(type(fn)=='function' and not inspector); inspector=fn end
 local tabs={'editor','console','peripherals','reference','maintenance'}
@@ -97,6 +98,8 @@ local function refresh_console(c,s,rec)
     or (rec.diagnostic and rec.diagnostic.line~=nil) or false,'Select a diagnostic location explicitly. Active source must match the draft.')
 end
 local function refresh_maintenance(c,s,b,rec)
+  c.loss.visible=rec.loss~=nil
+  if rec.loss then c.loss.caption={'tc-editor.loss',runtime.loss_text(rec.loss.totals,'\n')} end
   c.review_panel.visible=s.review~=nil
   if s.review then
     c.review_panel.caption_label.caption='Current saved source — read before resolving'
@@ -230,7 +233,21 @@ function M.refresh(player,message,tick)
   if not ok then f.title.status.caption='Unavailable'; f.title.status.tooltip=diagnostic(rec); return end
   local c=content(f,'editor'); local dirty=d.source~=d.base_source; local conflict=d.base_revision~=rec.saved_revision
   local status=rec.status..(lifecycle.available(rec) and '' or ' / physically unavailable')
-  f.title.status.caption=status
+  local suspended=registry.suspended()
+  local failure=registry.get().recovery_failure
+  local resize=f.interlock.visible~=suspended
+  f.title.heading.caption=tr(registry.recovery and 'recovery-mode' or 'title')
+  f.interlock.visible=suspended
+  if suspended then
+    f.interlock.caption=failure and {'tc-editor.cleanup-failed',failure[1]} or tr('recovery-resume')
+    f.interlock.tooltip=tr('recovery-help')
+  end
+  if resize then M.resize(player) end
+  local prompt=content(f,'console').prompt
+  enable(prompt.command,not suspended,tr(suspended and 'recovery-disabled' or 'shell-help'))
+  enable(prompt.execute,not suspended,tr(suspended and 'recovery-disabled' or 'shell-help'))
+  f.title.status.caption=suspended and rec.status=='running'
+    and tr(rec.recovery_run==rec.run_id and 'recovery-pending' or 'recovery-suspended') or status
   c.status.caption=dirty and 'Unsaved' or 'Saved'
   c.status.tooltip=rec.id..' | '..status..(conflict and ' | conflict: review the current saved source' or '')
   local validation=s.validation and (s.validation.diagnostic and diagnostic(s.validation.diagnostic) or 'Draft valid.')
@@ -246,7 +263,7 @@ function M.refresh(player,message,tick)
   enable(c.actions.save,not conflict,'Review the current saved revision and Rebase or Reload before saving.')
   enable(c.actions.stop,rec.status~='stopped' or rec.shell~=nil,'Stop also clears the shell session; source and application state are retained.')
   c.message.template.visible=d.source=='' and not s.focus and not conflict
-  local size=layout.measure(player.display_resolution,player.display_scale,s.focus)
+  local size=layout.measure(player.display_resolution,player.display_scale,s.focus,suspended)
   local source_height=size.source_height
   if c.source.style.minimal_height~=source_height then c.source.style.height=source_height end
   f.content.console_tab.caption=rec.diagnostic and tr('console-error') or tr('console')
@@ -298,7 +315,9 @@ function M.open(player,id)
   end
   s.tab=1; s.follow=true; s.wire='red'; s.category=1; s.search=''; s.topic=1
   s.peripheral=nil; s.peripheral_wire=nil
-  local f=shell(player,s,tr('title')); local pane=f.add{type='tabbed-pane',name='content',style='tc_editor_tabs'}
+  local f=shell(player,s,tr('title'))
+  label(f,'interlock','').visible=false
+  local pane=f.add{type='tabbed-pane',name='content',style='tc_editor_tabs'}
   for _,name in ipairs(tabs) do
     local tab=pane.add{type='tab',name=name..'_tab',caption=tr(name),style='tc_editor_tab'}
     local c
@@ -342,6 +361,7 @@ function M.open(player,id)
   c.add{type='scroll-pane',name='reference_text',horizontal_scroll_policy='never',vertical_scroll_policy='auto'}
   refresh_reference(c,s)
   c=content(f,'maintenance')
+  label(c,'loss','')
 
   tools=flow(c,'review_actions','horizontal'); button(tools,'review',tr('review-current')); button(tools,'review-active',tr('review-active'))
   local review=review_panel(c,'review_panel','rebase',tr('rebase'))
@@ -411,6 +431,7 @@ function M.on_text(event)
   s.message=nil; M.refresh(player)
 end
 local function submit_shell(player,f,s,tick)
+  if registry.suspended() then return end
   local ok,result=pcall(model.shell_submit,player,s.token,tick)
   local c=content(f,'console')
   if ok then
@@ -575,7 +596,7 @@ function M.resize(player)
   local f=player and frame(player); local s=player and model.session(player.index)
   if not f or not f.valid or not s then return end
   if f.tags.ui_version~=ui_version or f.tags.shell_version~=1 then M.refresh(player); return end
-  local size=layout.measure(player.display_resolution,player.display_scale,s.focus)
+  local size=layout.measure(player.display_resolution,player.display_scale,s.focus,s.mode~='recovery' and registry.suspended())
   f.style.width=size.width; f.style.height=size.height
   f.title.style.width=size.width-24; f.title.toggle_focus.caption=s.focus and tr('exit-focus') or tr('focus')
   if not f.location then
@@ -584,7 +605,8 @@ function M.resize(player)
   end
   f.location=layout.clamp(f.location,player.display_resolution,player.display_scale,size)
   local root=s.mode=='recovery' and f.recovery_content or f.content
-  root.style.width=size.width-24; root.style.height=size.height-56
+  root.style.width=size.width-24; root.style.height=size.height-56-size.notice
+  if f.interlock then f.interlock.style.maximal_width=size.width-32 end
   local function fit(parent)
     for _,child in pairs(parent.children) do
       if child.type=='label' then child.style.maximal_width=size.content_width end
@@ -618,7 +640,8 @@ local function refresh_viewer(index,s,tick,spend)
   local player=game.get_player(index); local f=player and frame(player)
   if not player or not player.valid or not player.connected or not f or not f.valid
     or f.visible==false or f.enabled==false or player.opened~=f then model.close(index,s.token); return end
-  spend(limits.console_bytes+limits.console_entries*64+1); M.refresh(player,nil,tick)
+  local rec=s.id and registry.record(s.id)
+  spend(limits.console_bytes+(rec and rec.logs and #rec.logs or 0)*64+1); M.refresh(player,nil,tick)
   return model.session(index)==s
 end
 function M.tick(tick,spend)

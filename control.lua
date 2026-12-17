@@ -62,8 +62,9 @@ local deconstruct_filters={
 local function register_filtered(events,handler,filters)
   for _,id in ipairs(events) do script.on_event(id,handler,filters) end
 end
-local function initialize_all()
-  registry.initialize(); lifecycle.unlocks(); kv.initialize_existing(); snapshots.initialize_existing()
+local function initialize_all(event)
+  if event then registry.reconfigure(event) else registry.initialize() end
+  lifecycle.unlocks(); kv.initialize_existing(); snapshots.initialize_existing()
 end
 
 register_filtered({defines.events.on_built_entity,defines.events.on_robot_built_entity,
@@ -97,7 +98,8 @@ script.on_event({defines.events.on_player_left_game,defines.events.on_player_die
 script.on_event({defines.events.on_player_display_resolution_changed,
   defines.events.on_player_display_scale_changed},function(event) editor.on_size(event); inspector.on_size(event); dashboard_ui.on_size(event) end)
 script.on_event(defines.events.on_force_created,function(event) dashboard_charts.hide_from_force(event.force) end)
-script.on_init(initialize_all)
+script.on_init(function() initialize_all() end)
+script.on_load(registry.retained)
 script.on_configuration_changed(initialize_all)
 script.on_event(defines.events.on_player_setup_blueprint,blueprints.on_setup)
 script.on_event(defines.events.on_entity_settings_pasted,blueprints.on_pasted)
@@ -107,7 +109,6 @@ script.on_event(defines.events.on_object_destroyed,function(event) lifecycle.on_
 local configurator = require('scripts.services.configurator')
 script.on_event(defines.events.on_player_rotated_entity,lifecycle.on_rotated)
 script.on_event(defines.events.on_tick,function(event) scheduler.tick(event.tick) end)
--- on_load deliberately has no handler: it executes no source and changes no state.
 
 -- Opt-in dev/test harness: one mod owns native entity events.
 if script.active_mods['tc-smoke'] and settings.startup['tc-smoke-production-fixture'] then
@@ -129,7 +130,7 @@ if script.active_mods['tc-smoke'] and settings.startup['tc-smoke-production-fixt
     'tests.production_statistics_engine','tests.production_statistics_large_engine',
     'tests.production_statistics_timing_engine','tests.radar_client_engine','tests.radar_engine',
     'tests.recipe_searcher_client_engine','tests.recipe_searcher_engine','tests.redesign_engine',
-    'tests.reference_tutorials_engine','tests.runtime_budget_engine','tests.scheduling_engine',
+    'tests.recovery_engine','tests.reference_tutorials_engine','tests.runtime_budget_engine','tests.scheduling_engine',
     'tests.scheduling_idle_engine','tests.shell_client_engine','tests.shell_cold',
     'tests.speaker_client_engine','tests.speaker_competition_engine','tests.speaker_engine',
     'tests.ui_live_client_engine',
@@ -138,9 +139,9 @@ if script.active_mods['tc-smoke'] and settings.startup['tc-smoke-production-fixt
   assert(allowed[name],'unknown production-context fixture')
   local test=require(name) -- control parsing only; never a guest source loader
   script.on_init(function() initialize_all(); test.run(); log('TC_SMOKE_OK') end)
-  script.on_load(test.on_load)
+  script.on_load(function() registry.retained(); if test.on_load then test.on_load() end end)
   script.on_event(defines.events.on_tick,test.on_tick)
-  script.on_configuration_changed(function() initialize_all(); test.on_configuration_changed() end)
+  script.on_configuration_changed(function(event) initialize_all(event); test.on_configuration_changed() end)
   if test.on_player_joined then
     script.on_event({defines.events.on_player_created,defines.events.on_player_joined_game},test.on_player_joined)
   end

@@ -85,15 +85,6 @@ registry.register_initializer('monitor-recipients',function(r)
       end
     end
   end
-  local s=r.monitors
-  if s and s.version==1 and s.notification_version==nil then
-    s.resize_order={}
-    for i,id in ipairs(s.order) do
-      s.groups[id].notification_index=i
-      if s.resizes[id] then s.resize_order[#s.resize_order+1]=id end
-    end
-    s.notification_version=1
-  end
 end)
 function M.resolve(tile)
   local state=root()
@@ -246,6 +237,7 @@ local function resize_payload(g,w,h,reason)
   return {peripheral=g.id,old_width=w,old_height=h,width=width,height=height,reason=reason,mode=g.model.mode or 'terminal'}
 end
 local function queue_resize(g,w,h,reason,receivers)
+  if registry.suspended() then return end
   local state=root(); local pending=state.resizes[g.id]
   if pending then
     pending.payload.width,pending.payload.height=display_size(g); pending.payload.reason=reason
@@ -454,6 +446,7 @@ peripheral.register_revocation('monitor-sync',function(c,name,wire,reason,execut
 end)
 -- One computer/subscription delivery regardless of paths, tiles or colors.
 function M.deliver(job,g,computer,tick,spend,player)
+  if registry.suspended() then return false end
   local name=job.payload.name or 'monitor_resize'; local interested=false
   if computer.status~='running' or not lifecycle.available(computer) then return true end
   for _,sub in pairs(computer.subscriptions) do if sub.event_name==name then interested=true; break end end
@@ -489,10 +482,11 @@ function M.deliver(job,g,computer,tick,spend,player)
       end
     end
     if #staged>0 then
-      if computer.queue_bytes+difference>limits.event_queue_bytes then
-        runtime.fault(computer,errors.new('E_CAPACITY','resize queue overflow; run stopped'),tick); return true
-      end
       spend(#staged*4+1)
+      if computer.queue_bytes+difference>limits.event_queue_bytes then
+        for _=1,#staged do runtime.lost(computer,name,'bytes',tick) end
+        return true
+      end
       for _,entry in ipairs(staged) do entry.item.event=entry.event; entry.item.bytes=entry.bytes end
       computer.queue_bytes=computer.queue_bytes+difference; return true
     end
@@ -501,6 +495,7 @@ function M.deliver(job,g,computer,tick,spend,player)
   return true
 end
 function M.notifications(tick,spend)
+  if registry.suspended() then return end
   local state=root(); if not state or state.version~=1 or not notification_supported(state) then return end
   if #state.touches==0 and #state.resize_order==0 then return end
   spend((#state.touches+#state.resize_order)*4+1)
@@ -536,6 +531,7 @@ function M.notifications(tick,spend)
   state.resize_order=pending
 end
 function M.activate_for_player(event,player)
+  if registry.suspended() then return false end
   if event.input_name~='tc-interact' or event.in_gui or event.element then return false end
   if not player or not player.valid or player.opened or player.cursor_ghost then return false end
   local cursor=player.cursor_stack

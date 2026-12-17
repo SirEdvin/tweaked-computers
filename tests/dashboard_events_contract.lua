@@ -51,22 +51,18 @@ function M.tick(c,second,third,panel,guest,tick)
       assert(registry.remove(adopted.id,'fixture-native-adoption')); native.destroy()
       guest(third,[[peripheral.find('dashboard','green').subscribe('clicked')]])
       assert(registry.get().topology_interests.computers[third.id])
-      local prior=registry.get().topology_interests; local order={}
-      for _,item in ipairs(prior.order) do if item.owner.computer~=third then order[#order+1]=item end end
-      prior.order=order; prior.computers[third.id]=nil; prior.cursor=1; prior.version=1
+      local prior=registry.get().topology_interests; local order=prior.order
       local owner=prior.computers[c.id]; local views=c.network_views; local ledger=registry.get().ledger
       local credits,sequence=ledger.total,registry.get().next_sequence
-      registry.initialize()
-      assert(registry.get().topology_interests==prior and prior.order==order and prior.version==2 and prior.computers[third.id],
-        'version-one index migration omitted dashboard-only demand or replaced retained membership')
+      prior.version=1
+      assert(not pcall(registry.reconfigure) and prior.version==1 and prior.order==order)
+      prior.order=false
+      assert(not pcall(registry.reconfigure) and prior.version==1 and prior.order==false)
+      prior.version=2; prior.order=order
+      registry.reconfigure()
+      assert(registry.get().topology_interests==prior and prior.order==order and prior.computers[third.id])
       assert(prior.computers[c.id]==owner and c.network_views==views and registry.get().ledger==ledger
-        and ledger.total==credits and registry.get().next_sequence==sequence,'index migration changed accepted state/credits')
-      local diagnostic=registry.get().scheduling_diagnostic
-      prior.version=1; prior.order=false
-      local initialized,result=pcall(registry.initialize)
-      assert(initialized and result==registry.get() and prior.version==1 and prior.order==false
-        and registry.get().scheduling_diagnostic.code=='E_UNSUPPORTED','malformed legacy index crashed or was rewritten during migration')
-      prior.version=2; prior.order=order; registry.get().scheduling_diagnostic=diagnostic
+        and ledger.total==credits and registry.get().next_sequence==sequence,'configuration changed accepted state/credits')
       lifecycle.connector(third,'network','green').disconnect_all()
       peripheral.reconcile_one(third,'green',tick,function() end)
       assert(next(third.subscriptions)==nil and not registry.get().topology_interests.computers[third.id],
@@ -179,7 +175,8 @@ function M.tick(c,second,third,panel,guest,tick)
     elseif s.phase=='overflow' then
       for i=1,limits.event_queue_entries do assert(runtime.enqueue(c,'clicked',{name='fixture'},tick,function() end)) end
       assert(activate())
-      assert(c.status=='faulted' and c.diagnostic.code=='E_CAPACITY' and #c.queue==0 and next(c.subscriptions)==nil)
+      assert(c.status=='running' and c.loss.totals.dashboard_click.entries>=1 and #c.queue==limits.event_queue_entries and next(c.subscriptions))
+      c.queue={}; c.queue_bytes=0; registry.ready_changed(c)
       assert(#second.queue==1 and second.status=='running','one full queue blocked another subscriber')
       s.phase='finish'
     elseif s.phase=='finish' then

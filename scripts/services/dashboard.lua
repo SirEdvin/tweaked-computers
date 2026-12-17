@@ -68,6 +68,7 @@ local function authorized(c,r,sub,spend)
   return target==r
 end
 function M.click(r,slot,id,player_index,token,tick)
+  if registry.suspended() then return false end
   local tab=model.current(r).tabs[model.slot(slot)]; local button=model.widget(tab,id,'button')
   if not button.enabled or not player_authorized or not player_authorized(player_index,r,token,slot) then return false end
   local root=registry.get(); local spend=scheduler.maintenance(root,tick)
@@ -91,8 +92,7 @@ function M.click(r,slot,id,player_index,token,tick)
           subscription_id=sub.id,tab=slot,button=id,player_index=player_index},tick,spend)
         if item then
           item.dashboard={layout=tab.generation,token=token,unit=r.body.unit_number}
-          -- Overflow may retire a run and its existing outputs/subscriptions.
-          spend(limits.registry_entries*4+limits.subscriptions*2+#c.queue*2+128)
+          spend(256) -- Include the first loss deadline if the inbox is full.
           items[#items+1]={c=c,item=item}
         end
       end

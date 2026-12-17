@@ -56,6 +56,10 @@ allowance does not erase accepted content. Reads, removal and non-growing change
 remain available. The separate existing Data/call envelopes still apply.
 `getTab` does not expose history, subscriptions, GUI objects or rendering handles.
 
+A full queue rejects only the new `dashboard_click` for that subscription.
+The host does not repeat the click. Other subscribers can still receive it.
+**Maintenance** shows lost clicks by queue limit. Cancellation of a queued click does not increase these counts.
+
 ## Optional charts
 
 The integration targets the unmodified **factorio-charts 1.2.0** release for

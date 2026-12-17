@@ -182,8 +182,8 @@ subscription/sample cleanup must coordinate rather than replace these hooks.
 called `(computer, peripheral_name, wire, reason)` before notification publication.
 Hooks must do bounded teardown (max current run's 64 subscriptions), not guest
 execution or unbounded scans. Every hook runs even if another fails. An unexpected
-hook error faults/stops the run. Detach retirement/queue overflow never undoes
-revocation or successful prior effects. No guest registration API is exposed.
+hook error stops the run. A full inbox can reject `peripheral_attach` or `peripheral_detach` without stopping the run.
+The rejection does not reverse revocation or earlier effects. Guests cannot register cleanup hooks.
 
 ## Evidence boundaries
 

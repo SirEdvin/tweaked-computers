@@ -6,10 +6,12 @@ local M={}
 local source='function start(e) local t={1,2,3}; for i,v in ipairs(t) do assert(i==v) end end'
 local serial=0
 local function evict()
-  for i=1,limits.active_computers+1 do
+  for i=1,65 do
     serial=serial+1
     local text='function start(e) local n='..serial..' end'
-    assert(compiler.compile(text,admission.context(admission.new(),'evict',0)))
+    local ctx=admission.context(admission.new(),'evict',0)
+    assert(compiler.compile(text,ctx))
+    assert(compiler.compile('return '..serial,ctx,'shell'))
   end
 end
 local function context(remaining,shared)
@@ -157,9 +159,9 @@ function sample(a,b,n) assert(a==false and b==nil); return increment(n) end
   local variant=assert(compiler.compile(declaration..'-- exact second source',admission.context(admission.new(),'exact-source',0)))
   assert(variant.source~=safe_declaration.source and variant.handlers.start)
   -- Native source retains its bytes and can exceed the retired table width.
-  local wide='function start() local t={'..string.rep('1,',1600)..'}; assert(#t==1600) end'
+  local wide='function start() local t={'..string.rep('1,',4200)..'}; assert(#t==4200) end'
   local complete=assert(compiler.compile(wide,context(limits.compile_work)))
-  assert(complete.generated==wide)
+  assert(complete.generated==wide and complete.nodes>4096)
   assert(compiler.run(complete,'start',{}, {},admission.context(admission.new(),'native-wide',0)))
   local grouped='function start() local a,b,c=false,nil,3; a,b,c=b,c,a; computer.log("first"); computer.log("second") end'
   local retained={source=grouped,api_version=1,compiler_version=limits.compiler_version}

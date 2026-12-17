@@ -16,7 +16,9 @@ Source: public `api/` declarations. [All public types and globals](types.md).
 ### TC.KVDatabase
 
 Every authorized computer and both wires of one physical device share this local string/hash database.
-Keys, fields and values are bounded byte strings, which include empty strings and embedded NUL.
+Keys, fields and values are byte strings, including empty strings and embedded NUL.
+Live bytes include metadata, deadlines, keys, containers, fields and values. Empty entries also consume space.
+No separate key, value, hash or field size or count limit applies. Call bytes and command arity still apply.
 The database does not coerce numbers, booleans or tables.
 String and hash keys have distinct live types.
 

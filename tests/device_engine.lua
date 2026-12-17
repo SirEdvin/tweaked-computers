@@ -90,9 +90,7 @@ local function check_wires()
     assert(lifecycle.connector(rec,'network','red').network_id~=lifecycle.connector(rec,'targets','red').network_id)
   end
 end
-local source=[[function start(e) computer.setState('boots',(computer.getState('boots') or 0)+1); computer.setState('restores',0); computer.on('power_restored','restore'); computer.every(100,'timer') end
-
-function restore(e) computer.setState('restores',computer.getState('restores')+1) end
+local source=[[function start(e) computer.setState('boots',(computer.getState('boots') or 0)+1); computer.every(100,'timer') end
 
 function timer(e) computer.setState('timers',(computer.getState('timers') or 0)+1) end]]
 function M.run()
@@ -256,7 +254,7 @@ end
 local function frozen_check()
   local f=storage.tc04_fixture; local saved=f.snapshot; local rec=registry.record(f.good)
   assert(rec.id==saved.id and rec.body.unit_number==saved.unit and lifecycle.endpoint(rec,'network').unit_number==saved.port)
-  assert(rec.run_id==saved.run_id and rec.active.source==source and rec.state.boots==1 and rec.state.restores==0)
+  assert(rec.run_id==saved.run_id and rec.active.source==source and rec.state.boots==1 and not next(rec.subscriptions))
   assert(rec.powered==saved.powered and not rec.children.power and lifecycle.available(rec))
   local root=registry.get()
   assert(root.ledger.tick==saved.tick and root.ledger.total==saved.total and root.scheduler.last_tick==saved.scheduler_tick)
@@ -328,13 +326,13 @@ function M.on_tick(event)
     local logic=registry.record(f.power_logic)
     assert(logic.children.output.get_control_behavior().enabled and logic.children.output.get_control_behavior().sections_count==1)
     assert(value(f.power_sensor,'red','signal-C')==17 and value(f.power_sensor,'green','signal-C')==17,'electrical outage cleared valid output')
-    assert(good.status=='running' and good.state.boots==1 and good.state.restores==0 and next(good.timers))
+    assert(good.status=='running' and good.state.boots==1 and not next(good.subscriptions) and next(good.timers))
     assert(lifecycle.connector(good,'network','red'),'outage removed passive connector')
     f.power_grid.pole=assert(good.body.surface.create_entity{name='substation',position={0,4},force='player'})
     f.power_grid.source.power_production=1000000
     f.phase='restore'; f.phase_tick=event.tick
   elseif f.phase=='restore' and event.tick>=f.phase_tick+8 then
-    assert(good.state.boots==1 and good.state.restores==0 and good.powered and not good.needs_input_resync)
+    assert(good.state.boots==1 and not next(good.subscriptions) and good.powered and not good.needs_input_resync)
     for _,id in ipairs(f.power_ids) do assert(registry.record(id).powered) end
     log('TC_PHYSICAL_NATIVE_POWER_OK no-pause no-restoration-event durable-state output-retained neighbour-safe malicious-source')
     -- No electrical participant can consume/refill a body after expected capture.

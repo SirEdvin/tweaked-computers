@@ -121,6 +121,29 @@ function M.player(index,body)
   return {index=index,valid=true,connected=true,force=body.force,surface=body.surface,can_reach_entity=function() return true end,
     display_resolution={width=1280,height=900},display_scale=1,gui={screen=gui(nil,{type='flow'})},print=function() end}
 end
+function M.with_player(player,fn)
+  local original=game
+  game=setmetatable({get_player=function(i) if i==player.index then return player end; return original.get_player(i) end},
+    {__index=function(_,k) return original[k] end})
+  local ok,err=pcall(fn); game=original
+  if not ok then error(err,0) end
+end
+function M.queue(c,text,retained)
+  local player=M.player(retained and retained.player or 4000+registry.get().next_id,c.body)
+  assert(editor.open(player,c.id))
+  local frame=player.gui.screen[editor.frame_name]
+  local s=model.session(player.index)
+  if retained then s.token=retained.token; frame.tags.token=s.token end -- Reconstruct only the table-backed GUI.
+  M.with_player(player,function()
+    frame.content.selected_tab_index=2
+    editor.on_tab{player_index=player.index,element=frame.content,tick=game.tick}
+    if text then
+      model.shell_edit(player,s.token,text)
+      assert(model.shell_submit(player,s.token,game.tick))
+    end
+  end)
+  return player
+end
 function M.run()
   local host_storage=storage.tweaked_computers
   storage.tweaked_computers=nil; registry.initialize()
@@ -289,9 +312,9 @@ function M.run()
       edit(a,f,string.rep('x',limits.source_bytes+1)); assert(f.content.editor.source.text==source(29))
       f.content.selected_tab_index=5; editor.on_tab{player_index=a.index,element=f.content,tick=tick}
       f.content.maintenance.recovery.selected_index=1; editor.refresh(a); assert(f.content.maintenance.recovery.selected_index==1)
-      for i=1,limits.console_entries+4 do runtime.log(rec,'[font=anything]'..i,tick) end
+      for i=1,700 do runtime.log(rec,'[font=anything]'..i,tick) end
       f.content.selected_tab_index=2; editor.on_tab{player_index=a.index,element=f.content,tick=tick}
-      editor.refresh(a); assert(#rec.logs==limits.console_entries and f.content.console.output.tooltip[1]=='tc-editor.console-bounded')
+      editor.refresh(a); assert(#rec.logs>64 and rec.log_truncated and f.content.console.output.tooltip[1]=='tc-editor.console-bounded')
       assert(not f.content.console.output.text:find('Rolling console:',1,true) and not f.content.reference['copy-note'])
       assert(rec.log_truncated and f.content.console.note.visible and f.content.console.note.caption[1]=='tc-editor.console-truncated')
       a.display_resolution={width=480,height=420}; a.display_scale=1.5
@@ -347,6 +370,66 @@ function M.run()
   end)
   storage.tweaked_computers=host_storage
   log('TC_CONTRACT_TOTAL '..groups)
+end
+-- Called by the cold startup-setting fixture, not a local toggle.
+function M.repair(c,action,tick)
+  local player=M.player(4201,c.body)
+  local open=player.can_reach_entity
+  player.can_reach_entity=function() return false end
+  assert(not editor.open(player,c.id))
+  player.can_reach_entity=open
+  assert(editor.open(player,c.id))
+  local f=player.gui.screen[editor.frame_name]; local token=model.session(player.index).token
+  local function act(name) return model.action(player,token,name,tick) end
+  local active,run,pending=c.active,c.run_id,c.shell.pending[1]
+  assert(f.interlock.visible and f.title.heading.caption[1]=='tc-editor.recovery-mode')
+  assert(f.title.status.caption[1]=='tc-editor.recovery-suspended')
+  local prompt=f.content.console.prompt
+  assert(not prompt.command.enabled and not prompt.execute.enabled and prompt['reset-shell'].enabled)
+  player.can_reach_entity=function() return false end
+  refused(function() act('stop') end,'E_UNREACHABLE')
+  player.can_reach_entity=open
+  local s=model.session(player.index); s.tab=5; editor.refresh(player)
+  local loss=f.content.maintenance.loss
+  assert(loss.visible and loss.caption[2]=='monitor_touch (bytes): 1')
+  s.tab=2
+  model.shell_edit(player,token,'unexpected=true')
+  refused(function() model.shell_submit(player,token,tick) end,'E_UNSUPPORTED')
+  assert(c.shell.pending[1]==pending and #c.shell.pending==1)
+  if action=='reset' then
+    refused(function() model.shell_reset(player,token,true) end,'E_BUSY')
+    model.shell_reset(player,token); assert(c.shell.pending[1]==pending)
+    model.shell_reset(player,token,true); assert(not c.shell and c.run_id==run)
+  end
+  s.tab=1
+  if action=='stop' or action=='reset' then
+    refused(function() act('reset') end,'E_BUSY')
+    assert(act('stop') and not c.shell and c.status=='stopped' and c.state.boots==1)
+    assert(not next(c.timers) and not next(c.subscriptions) and #c.queue==0)
+    if action=='reset' then
+      refused(function() act('confirm-reset') end,'E_BUSY')
+      assert(act('reset') and c.state.boots==1); assert(act('confirm-reset') and not next(c.state))
+      assert(act('run'))
+    end
+  else
+    model.edit(player,token,'local x=computer.setState("unexpected",true); function start() end')
+    assert(not act('validate') and not c.state.unexpected)
+    model.edit(player,token,'function broken('); act('save')
+    assert(not act('apply') and c.run_id==run and c.active==active and c.shell.pending[1]==pending)
+    model.edit(player,token,source(71)); assert(act('validate')); act('save')
+    assert(c.saved_revision==3 and c.active==active and c.run_id==run and c.shell.pending[1]==pending)
+    local other=M.player(4202,c.body); local session=model.open(other,c.id)
+    assert(act('save')); refused(function() model.action(other,session.token,'apply',tick) end,'E_BUSY')
+    assert(c.run_id==run and c.active==active)
+    if action=='apply' then assert(act('apply') and not c.shell and not next(c.timers)) end
+    assert(c.state.boots==1 and not c.state.value)
+  end
+  editor.refresh(player)
+  if action=='apply' or action=='reset' then
+    assert(c.run_id~=run and #c.queue==1 and c.queue[1].event.name=='start')
+    assert(f.title.status.caption[1]=='tc-editor.recovery-pending' and not scheduler.dispatch(c,tick))
+  elseif action=='stop' then assert(f.title.status.caption:find('stopped',1,true)) end
+  model.close(player.index,token); f.destroy()
 end
 M.source=source
 M.gui=gui

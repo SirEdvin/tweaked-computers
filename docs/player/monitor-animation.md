@@ -196,12 +196,14 @@ than pretending a monitor body can make that unsupported transfer.
 ### Save compatibility and rollback
 
 Scheduling bookkeeping is versioned alongside existing presentation state.
-Missing older bookkeeping is enrolled once during synchronized maintenance.
+Start a new save. This build does not convert earlier saves.
 Configuration changes also invalidate grouping policy. Ordinary `on_load` does
 not reconstruct work, create objects, change storage or execute guest source.
 Valid fronts, models, selections, partial participation, admitted frames, paid
 progress and same-tick credits stay retained. Unsupported bookkeeping versions
 or index representations are refused rather than reset as empty work.
+
+The following procedure applies only to historical builds.
 
 `tools/monitor_upgrade.py --baseline-version 0.1.16` verifies the immutable release
 hash and a real old/new mod-version transition. It uses matching 2.1.23 data in both

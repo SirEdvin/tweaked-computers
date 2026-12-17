@@ -89,11 +89,10 @@ Development ceilings are:
 - 256 reached connector vertices
 - 512 examined edges
 - 16,384 configuration bytes
-- 4,096 Data nodes
 - 32 root patch fields
 - 32 sections
 - 128 slots per section.
 
-Common callback/allocation/return caps also apply. These ceilings apply together. They do not guarantee that every maximum can be combined in one callback. No shared production limits were increased.
+The host also checks call bytes, Data depth and API work. These ceilings apply together. They do not guarantee that every maximum can be combined in one callback. No shared production limits were increased.
 
 `examples/configurator-program.lua` configures connected inserters. `examples/configurator-sections.lua` exercises actual registered section methods through the native compiler and separate target wiring. These are native source/service/setter checks. They do not establish client typing, native target GUI rendering, focus, audible playback, graphical latency or multiplayer joining. Those checks remain deferred to the user for the alpha.

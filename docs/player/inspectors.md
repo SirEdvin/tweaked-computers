@@ -45,6 +45,11 @@ an obsolete name as current.
 
 ## KV Database: complete, byte-safe snapshots
 
+Each key uses 32 bytes for metadata, including space for its expiry time.
+Each hash uses 16 more bytes and 24 bytes per field.
+The database also counts all bytes in keys, field names and values.
+Empty strings use no text bytes. Their metadata still uses space.
+
 Choose a key in the paged list. Every live key and its type are included in a
 successful snapshot. String values have a full detail viewer. Hashes also
 have a paged field list and complete selected-field details. Page controls make

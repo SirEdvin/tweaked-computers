@@ -182,8 +182,9 @@ while retaining the first old dimensions. Immediately before a resize callback,
 the scheduler refreshes width/height from the current model under paid shared
 work admission. This includes another writer's intervening callback in the same tick.
 Removed identities discard pending jobs. Resize waits through peripheral outages.
-Transient touch is dropped if its display/player no longer qualifies. Computer
-queue overflow visibly faults that run through existing output cleanup.
+The host discards a touch if the display or player no longer qualifies.
+A full queue can reject a `monitor_touch` or `monitor_resize` delivery without stopping the run.
+If a larger resize update does not fit, the earlier event stays in the queue.
 
 Registration and cancellation maintain the recipient set. Notification ticks visit
 only pending touches/resizes, never settled displays or unrelated computers.

@@ -12,7 +12,7 @@ Factorio objects, and no command history.
 **Run only trusted code.** An infinite loop can stop the game.
 Temporary Lua values can use all available memory. Stop cannot interrupt code that does not return control to the host.
 Source validation, current API authority, host-work admission, and persistence limits still apply.
-See [runtime upgrade and rollback](lifecycle.md#upgrading-to-trusted-native-lua) before you load a save from 0.1.20 or older.
+**Start a new save for this build.** See [manual source transfer and rollback](lifecycle.md#upgrading-to-trusted-native-lua).
 
 ## Start here
 
@@ -104,7 +104,7 @@ late-join/cold-server checks. The new campaign also has real inspector/Reference
 workflows, independently captured speaker PCM and actual two-client fresh/cold
 radar/speaker/inspector cases in base and Space Age. Representative cases do not
 cover every wire topology, platform, mixer configuration or IME.
-The declaration starter also has real native editor input checks in both modes.
+Earlier native editor checks used the previous starter, without the local configuration table.
 Historical connected-peer receipts keep their original source/scope. This
 release does not claim exhaustive multiplayer compatibility or independent
 client-storage equality from server-authored peer receipts.

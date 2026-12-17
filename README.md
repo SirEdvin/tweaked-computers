@@ -8,7 +8,7 @@ Version 0.1.8 adds a [live single-line Console](docs/player/console.md) with
 save-backed scratch bindings, independent of the saved program. The mod has no interpreter,
 OS, gameplay filesystem or dynamic guest loader. There is no command history.
 
-Unreleased change: Use a new save or a save with the 0.1.24 device and runtime formats.
+Unreleased change: Start a new save. [Copy trusted source manually](docs/player/lifecycle.md#upgrading-to-trusted-native-lua).
 This build does not convert older alpha formats or obsolete blueprint prototypes.
 Back up the complete save and its matching mods before you update.
 

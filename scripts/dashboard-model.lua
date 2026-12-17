@@ -14,13 +14,12 @@ local function fields(t,allowed)
 end
 local function text(s,nonempty,identifier)
   if type(s)~='string' or nonempty and #s==0 then fail('E_ARGUMENT','display text/name required') end
-  if #s>(identifier and limits.identifier_bytes or limits.string_bytes) then fail('E_LIMIT','dashboard text limit exceeded') end
+  if identifier and #s>limits.identifier_bytes then fail('E_LIMIT','dashboard text limit exceeded') end
   return s
 end
 local function array(t)
   if type(t)~='table' or getmetatable(t) then fail('E_ARGUMENT','dense dashboard array required') end
-  local n=0; for k in pairs(t) do n=n+1; if not errors.integer(k,1,limits.table_entries) then fail('E_ARGUMENT','dense dashboard array required') end end
-  if n>limits.table_entries then fail('E_LIMIT','Data entry limit exceeded') end
+  local n=0; for k in pairs(t) do n=n+1; if not errors.integer(k,1,9007199254740991) then fail('E_ARGUMENT','dense dashboard array required') end end
   for i=1,n do if t[i]==nil then fail('E_ARGUMENT','dense dashboard array required') end end
   return n
 end
@@ -43,7 +42,7 @@ local allowed={row={id=true,type=true,children=true},column={id=true,type=true,c
   label={id=true,type=true,text=true},button={id=true,type=true,text=true,enabled=true},
   line={id=true,type=true,series=true,capacity=true,format=true},stacked_bars={id=true,type=true,phases=true}}
 function M.definition(def,spend,restoring)
-  -- The existing Data walk proves depth, density, total nodes/bytes and isolation.
+  -- The existing Data walk proves depth, density, aggregate bytes and isolation.
   local out=data.copy(def,spend,limits.peripheral_call_bytes)
   fields(out,{title=true,content=true}); text(out.title,true)
   local seen={}
@@ -63,7 +62,7 @@ function M.definition(def,spend,restoring)
       if n.type=='line' then
         names(n.series)
         if #n.series>(charts and charts.colors.get_max_series() or 12) then fail('E_RANGE','upstream line series domain exceeded') end
-        if not errors.integer(n.capacity,2,limits.table_entries) then fail('E_RANGE','line capacity outside native/Data domain') end
+        if not errors.integer(n.capacity,2,9007199254740991) then fail('E_RANGE','line capacity outside native/Data domain') end
         n.format=n.format or 'number'
         if n.format~='number' and n.format~='percent' and n.format~='time' then fail('E_RANGE','unsupported line label format') end
       else names(n.phases) end
@@ -129,11 +128,9 @@ function M.usage(model,spend)
   return bytes,nodes
 end
 function M.admit(candidate,previous,spend)
-  local bytes,nodes=M.usage(candidate,spend)
-  local oldbytes,oldnodes=0,0
-  if previous then oldbytes,oldnodes=M.usage(previous,spend) end
+  local bytes=M.usage(candidate,spend)
+  local oldbytes=previous and M.usage(previous,spend) or 0
   if bytes>limits.state_bytes and bytes>oldbytes then fail('E_CAPACITY','dashboard shared state reservation exceeded') end
-  if nodes>limits.data_nodes and nodes>oldnodes then fail('E_LIMIT','dashboard reserved Data node limit exceeded') end
   return candidate
 end
 function M.replace(previous,key,definition,spend,preparing)

@@ -2,9 +2,10 @@
 -- remain a plain table so computer.getLimits() can return a defensive Data copy.
 local limits=require('scripts.runtime.limits')
 local maintenance_max=100000000
-local M={maintenance_max=maintenance_max,definitions={
+local host_max=1000000000
+local M={maintenance_max=maintenance_max,guest_max=host_max-limits.maintenance_work_per_tick,definitions={
   {key='compile_work',name='tc-compile-work',minimum_value=1,maximum_value=100000000},
-  {key='host_work_per_tick',name='tc-host-work-per-tick',minimum_value=limits.maintenance_work_per_tick+1,maximum_value=1000000000},
+  {key='host_work_per_tick',name='tc-host-work-per-tick',minimum_value=limits.maintenance_work_per_tick+1,maximum_value=host_max},
   {key='maintenance_work_per_tick',name='tc-maintenance-work-per-tick',minimum_value=limits.maintenance_work_per_tick,maximum_value=maintenance_max},
 }}
 for _,definition in ipairs(M.definitions) do definition.default_value=limits[definition.key] end

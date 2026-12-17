@@ -15,39 +15,33 @@ local function native(fn,...)
 end
 local function name(value,field,spend)
   if type(value)~='string' or #value==0 then errors.raise('E_ARGUMENT','nonempty name required',field) end
-  if #value>limits.string_bytes then errors.raise('E_LIMIT','name exceeds string limit',field) end
   spend(#value+1)
   return value
 end
 local function projector(spend)
-  local nodes,bytes=0,0
-  local sizes={}
+  local bytes=0
   local function account(value)
-    nodes=nodes+1
     local typ=type(value)
     local cost=1
     if typ=='string' then
-      if #value>limits.string_bytes then errors.raise('E_LIMIT','recipe string exceeds limit') end
-      cost=#value; bytes=bytes+cost
+      cost=#value; bytes=bytes+8+cost
     elseif typ=='number' then
       if not errors.finite(value) then fail('nonfinite recipe metadata') end
       bytes=bytes+8
     elseif typ=='boolean' then bytes=bytes+1
-    elseif typ~='table' then fail('unsupported recipe metadata value') end
-    if nodes>limits.data_nodes or bytes>limits.peripheral_call_bytes then errors.raise('E_LIMIT','complete recipe snapshot exceeds Data limits') end
+    elseif typ=='table' then bytes=bytes+16
+    else fail('unsupported recipe metadata value') end
+    if bytes>limits.peripheral_call_bytes then errors.raise('E_LIMIT','complete recipe snapshot exceeds Data limits') end
     spend(cost+1)
   end
   local function container()
-    local t={}; account(t); sizes[t]=0; return t
+    local t={}; account(t); return t
   end
   local function put(t,key,value,typ)
     if type(value)~=typ then fail('unexpected recipe metadata field: '..tostring(key)) end
-    sizes[t]=sizes[t]+1
-    if sizes[t]>limits.table_entries then errors.raise('E_LIMIT','recipe container exceeds limit') end
-    if type(key)=='string' then
-      bytes=bytes+#key; spend(#key+1)
-      if bytes>limits.peripheral_call_bytes then errors.raise('E_LIMIT','complete recipe snapshot exceeds byte limit') end
-    else spend(1) end
+    local length=type(key)=='string' and #key or 0
+    bytes=bytes+8+length; spend(length+1)
+    if bytes>limits.peripheral_call_bytes then errors.raise('E_LIMIT','complete recipe snapshot exceeds byte limit') end
     if typ~='table' then account(value) end
     t[key]=value
   end
@@ -59,7 +53,6 @@ local function projector(spend)
   end
   local function array(source,convert)
     if type(source)~='table' then fail('expected native recipe array') end
-    if #source>limits.table_entries then errors.raise('E_LIMIT','complete recipe array exceeds limit') end
     spend(#source+1)
     local result=container()
     for i,v in ipairs(source) do put(result,i,convert(v),'table') end
@@ -119,7 +112,6 @@ local function projector(spend)
       put(t,field,source[field],'boolean')
     end
     local categories=container(); local seen={}
-    if #source.additional_categories>limits.table_entries then errors.raise('E_LIMIT','additional categories exceed limit') end
     spend(#source.additional_categories+1)
     for _,category in ipairs(source.additional_categories) do
       if type(category)~='string' then fail('unsupported recipe category') end

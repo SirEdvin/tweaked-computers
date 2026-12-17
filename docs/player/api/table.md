@@ -25,7 +25,7 @@ concat(t: TC.GuestTable, sep?: string, i?: integer, j?: integer) -> text: string
 ### Parameters
 
 t: TC.GuestTable
-Plain table with strings/numbers at each selected index.
+Guest table with strings/numbers at each selected index.
 
 sep (optional): string
 Separator. Omission or nil means an empty string.
@@ -56,7 +56,7 @@ insert(t: TC.GuestTable, pos: integer, value: TC.GuestValue)
 ### Parameters
 
 t: TC.GuestTable
-Mutable plain table using native sequence borders.
+Mutable guest table using native sequence borders.
 
 pos: integer
 Position 1..n+1 for the three-argument form.
@@ -75,7 +75,7 @@ insert(t: TC.GuestTable, value: TC.GuestValue)
 ### Parameters
 
 t: TC.GuestTable
-Mutable plain table using native sequence borders.
+Mutable guest table using native sequence borders.
 
 value: TC.GuestValue
 New value. Nil uses native table insertion behavior.
@@ -118,7 +118,7 @@ remove(t: TC.GuestTable, pos?: integer) -> ...: TC.GuestValue
 ### Parameters
 
 t: TC.GuestTable
-Mutable plain table using native sequence borders.
+Mutable guest table using native sequence borders.
 
 pos (optional): integer
 Default native #t. Native position and conversion rules apply.
@@ -142,7 +142,7 @@ sort(t: TC.GuestTable, less?: fun(a: TC.GuestValue, b: TC.GuestValue): boolean)
 ### Parameters
 
 t: TC.GuestTable
-Mutable plain table using native sequence borders.
+Mutable guest table using native sequence borders.
 
 less (optional): fun(a: TC.GuestValue, b: TC.GuestValue): boolean
 Optional approved comparator. The default is native less-than.
@@ -166,7 +166,7 @@ unpack(t: TC.GuestTable, i?: integer, j?: integer) -> ...: TC.GuestValue
 ### Parameters
 
 t: TC.GuestTable
-Guest-owned plain table. This table can be sparse.
+Guest-owned table. This table can be sparse.
 
 i (optional): integer
 Start, default 1. Native integer-index limits apply.

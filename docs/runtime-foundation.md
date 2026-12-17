@@ -118,12 +118,13 @@ Host diagnostics use the same bounded writer. Console dispatch reserves linear r
 
 Saved program mode accepts only a declaration document with at least one simple
 exported `function name(...)` and optional private `local function` helpers.
+Local configuration accepts scalar literals and nested table literals.
 API version 1 is implicit. Comments and empty statements are allowed.
-Top-level returns, effects, variable initialization, ordinary assignment, control flow,
+Top-level returns, effects, computed initializers, ordinary assignment, control flow,
 dotted declarations and methods are rejected. The live Console is a separate mode
 and never inherits saved-program exports.
 
-The declaration validator checks public/private identifiers, reserved names, and the existing export limit.
+The declaration validator checks public/private identifiers, reserved names, and duplicate declarations.
 Private helpers retain source, compiler, and native syntax limits.
 Each dispatch constructs a fresh private export table without adding one lexical local for each export.
 Only validated declarations can fill that table. Construction closes before handler execution.
@@ -137,11 +138,12 @@ Only exported `start` has automatic startup meaning. Each dispatch reconstructs 
 No guest function, local state, or executable closure survives a callback.
 No guest source executes during `on_load`.
 
-Default-deny validation rejects host/global writes, private names, `_ENV`, `_G`, dynamic loading, colon calls, labels, `goto`, and unknown AST nodes.
+Default-deny validation rejects host/global writes, private names, `_ENV`, `_G`, dynamic loading and unknown AST nodes.
+Guest methods, labels and `goto` follow native Lua rules. Use dot calls for host APIs.
 Ordinary indexing is native. During guest execution, the string metatable exposes only the approved string members.
 Checked host entry restores host string members temporarily. Every return and failure restores the preceding scope.
 Native comparator callbacks and protected error handlers execute in guest scope.
-No metatable becomes a guest value.
+Guest tables can have temporary metatables. The runtime protects primitive and host metatables.
 
 Private fatal status prevents host-work refusal or stop from escaping through `pcall` or `xpcall`.
 Checked API entry, error-handler entry, protected-call exit, and retained publication check this status.

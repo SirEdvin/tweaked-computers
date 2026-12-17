@@ -13,24 +13,55 @@ and ordinary load preserves pending maintenance without restarting programs.
 
 ## Upgrading to trusted native Lua
 
-Back up the complete save and matching mod archive before upgrading.
+**Start a new save.** This build requires storage version 2 and compiler version 4.
+The public API version stays at 1. The admission ledger version stays at 2.
+The mod does not convert earlier saves or obsolete blueprint prototypes.
+An unsupported save format prevents the game from loading. It is not a program fault.
+
+1. Before installation, back up the complete save and the matching mod set.
+2. Use the original mods to open a separate copy of the old save.
+3. Copy the source text of each trusted program to a file outside the game.
+4. Install the new mod.
+5. Start a new save.
+6. Paste the source into the editor of a new computer.
+7. Remove registrations for `power_restored` and references to obsolete limit fields.
+8. Check the device names and wire connections in the new factory.
+9. Select Validate.
+10. Correct each error before you select Save.
+11. Select Run/Apply only when the program can safely control the factory.
+
+This procedure transfers only source text. It does not transfer state, pending work or Console bindings.
 Run only trusted source in saved programs and Console.
 An infinite loop can stop the game. Temporary Lua values can use all available memory.
 Stop cannot interrupt code that does not return control to the host.
 Source validation, API authority, and retained-data limits still apply.
 
-Use a new save or a save with the 0.1.24 device and runtime formats.
-This build does not convert earlier alpha formats or blueprints with obsolete device bodies or ports.
-The runtime requires compiler version 3 and admission ledger version 2. Public API and storage versions remain 1.
-The runtime does not execute programs with unsupported metadata. It keeps the source and data for recovery.
-Do not delete retained data to force conversion.
-
 Ordinary load does not execute player source or change authoritative state.
 The mod keeps active source separate from saved source that you did not apply.
 It keeps run IDs, deadlines, queues, shell graphs and spent credits. It does not repeat startup or completed effects.
 
-For rollback, restore the complete backup with its matching mod archive.
-Do not downgrade only the mod in an upgraded save.
+For rollback, restore the original save with its matching mod set.
+Do not open the new save with the old mod.
+
+## Lost events and cancellation
+
+A full event queue rejects the new delivery. The computer keeps its program, earlier events and outputs.
+The host does not try the delivery again. Other registrations can still receive the event.
+Check **Maintenance** for counts by event name and limit (`entries` or `bytes`).
+The Console combines warnings at intervals of at least 60 simulation ticks.
+Read the current device state after a loss.
+
+**Stop** and a successful replacement cancel work for the old run. Cancellation does not increase the loss counts.
+
+| Event | Delivery and cancellation |
+| --- | --- |
+| `start` | A new run starts with an empty queue. The host adds `start` only if you declare it. A reload does not add another `start`. |
+| `timer` | A lost one-shot expires. A recurring timer keeps its schedule. `computer.cancelTimer` removes the deadline and queued deliveries. |
+| `peripheral_attach`, `peripheral_detach` | A lost event does not reverse a connection change. `computer.off` stops future deliveries for the registration. |
+| `monitor_resize` | If a larger update does not fit, the earlier event stays in the queue. `computer.off` stops future deliveries for the registration. |
+| `monitor_touch`, `modem_message` | The host does not repeat a lost touch or message. `computer.off` stops future deliveries for the registration. |
+| `signal_changed` | The next comparison uses the last successful sample, even after a loss. Logic `unsubscribe` also removes queued events for that subscription. |
+| `dashboard_click` | A lost click does not stop the program. Dashboard `unsubscribe` also removes queued clicks for that subscription. |
 
 ## What survives?
 
@@ -108,12 +139,9 @@ retains the payload for host repair. Keep that body, save and diagnostic.
 ## Compatibility break and rollback
 
 Old `tc_computer` item contents are ignored on use, whether valid, malformed or
-unsupported. There is **no legacy item import or item-data recovery**. Upgrade does
-not clear placed-computer records, active programs, private drafts, KV contents or
-monitor models/settings. Back up the complete save and matching old mod archive
-before updating. Restore both to roll back. Downgrading the mod alone cannot
-recover discarded item contents or contents lost by newly mining/replacing a
-computer normally.
+unsupported. There is **no legacy item import or item-data recovery**.
+For rollback, use the original save and the matching mod set together.
+A change of mod version alone cannot restore lost item contents.
 
 ## Marking a monitor for removal
 

@@ -98,7 +98,7 @@ local function fixture_state(rec)
   local state={}; for i=1,4 do state['k'..i]=string.rep(string.char(i),i==4 and 16264 or 16384) end
   -- 16 + four (key 2 + metadata 16 + string header 8) + content 65416 = 65536.
   local c=snapshots.import_computer{version=1,saved_source=rec.saved_source,saved_revision=rec.saved_revision,state=state}
-  for _,k in ipairs({'state','state_bytes','state_nodes','state_entries','state_sizes','state_node_sizes'}) do rec[k]=c[k] end
+  for _,k in ipairs({'state','state_bytes','state_sizes'}) do rec[k]=c[k] end
   assert(rec.state_bytes==limits.state_bytes,'fixture must reach accepted state capacity')
 end
 local function undo_contract(legacy,case)
@@ -317,8 +317,37 @@ script.on_event(defines.events.on_robot_built_entity,function(event)
   local rec=registry.by_entity(event.entity)
   if rec and rec.kind=='monitor' then f().robot_built_monitor=rec.id end
 end)
+local initializations=0
+registry.register_initializer('00-lifecycle-witness',function() initializations=initializations+1 end)
+local function save_boundary()
+  local root=registry.get() or registry.initialize()
+  assert(root.schema_version==2 and limits.compiler_version==4 and registry.retained()==root)
+  local ledger,drafts,order=root.ledger,root.player_drafts,root.order
+  local before=initializations
+  local function reject(candidate)
+    storage.tweaked_computers=candidate
+    for _,check in ipairs({registry.retained,registry.reconfigure,registry.initialize}) do
+      if candidate~=nil or check~=registry.initialize then
+        local ok,reason=pcall(check)
+        assert(not ok and reason:find('Start a new save',1,true) and reason:find('matching mod version',1,true))
+        assert(registry.get()==candidate and initializations==before)
+      end
+    end
+  end
+  reject(nil); reject(false); reject('corrupt'); reject({})
+  for _,version in ipairs({1,999}) do root.schema_version=version; reject(root); assert(root.schema_version==version) end
+  root.schema_version=nil; reject(root); assert(root.schema_version==nil); root.schema_version=2
+  root.ledger={version=1}; reject(root); assert(root.ledger.version==1); root.ledger=ledger
+  root.entities[1]={id='missing'}; reject(root); assert(root.entities[1].id=='missing'); root.entities[1]=nil
+  root.order[1]='missing'; reject(root); assert(root.order[1]=='missing'); root.order[1]=nil
+  root.player_drafts=false; reject(root); assert(not root.player_drafts); root.player_drafts=drafts
+  assert(registry.reconfigure()==root and initializations==before+1)
+  assert(root.order==order and root.ledger==ledger and root.player_drafts==drafts)
+  group('fresh-and-current-only-before-service-initialization')
+end
 function M.run()
-  registry.initialize(); storage.tc12={groups=0,phase='start'}
+  storage.tc12={groups=0,phase='start'}
+  save_boundary()
   monitor_stacks()
   local surface=game.surfaces[1]; local material=game.create_inventory(1)
   material[1].set_stack{name='tc-kv',count=1}; material[1].tags={tc_kv={version=99}}

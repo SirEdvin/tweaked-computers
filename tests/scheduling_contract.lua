@@ -6,6 +6,7 @@ local admission=require('scripts.runtime.admission')
 local limits=require('scripts.runtime.limits')
 local shell=require('scripts.runtime.shell')
 shell.register_authority(function(rec,player,token) return player==1 and token==1 end) -- GUI authority double only.
+local compiler=require('scripts.runtime.compiler')
 local M={}
 local serial=0
 local function fresh()
@@ -21,7 +22,7 @@ local function computer(source,tick)
   return rec
 end
 local function api(rec,tick)
-  return runtime.services(rec,tick,{spend=function() end,check=function() end}).computer
+  return runtime.services(rec,tick,{spend=function() end,check=function() end,borrow_input=function() end}).computer
 end
 function M.run()
   local total=0
@@ -67,7 +68,14 @@ function M.run()
     report('viewer-deadlines-cadence-refusal-fairness-close')
     root=fresh()
     local idle={}
-    for i=1,32 do idle[i]=computer('function event(e) computer.setState("calls",(computer.getState("calls") or 0)+1) end') end
+    for i=1,80 do
+      idle[i]=computer('function event(e) computer.setState("calls",(computer.getState("calls") or 0)+1) end -- '..i)
+      assert(compiler.compile('return '..i,runtime.context(idle[i],0),'shell'))
+    end
+    assert(admission.valid(root.ledger) and root.scheduler.ready_count==0 and not limits.active_computers)
+    local last=idle[80]; local old=last.run_id
+    assert(runtime.enqueue(last,'event',{name='fixture'},0))
+    assert(runtime.activate(last.id,0)~=old and last.status=='running' and #last.queue==0)
     scheduler.tick(0)
     visits.timers=0; visits.dispatch=0
     for tick=1,10 do scheduler.tick(tick) end
@@ -77,6 +85,10 @@ function M.run()
     scheduler.tick(11)
     assert(idle[17].state.calls==1 and visits.dispatch==1 and visits.timers==0)
     scheduler.tick(12); assert(visits.dispatch==1)
+    for _,c in ipairs(idle) do assert(runtime.enqueue(c,'event',{name='fixture'},13)) end
+    scheduler.tick(13)
+    for i,c in ipairs(idle) do assert(c.state.calls==(i==17 and 2 or 1) and c.status=='running') end
+    assert(admission.valid(root.ledger) and root.scheduler.ready_count==0)
     report('idle-population-zero-visits-and-event-wakeup')
 
     root=fresh()
@@ -127,9 +139,9 @@ function M.run()
     admission.context(root.ledger,peers[1].id,1).ledger.total=limits.host_work_per_tick-limits.maintenance_work_per_tick
     scheduler.tick(1)
     for _,c in ipairs(peers) do assert(c.state.calls==1 and c.status=='running') end
-    assert(order[5]~=order[1],'ready start did not rotate')
+    assert(#order==5 and order[5]~=order[1],'exhausted round visited its suffix or failed to rotate')
     scheduler.tick(2)
-    assert(order[9]~=order[5],'refused ready round monopolized its head')
+    assert(order[6]~=order[5],'refused ready round monopolized its head')
     for _,c in ipairs(peers) do assert(c.state.calls==2 and #c.queue==0) end
     report('ready-round-fairness-once-per-tick-and-refused-rotation')
 
@@ -176,7 +188,7 @@ function M.run()
     local sequence=root.next_sequence
     root.scheduler.work_version=nil; root.scheduler.ready=nil
     root.scheduler.deadlines=nil; root.scheduler.deadline_positions=nil
-    assert(registry.initialize()==root and rec.queue==queue and rec.timers==timers and root.ledger==ledger)
+    assert(not pcall(registry.reconfigure) and registry.get()==root and rec.queue==queue and rec.timers==timers and root.ledger==ledger)
     scheduler.tick(0)
     assert(root.next_sequence==sequence and not root.scheduler.ready and not root.scheduler.deadlines)
     assert(not rec.state.calls and rec.queue==queue and rec.timers==timers and root.scheduling_diagnostic.code=='E_UNSUPPORTED')
@@ -190,7 +202,7 @@ function M.run()
     scheduler.tick(0)
     assert(rec.queue==queue and #queue==1 and rec.status=='running' and ledger.total==total)
     assert(root.scheduling_diagnostic.code=='E_UNSUPPORTED' and root.scheduler.last_tick==-1)
-    assert(registry.initialize()==root and root.scheduler.work_version==999 and rec.queue==queue)
+    assert(not pcall(registry.reconfigure) and registry.get()==root and root.scheduler.work_version==999 and rec.queue==queue)
     report('unsupported-membership-is-inert-and-preserves-recovery')
 
     root=fresh()
@@ -280,6 +292,28 @@ function M.run()
     limits.maintenance_work_per_tick=maintenance
     assert(passed,failure)
     report('partial-ready-round-under-one-visit-maintenance')
+    root=fresh(); peers={}
+    for i=1,7 do
+      local c=computer('function event(e) computer.setState("calls",(computer.getState("calls") or 0)+1) end')
+      peers[i]=c
+      if i<7 then for _=1,2 do assert(runtime.enqueue(c,'event',{name='fixture'},0)) end end
+    end
+    limits.maintenance_work_per_tick=4
+    local served={}
+    scheduler.dispatch=function(c,tick)
+      assert(dispatch(c,tick)); served[#served+1]=c.id
+      if tick==1 then
+        assert(runtime.stop(peers[2].id))
+        assert(runtime.enqueue(peers[7],'event',{name='fixture'},tick))
+      end
+      local ctx=runtime.context(c,tick)
+      assert(admission.reserve(ctx,'work',admission.host_ceiling(ctx.ledger,tick)-ctx.ledger.total))
+      return true
+    end
+    for tick=1,7 do scheduler.tick(tick) end
+    limits.maintenance_work_per_tick=maintenance; scheduler.dispatch=dispatch
+    for i,n in ipairs({1,3,4,5,6,1,7}) do assert(served[i]==peers[n].id,'unserved suffix lost at '..i) end
+    report('partial-snapshot-exhausted-start-retirement-and-arrival')
 
     root=fresh()
     rec=computer('function event(e) end')

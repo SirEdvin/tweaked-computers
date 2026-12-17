@@ -154,6 +154,7 @@ local function remove_queued(c,id,spend)
   for _,item in ipairs(c.queue) do
     if item.event.subscription_id~=id then result[#result+1]=item; bytes=bytes+item.bytes end
   end
+  if #result==#c.queue then return end
   c.queue=result; c.queue_bytes=bytes
   registry.ready_changed(c)
 end
@@ -266,12 +267,6 @@ registry.register_initializer('logic-observers',function(root)
       for _,sub in pairs(c.subscriptions) do
         if sub.event_name=='signal_changed' then
           subscription_changed(c,sub,true)
-          local d=sub.details
-          for _,item in ipairs(c.queue) do
-            local e=item.event
-            if type(d)=='table' and not item.circuit and e.name=='signal_changed' and e.subscription_id==sub.id
-              and e.run_id==c.run_id and e.peripheral==d.peripheral and e.wire==d.wire and e.input==d.input then item.circuit=true end
-          end
         end
       end
     end
@@ -295,6 +290,20 @@ function M.sample(tick,spend)
   local root=registry.get(); local valid,s=pcall(observers)
   if not valid then root.scheduling_diagnostic=s; return end
   if #s.order==0 then return end
+  if registry.suspended() then
+    -- Keep revoking disconnected wires, without reading any circuit signals.
+    local i=math.min(s.recovery_cursor or 1,#s.order)
+    local entry=s.order[i]; local c=entry.computer; local d=entry.sub.details
+    s.recovery_cursor=i%#s.order+1
+    if entry.input and lifecycle.available(c) and (d.wire=='red' or d.wire=='green') then
+      local ok,target=pcall(peripheral.authority,c,d.peripheral,d.wire,spend)
+      if ok and (not target or target.generation~=d.generation) then
+        spend(#c.queue*2+limits.subscriptions+16)
+        M.revoke(c,d.peripheral,d.wire)
+      end
+    end
+    return
+  end
   local subscriptions={}
   local admitted=scheduler.try_maintenance(function()
     spend(#s.order+#s.input_order+1)
@@ -351,9 +360,9 @@ function M.sample(tick,spend)
             local payload={name='signal_changed',subscription_id=sub.id,peripheral=r.id,wire=d.wire,input=d.input,sample_tick=tick,
               initial=d.initial,resync=resync,previous=previous,current=current,changes=changes,previous_connected=pc,connected=connected}
             spend(256)
-            if runtime.enqueue(c,sub.handler,payload,tick,nil,{circuit=true}) then
-              d.previous=current; d.connected=connected; d.initial=false; d.resync=false
-            end
+            runtime.enqueue(c,sub.handler,payload,tick,nil,{circuit=true})
+            -- A full inbox loses the notification, not the successful observation.
+            d.previous=current; d.connected=connected; d.initial=false; d.resync=false
           end
         end)
         if not admitted then errors.raise('E_BUSY','logic notification envelope exhausted; run stopped rather than losing observations') end

@@ -102,6 +102,27 @@ function M.run()
       assert(f.content.console.output.text:find('Shell',1,true) and f.content.console.output.text:find('player '..b.index,1,true))
       for _,entry in ipairs(rec.logs) do assert(#entry.text<=limits.console_bytes and not entry.text:find(string.rep('x',256),1,true),'partial oversized print was appended') end
     end)
+    group('native-methods-and-labels',function()
+      execute([[local n,t=0,{_G='text',__tc_data=4}; function t:get() return self._G end ]]..
+        [[local function receiver() n=n+1; return t end ]]..
+        [[goto check; ::check:: assert(receiver():get()=='text' and n==1 and t.__tc_data==4)]])
+      tick=tick+1; execute('goto invalid; local n=1; ::invalid:: return n',false)
+    end)
+    group('native-patterns-and-math',function()
+      execute([[local f,e=math.frexp(8); assert(math.ldexp(f,e)==8 and math.pow(2,3)==8 and math.huge>1e300); ]]..
+        [[local it=('x=7'):gmatch('(%a)=(%d)'); local k,v=it(); assert(k=='x' and v=='7' and select('#',it())==0); ]]..
+        [[assert(('abc'):match('b')=='b' and ('abc'):gsub('b','.')=='a.c' and ('abc').dump==nil)]])
+    end)
+    group('metatable-boundaries',function()
+      execute([[local n=0; local function trap() n=n+1 end; local t=setmetatable({},{__index=trap,__pairs=trap,__len=trap,__tostring=trap,__metatable=false}); ]]..
+        [[local q=peripheral.wrap(']]..out.id..[[','red'); assert(not pcall(setmetatable,{},q) and not pcall(setmetatable,q,{})); ]]..
+        [[assert(not pcall(q.setOutput,{{signal=t,count=1}})); assert(not pcall(computer.setState,'bad',{x=t})); ]]..
+        [[assert(not pcall(computer.log,t)); print(t); assert(n==0 and tostring(t)=='table')]])
+      assert(not rec.state.bad and rec.logs[#rec.logs].text:match('output: table$'))
+      local committed=rec.shell.values
+      tick=tick+1; execute('bad={inner=setmetatable({},{__pairs=function() computer.setState("unexpected",true) end})}',false)
+      assert(committed==rec.shell.values and not rec.state.unexpected)
+    end)
     group('direct-output-arity-attribution-and-invalid-text',function()
       local n=#rec.logs
       local create=environment.new; local snapshots=0
@@ -336,11 +357,17 @@ function M.run()
     group('queue-capacity-and-fair-program-dispatch',function()
       runtime.save(rec.id,'function start(e) computer.setState("neighbor",true); peripheral.setMonitorSyncGroup({{name="'..screen.id..'",wire="red"}}) end',0)
       assert(runtime.activate(rec.id,tick)); editor.refresh(a)
-      for i=1,limits.shell_pending_entries do submit('x='..i) end
+      for i=1,12 do submit('x='..i) end
+      local overhead=40+#rec.shell.id
+      while limits.shell_pending_bytes-rec.shell.pending_bytes>limits.shell_source_bytes+overhead do
+        submit('--'..string.rep('x',limits.shell_source_bytes-2))
+      end
+      submit('--'..string.rep('x',limits.shell_pending_bytes-rec.shell.pending_bytes-overhead-2))
+      local count=#rec.shell.pending; assert(count>8 and rec.shell.pending_bytes==limits.shell_pending_bytes)
       local input=f.content.console.prompt.command; input.text='x=999'; editor.on_text{player_index=a.index,element=input,tick=tick}
-      editor.on_confirmed{player_index=a.index,element=input,tick=tick}; assert(input.text=='x=999' and #rec.shell.pending==limits.shell_pending_entries)
+      editor.on_confirmed{player_index=a.index,element=input,tick=tick}; assert(input.text=='x=999' and #rec.shell.pending==count)
       dispatch(); tick=tick+1; dispatch(); assert(rec.state.neighbor and rec.status=='running')
-      for _=1,limits.shell_pending_entries do if shell.waiting(rec) then tick=tick+1; dispatch() end end
+      for _=1,count do if shell.waiting(rec) then tick=tick+1; dispatch() end end
       local selection=rec.monitor_sync; assert(selection)
       tick=tick+1; assert(execute('peripheral.setMonitorSyncGroup({{name="'..screen.id..'",wire="red"}})',false).code=='E_BUSY')
       assert(rec.monitor_sync==selection,'shell conflict changed program selection')
@@ -386,7 +413,7 @@ function M.run()
       assert(rec.shell.diagnostic.code=='E_BUDGET' and rec.status=='running')
       local ctx=runtime.context(rec,tick); local spent=ctx.machine.work
       assert(runtime.context(rec,tick).machine.work==spent)
-      tick=tick+1; execute('assert(x==8)')
+      tick=tick+1; execute('assert(x==12)')
       for _,text in ipairs({
         'xpcall(function() for i=1,1024 do computer.getState("refusal_payload") end end,function(e) computer.setState("unsafe_handler",true) end)',
         'xpcall(function() error("x") end,function(e) for i=1,1024 do computer.getState("refusal_payload") end end)',
@@ -395,7 +422,7 @@ function M.run()
         local graph=rec.shell.values
         tick=tick+1; assert(execute(text,false).code=='E_BUDGET')
         assert(rec.status=='running' and rec.shell.values==graph and not rec.state.unsafe_handler)
-        tick=tick+1; execute('assert(x==8)')
+        tick=tick+1; execute('assert(x==12)')
       end
     end)
     group('failed-activation-and-automatic-fault-retain-values',function()
@@ -404,7 +431,7 @@ function M.run()
       assert(not runtime.activate(rec.id,tick) and rec.shell==session and rec.shell.values==graph and rec.status=='running')
       runtime.fault(rec,{code='E_PROGRAM',message='fixture program fault'},tick)
       assert(rec.shell==session and rec.shell.values==graph)
-      tick=tick+1; execute('assert(x==8)')
+      tick=tick+1; execute('assert(x==12)')
       runtime.save(rec.id,old,rec.saved_revision); assert(runtime.activate(rec.id,tick))
       assert(not rec.shell)
       tick=tick+1; rec.power_checked_tick=tick; assert(scheduler.dispatch(rec,tick))
@@ -437,17 +464,17 @@ function M.run()
       tick=tick+1; execute('payload=nil --'..string.rep('x',limits.shell_source_bytes-14))
       assert(shell.reset(rec,'fixture')); editor.refresh(a)
       local assignments={}
-      for i=1,limits.shell_bindings do assignments[#assignments+1]='v'..i..'='..i end
+      for i=1,100 do assignments[#assignments+1]='v'..i..'='..i end
       tick=tick+1; execute(table.concat(assignments,';'))
-      graph=rec.shell.values
-      tick=tick+1; assert(execute('overflow=true',false).code=='E_LIMIT'); assert(rec.shell.values==graph)
+      local name=string.rep('v',150)
+      tick=tick+1; execute(name..'=v100'); tick=tick+1; execute('assert('..name..'==100)')
       assert(shell.reset(rec,'fixture')); editor.refresh(a)
     end)
-    group('iterative-deep-graph-and-node-refusal',function()
-      execute('deep={}; local c=deep; for i=1,300 do c.next={}; c=c.next end')
-      tick=tick+1; execute('local c=deep; for i=1,300 do c=c.next end; assert(c~=nil)')
+    group('iterative-depth-and-cyclic-aliases',function()
+      execute('deep={}; local c=deep; for i=1,15 do c.next={}; c=c.next end; c.loop=deep')
+      tick=tick+1; execute('local c=deep; for i=1,15 do c=c.next end; assert(c.loop==deep)')
       local graph=rec.shell.values
-      tick=tick+1; assert(execute('deep={}; local c=deep; for i=1,400 do c.next={}; c=c.next end',false).code=='E_LIMIT')
+      tick=tick+1; assert(execute('deep={}; local c=deep; for i=1,16 do c.next={}; c=c.next end',false).code=='E_LIMIT')
       assert(rec.shell.values==graph)
       tick=tick+1; execute('deep=nil')
     end)
@@ -487,11 +514,11 @@ function M.run()
     end)
     group('print-exact-prefix-byte-boundary-and-no-refusal-eviction',function()
       local prefix='Shell #42 output: '
-      local bytes=limits.console_bytes-#prefix
+      local bytes=limits.console_bytes-#prefix-runtime.log_overhead
       tick=tick+1
       local ok,d=shell.evaluate(rec,'print(string.rep("x",'..bytes..'))',tick,42)
       assert(ok,d and d.message)
-      assert(#rec.logs==1 and #rec.logs[1].text==limits.console_bytes and rec.logs[1].text==prefix..string.rep('x',bytes))
+      assert(#rec.logs==1 and #rec.logs[1].text+runtime.log_overhead==limits.console_bytes and rec.logs[1].text==prefix..string.rep('x',bytes))
       local entry,graph,retained=rec.logs[1],rec.shell.values,rec.log_bytes
       tick=tick+1; ok,d=shell.evaluate(rec,'print(string.rep("x",'..(bytes+1)..'))',tick,42)
       assert(not ok and d.code=='E_LIMIT' and #rec.logs==1 and rec.logs[1]==entry and rec.log_bytes==retained and rec.shell.values==graph)

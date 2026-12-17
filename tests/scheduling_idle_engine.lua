@@ -108,7 +108,7 @@ function M.on_tick(event)
   if x.phase=='frozen' then
     if not resume then return end
     resume=false; x.phase='resumed'; x.measured=0; x.quiet=0; x.busy=0; x.beats=c.state.beats or 0
-    -- The first tick after load performs the one-time retained-state migration check.
+    -- Exclude the first tick after load from the steady-state window.
     scheduler.tick(event.tick); x.beats=c.state.beats or 0
     return
   end

@@ -21,6 +21,12 @@ function M.run()
   refused('E_ARGUMENT',data.measure,cycle,spend)
   refused('E_ARGUMENT',data.measure,{[2]='sparse'},spend)
   local r={dashboard=model.new()}
+  local wide=string.rep('x',17000)
+  model.set_tab(r,1,tab(wide),spend)
+  local saved=r.dashboard
+  assert(saved.tabs['1'].definition.content.children[1].text==wide)
+  refused('E_CAPACITY',model.set_tab,r,1,tab(string.rep('x',limits.peripheral_call_bytes)),spend)
+  assert(r.dashboard==saved)
   model.set_tab(r,1,{title='Empty',content={type='row',id='empty',children={}}},spend)
   assert(#r.dashboard.tabs['1'].definition.content.children==0)
   for slot=1,6 do model.set_tab(r,slot,tab(),spend) end

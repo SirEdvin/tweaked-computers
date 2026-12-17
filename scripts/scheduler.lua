@@ -9,14 +9,6 @@ local budgets = require('scripts.runtime.budget-settings')
 local shell = require('scripts.runtime.shell')
 local principal = require('scripts.runtime.principal')
 local M = {}
-local migrated_root
-local function migrate(root,tick)
-  if migrated_root~=root then
-    if not runtime.migrate(root,tick) then return false end
-    migrated_root=root
-  end
-  return true
-end
 local hooks={lifecycle={},sample={},notifications={},render={}} -- Arrays sorted by name at registration.
 local refusal={} -- Host-only ephemeral maintenance deferral identity.
 local render_reservation=0
@@ -86,10 +78,7 @@ function M.maintenance(root,tick,for_render)
       reserved=requested; s.last_render_boost_tick=tick
     end
     s.maintenance_tick=tick; s.maintenance_spent=0; s.render_reserved_work=reserved
-  elseif s.render_reserved_work==nil then
-    s.render_reserved_work=render_reservation -- Legacy same-tick ledger, no credit reset.
   end
-  -- Old saves have no alias. Attach only on synchronized admission, never load.
   assert(root.ledger.maintenance==nil or root.ledger.maintenance==s,'invalid maintenance ledger alias')
   root.ledger.maintenance=s
   return function(n)
@@ -97,8 +86,9 @@ function M.maintenance(root,tick,for_render)
     assert(errors.integer(n,0,1000000000),'invalid maintenance cost')
     -- Read live ceilings even for an already captured spend callback. A setting
     -- increase cannot reclaim guest credits already spent under the old split.
-    local guest_spent=root.ledger.tick==tick and root.ledger.total or 0
-    local ceiling=math.min(limits.maintenance_work_per_tick-(for_render and 0 or s.render_reserved_work),
+    -- The final invocation may exceed its start threshold, never the maintenance reservation.
+    local guest_spent=root.ledger.tick==tick and (root.ledger.closed or root.ledger.total) or 0
+    local ceiling=math.min(limits.maintenance_work_per_tick-(for_render and 0 or s.render_reserved_work or render_reservation),
       limits.host_work_per_tick-guest_spent)
     if s.maintenance_spent+n>ceiling then error(refusal,0) end
     s.maintenance_spent=s.maintenance_spent+n
@@ -140,6 +130,7 @@ local function render_spend()
   return lazy_render
 end
 function M.advance_timers(rec,tick,spend)
+  if registry.suspended() then return end
   if rec.status~='running' or not principal.available(rec) then return end
   spend(limits.timers*limits.timers+#rec.queue+1)
   local due={}
@@ -160,7 +151,8 @@ function M.advance_timers(rec,tick,spend)
     else
       local event={name='timer',timer_id=timer.id,scheduled_tick=timer.deadline,
         interval_ticks=timer.interval,missed=missed,payload=timer.payload}
-      if not runtime.enqueue(rec,timer.handler,event,tick,spend,{timer_id=timer.id}) then return end
+      -- A capacity drop is a completed attempt. A spend refusal unwinds before it.
+      runtime.enqueue(rec,timer.handler,event,tick,spend,{timer_id=timer.id})
     end
     if timer.interval then timer.deadline=deadline else rec.timers[timer.id]=nil end
   end
@@ -219,11 +211,11 @@ local function dispatch_program(rec,tick)
   return true
 end
 function M.dispatch(rec,tick)
+  if registry.suspended() then return false end
   if rec.last_dispatch_tick==tick then return false end
   if not rec.body.valid then return dispatch_program(rec,tick) end
   if not principal.available(rec) then return false end
   local root=registry.get()
-  if not migrate(root,tick) then return false end
   if (root.ledger.tick==tick and root.ledger.total or 0)>=admission.host_ceiling(root.ledger,tick) then return false end
   local pending=shell.waiting(rec)
   local program=rec.status=='running' and #rec.queue>0
@@ -268,6 +260,9 @@ function M.drain_clock(kind,tick,spend,max_items,fn)
   for _,pending in ipairs(retry) do registry.maintenance_set(kind,pending.id,pending.owner,pending.tick) end
   if not ok then error(problem,0) end
 end
+M.register_phase('notifications','loss-warnings',function(tick,spend)
+  M.drain_clock('loss',tick,spend,nil,runtime.warn_loss)
+end,function(root,tick) return registry.clock_due(root,'loss',tick) end)
 function M.viewer_tick(kind,tick,spend,refresh)
   if tick%15~=0 then return end
   M.drain_clock(kind,tick,spend,nil,function(item)
@@ -284,10 +279,8 @@ function M.tick(tick)
     return
   end
   if root.scheduling_diagnostic then return end
-  if not migrate(root,tick) then return end
   local ledger=root.ledger
-  if type(ledger)~='table' or ledger.version~=2 or not errors.integer(ledger.total,0,1000000000)
-    or not errors.integer(ledger.tick,-1,9007199254740991) or tick<ledger.tick
+  if not admission.valid_header(ledger) or tick<ledger.tick
     or not render_state_valid(root.scheduler,tick)
     or ledger.maintenance~=nil and ledger.maintenance~=root.scheduler then
     -- Validate the shared retained clock/header before timers or callbacks can
@@ -300,12 +293,14 @@ function M.tick(tick)
   if root.scheduler.last_tick==tick then return end -- No same-tick replay/credit refresh.
   root.scheduler.last_tick=tick
   lazy_root,lazy_tick,lazy_spend,lazy_render=root,tick,nil,nil
+  if root.recovery_failure then principal.suspend(root,root.recovery_failure) end
   phase('lifecycle',root,tick,tick_spend)
   if root.scheduling_diagnostic then return end
   phase('sample',root,tick,tick_spend)
   if root.scheduling_diagnostic then return end
   phase('notifications',root,tick,tick_spend)
   if root.scheduling_diagnostic then return end
+  if registry.suspended() then return phase('render',root,tick,render_spend) end
   local s=root.scheduler
   local due
   while true do
@@ -336,7 +331,12 @@ function M.tick(tick)
       return registry.ready_round(function(n) return M.try_maintenance(function() spend(n) end) end)
     end)
     if admitted then
-      for _,item in ipairs(round) do
+      for i,item in ipairs(round) do
+        -- A partial snapshot is not a grant. Leave the first unserved identity ahead of new arrivals.
+        if i>1 and ledger.tick==tick and ledger.total>=admission.host_ceiling(ledger,tick) then
+          if s.ready[item.id]==item then s.ready_head=item.id; break end
+        end
+        if round.partial and s.ready[item.id]==item then s.ready_head=item.next end
         local rec=root.computers[item.id]
         if s.ready[item.id]==item and rec and rec.generation==item.generation
           and rec.run_id==item.run_id and (rec.shell and rec.shell.id)==item.shell_id then

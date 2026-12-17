@@ -70,11 +70,32 @@ Error value. Omission has the same effect as nil.
 
 No result positions. See the behavior notes for normal-return versus failure semantics.
 
+<a id="symbol-getmetatable"></a>
+
+### getmetatable
+
+Read a temporary guest table's metatable. Host objects and primitive values are not permitted.
+A copy protects the installed fields. Nested values retain their identity.
+
+```text
+getmetatable(t: TC.GuestTable) -> result: TC.GuestValue
+```
+
+### Parameters
+
+t: TC.GuestTable
+Guest table to inspect.
+
+### Returns
+
+result: TC.GuestValue
+One shallow copy, the protection value for __metatable, or nil if absent.
+
 <a id="symbol-ipairs"></a>
 
 ### ipairs
 
-Return exactly iterator,table,0.
+Return exactly iterator,table,0 for raw iteration without a guest __ipairs hook.
 The iterator advances integer indexes from one until the first absent slot.
 False is present. The iterator returns index,value for a present slot.
 At termination, it returns exactly one nil.
@@ -152,7 +173,7 @@ Iteration completion returns exactly one nil (absent), with no value position.
 
 ### pairs
 
-Return exactly iterator,table,nil for generic iteration.
+Return exactly iterator,table,nil for raw iteration without a guest __pairs hook.
 Values retain identity. This helper grants no access to protected or private host tables.
 It does not guarantee sorting.
 
@@ -223,7 +244,7 @@ Earlier output survives later failures.
 
 Saved print and computer.log use the same bounded buffer. Console retains shell attribution.
 Output uses the admitted execution owner, not repeated physical discovery for each entry.
-Both byte and entry bounds apply. Canceled executions cannot append guest output.
+Entry metadata counts toward console_bytes. Canceled executions cannot append guest output.
 The native display shows tabs as spaces without changing raw retained/copyable bytes.
 
 ```text
@@ -280,7 +301,7 @@ rawget(t: TC.GuestTable, key: TC.GuestValue) -> value: TC.GuestValue
 ### Parameters
 
 t: TC.GuestTable
-Guest-owned plain table, not a protected API handle.
+Guest-owned table, not a protected API handle.
 
 key: TC.GuestValue
 Required key position. Explicit nil or NaN means absent.
@@ -305,7 +326,7 @@ rawlen(value: string|TC.GuestTable) -> length: integer
 ### Parameters
 
 value: string|TC.GuestTable
-Byte string or guest-owned plain table.
+Byte string or guest-owned table.
 
 ### Returns
 
@@ -331,7 +352,7 @@ rawset(t: TC.GuestTable, key: TC.GuestValue, value: TC.GuestValue) -> table: TC.
 ### Parameters
 
 t: TC.GuestTable
-Mutable guest-owned plain table.
+Mutable guest-owned table.
 
 key: TC.GuestValue
 Valid nonnil, non-NaN guest key, including transient references.
@@ -390,6 +411,31 @@ Ordered input tuple, possibly empty.
 
 count: integer
 The index '#' selects count, the exact number of trailing positions, including nil. This overload returns one integer.
+
+<a id="symbol-setmetatable"></a>
+
+### setmetatable
+
+Install a shallow copy of the supplied fields or remove the metatable with nil.
+The helper refuses protected tables, host objects, weak tables and finalizers.
+Changes to the supplied fields require a new installation. Nested guest values retain identity.
+
+```text
+setmetatable(t: TC.GuestTable, mt: TC.GuestTable|nil) -> result: TC.GuestTable
+```
+
+### Parameters
+
+t: TC.GuestTable
+Target guest table. A table with a metatable cannot enter persistent data.
+
+mt: TC.GuestTable|nil
+Guest fields without __gc or __mode, or explicit nil to remove the metatable.
+
+### Returns
+
+result: TC.GuestTable
+The original target table.
 
 <a id="symbol-tonumber"></a>
 
@@ -487,7 +533,7 @@ unpack(t: TC.GuestTable, i?: integer, j?: integer) -> ...: TC.GuestValue
 ### Parameters
 
 t: TC.GuestTable
-Guest-owned plain table. This table can be sparse.
+Guest-owned table. This table can be sparse.
 
 i (optional): integer
 Start, default 1. Native integer-index limits apply.

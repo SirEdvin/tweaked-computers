@@ -653,7 +653,7 @@ Action: retire. Original SHA-256: `36e55720b823c071191ffe23b2f7691b63bad779cf86c
 | Old identity | Source | Kind | SHA-256 |
 | --- | --- | --- | --- |
 | `docs/player/api/kv.md:1` | `examples/api-contract/player-kv-1.lua` | program | `0cde28a197c4194ddeea29cfb1925edb6dc56f5d7c2879fa4f7cbcb9f33de0f1` |
-| `docs/player/api/language.md:1` | `examples/function-program.lua` | program | `5f6fe0704335a87c30e7f1a448ce44524f9551e43b6fbd3945355d819a89204a` |
+| `docs/player/api/language.md:1` | `tools/data/retained-function-program.lua` | program | `5f6fe0704335a87c30e7f1a448ce44524f9551e43b6fbd3945355d819a89204a` |
 | `docs/player/api/recipe-searcher.md:1` | `examples/api-contract/player-recipe-searcher-1.lua` | program | `415ba1d6c28d6e62e606990afbd33739e332c4685cbd373e15a5513c09052a32` |
 | `openspec/api/examples.md:1` | `examples/api-contract/api-examples-1.lua` | program | `2a428d4af089e1b618d9db595d886f7414ead10da1e85dcdec78e0b46e882ba3` |
 | `openspec/specs/computer-runtime/base-globals-api.md:1` | `examples/api-contract/computer-runtime-base-globals-api-1.lua` | program | `0df13a8effb19503f4d63234dd22ca32e099272dfbaa5ddece6e99c8d7b5968b` |
@@ -671,6 +671,6 @@ Action: retire. Original SHA-256: `36e55720b823c071191ffe23b2f7691b63bad779cf86c
 | `openspec/specs/peripheral-network/lua-api.md:1` | `examples/api-contract/peripheral-network-lua-api-1.lua` | program | `2f1e4ba118b5d9249711fd5278f83e5ee3a0bdbe9358e80d570783287b0775d9` |
 | `openspec/specs/production-statistics/lua-api.md:1` | `examples/api-contract/production-statistics-lua-api-1.lua` | program | `f7dd0b7e912eb81ea446120bfca63740eb4e7caa0576b4d2d424e748f0fb4291` |
 | `openspec/specs/program-editor/lua-api.md:1` | `examples/api-contract/program-editor-lua-api-1.lua` | program | `7fe080015a216b930484945e02a04d201973a9c2ff94e295452bbff2f9e4b211` |
-| `openspec/specs/program-source/lua-api.md:1` | `examples/function-program.lua` | program | `5f6fe0704335a87c30e7f1a448ce44524f9551e43b6fbd3945355d819a89204a` |
+| `openspec/specs/program-source/lua-api.md:1` | `tools/data/retained-function-program.lua` | program | `5f6fe0704335a87c30e7f1a448ce44524f9551e43b6fbd3945355d819a89204a` |
 | `openspec/specs/recipe-searcher/lua-api.md:1` | `examples/recipe-searcher-program.lua` | program | `846cfeadc91ce9611595b66bbbd73930ffd53881b9d89a1043b22685312fe96d` |
 | `openspec/specs/speaker-peripheral/lua-api.md:1` | `examples/api-contract/speaker-peripheral-lua-api-1.lua` | program | `c0f0f988f5ceaac576dcf6a20dc1ad45f340e776fbee1d20361bbb03f12be908` |

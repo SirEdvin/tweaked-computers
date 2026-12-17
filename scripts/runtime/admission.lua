@@ -1,20 +1,24 @@
 local limits = require('scripts.runtime.limits')
 local errors = require('scripts.runtime.errors')
+local guest_max=require('scripts.runtime.budget-settings').guest_max
 local M = {}
 -- This plain ledger is owned by the synchronized scheduler, never by a guest/cache.
 function M.new()
   return {version = 2, tick = -1, total = 0, machines = {}}
 end
 local function plain(value) return type(value)=='table' and getmetatable(value)==nil end
-function M.upgrade(ledger)
-  if not plain(ledger) or ledger.version~=2
-    or not errors.integer(ledger.tick,-1,9007199254740991)
-    or not errors.integer(ledger.total,0,1000000000) or not plain(ledger.machines) then return false end
-  local count,total,seen=0,0,{}
+function M.valid_header(ledger)
+  return plain(ledger) and ledger.version==2 and errors.integer(ledger.tick,-1,9007199254740991)
+    and errors.integer(ledger.total,0,guest_max*2) and plain(ledger.machines)
+    and (ledger.closed==nil and ledger.total<=guest_max or errors.integer(ledger.closed,1,guest_max)
+      and ledger.closed<=ledger.total and ledger.total-ledger.closed<=guest_max)
+end
+function M.valid(ledger)
+  if not M.valid_header(ledger) then return false end
+  local total,seen=0,{}
   for id,machine in pairs(ledger.machines) do
-    count=count+1
-    if count>limits.active_computers or type(id)~='string' or #id==0 or not plain(machine)
-      or seen[machine] or not errors.integer(machine.work,0,1000000000)
+    if type(id)~='string' or #id==0 or not plain(machine)
+      or seen[machine] or not errors.integer(machine.work,0,guest_max*2)
       or not errors.integer(machine.compile,0,1000000000) or machine.allocations~=nil then return false end
     seen[machine]=true
     total=total+machine.work+machine.compile
@@ -27,22 +31,20 @@ function M.context(ledger, id, tick)
   assert(errors.integer(tick, 0, 9007199254740991), 'invalid admission tick')
   assert(tick >= ledger.tick, 'admission clock moved backwards')
   if tick > ledger.tick then
-    ledger.tick, ledger.total, ledger.machines = tick, 0, {}
+    ledger.tick, ledger.total, ledger.machines, ledger.closed = tick, 0, {}, nil
   end
   local machine = ledger.machines[id]
   if not machine then
-    local n = 0
-    for _ in pairs(ledger.machines) do n = n + 1 end
-    if n >= limits.active_computers then errors.raise('E_BUSY', 'active admission capacity reached') end
     machine = {work = 0, compile = 0}
     ledger.machines[id] = machine
   end
-  assert(plain(machine) and errors.integer(machine.work,0,1000000000)
+  assert(plain(machine) and errors.integer(machine.work,0,guest_max*2)
     and errors.integer(machine.compile,0,1000000000) and machine.allocations==nil,'invalid admission record')
   return {ledger = ledger, machine = machine, tick = tick, id = id}
 end
 -- A live decrease cannot reuse maintenance credits already spent this tick.
 function M.host_ceiling(ledger,tick)
+  if ledger.tick==tick and ledger.closed then return 0 end
   local s=ledger.maintenance
   local spent=s and s.maintenance_tick==tick and s.maintenance_spent or 0
   return math.max(0,limits.host_work_per_tick-math.max(limits.maintenance_work_per_tick,spent))
@@ -53,7 +55,7 @@ local function current(ctx)
 end
 function M.begin_preparation(ctx)
   current(ctx)
-  assert(not ctx.preparation,'nested preparation')
+  assert(not ctx.preparation and not ctx.remaining,'nested preparation')
   ctx.preparation={total=ctx.ledger.total,compile=ctx.machine.compile}
 end
 function M.finish_preparation(ctx)
@@ -69,38 +71,52 @@ local function refused(ctx,kind,amount)
   end
   return false
 end
-function M.reserve(ctx, kind, amount)
-  assert(errors.integer(amount, 0, 1000000000), 'invalid work reservation')
+-- Only the consume-before-entry path can grant an invocation allowance.
+function M.start(ctx)
+  current(ctx)
+  assert(ctx.preparation and not ctx.preparation.deferred and not ctx.remaining)
+  ctx.preparation=nil
+  ctx.remaining=limits.host_work_per_tick-limits.maintenance_work_per_tick
+  ctx.threshold=M.host_ceiling(ctx.ledger,ctx.tick)
+  if ctx.ledger.total>=ctx.threshold then ctx.ledger.closed=ctx.threshold end
+end
+local function available(ctx)
+  if ctx.remaining then return ctx.remaining end
+  local ledger=ctx.ledger
+  return math.max(0,M.host_ceiling(ledger,ctx.tick)-ledger.total)
+end
+local function debit(ctx,kind,n)
+  local ledger,machine=ctx.ledger,ctx.machine
+  machine[kind]=machine[kind]+n
+  ledger.total=ledger.total+n
+  if ctx.remaining then
+    ctx.remaining=ctx.remaining-n
+    if ledger.total>=ctx.threshold then ledger.closed=ctx.threshold end
+  end
+end
+function M.reserve(ctx,kind,amount)
+  assert(errors.integer(amount,0,1000000000),'invalid work reservation')
   current(ctx)
   assert(kind=='work' or kind=='compile','unknown admission kind')
   if kind=='compile' and ctx.machine.compile+amount>limits.compile_work
-    or ctx.ledger.total+amount>M.host_ceiling(ctx.ledger,ctx.tick) then return refused(ctx,kind,amount) end
-  ctx.machine[kind]=ctx.machine[kind]+amount
-  ctx.ledger.total=ctx.ledger.total+amount
+    or amount>available(ctx) then return refused(ctx,kind,amount) end
+  debit(ctx,kind,amount)
   return true
 end
--- Bind immutable identity only; shared host admission remains live.
 function M.bind(ctx)
   current(ctx)
-  local ledger,machine,tick,id=ctx.ledger,ctx.machine,ctx.tick,ctx.id
-  -- Hot path (every guest charge): the same checks as errors.integer/host_ceiling, inlined.
   return function(n)
     if n~=1 and not (type(n)=='number' and n%1==0 and n>=0 and n<=1000000000) then error('invalid work reservation',0) end
-    if ledger.version~=2 or tick~=ledger.tick or ledger.machines[id]~=machine then error('stale admission context',0) end
-    local total=ledger.total+n
-    local s=ledger.maintenance
-    local floor=s and s.maintenance_tick==tick and s.maintenance_spent or 0
-    if floor<limits.maintenance_work_per_tick then floor=limits.maintenance_work_per_tick end
-    local ceiling=limits.host_work_per_tick-floor
-    if total>ceiling and total>0 then return refused(ctx,'work',n) end
-    machine.work,ledger.total=machine.work+n,total
+    current(ctx)
+    if n>available(ctx) then return refused(ctx,'work',n) end
+    debit(ctx,'work',n)
     return true
   end
 end
 -- Private host traces only. Refusal retains the exact accepted charge prefix.
 local function replay(ctx,kind,ceiling,charges)
   current(ctx)
-  local available=math.min(ceiling-ctx.machine[kind],M.host_ceiling(ctx.ledger,ctx.tick)-ctx.ledger.total)
+  local available=math.max(0,math.min(ceiling-ctx.machine[kind],available(ctx)))
   local accepted,refusal=charges.total
   if accepted>available then
     accepted=0
@@ -109,7 +125,7 @@ local function replay(ctx,kind,ceiling,charges)
       accepted=accepted+cost
     end
   end
-  ctx.machine[kind]=ctx.machine[kind]+accepted; ctx.ledger.total=ctx.ledger.total+accepted
+  debit(ctx,kind,accepted)
   if refusal then return refused(ctx,kind,refusal) end
   return charges.total<=available
 end

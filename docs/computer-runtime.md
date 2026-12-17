@@ -14,7 +14,8 @@ Stop cannot interrupt code that does not return control to the host.
 Host APIs still require source validation, current authority, host-work admission, and valid data.
 
 One saved source document declares exported `function name(...) ... end`
-functions (API 1 implicit). No top-level returns, effects or initializers. Optional
+functions (API 1 implicit). Top-level local configuration accepts literals only.
+The runtime rejects top-level returns and effects. Optional
 top-level `local function` helpers have ordinary lexical scope and are not exports.
 Public bindings are immutable. Genuine locals and parameters can shadow them.
 
@@ -51,10 +52,10 @@ State is finite booleans/numbers/strings, dense arrays or string-keyed maps.
 False/empty strings are values. Deletion is separate. Cycles, metatables,
 functions, mixed/sparse arrays, nonfinite numbers and host objects are refused
 before mutation. Accounting includes keys/container metadata and aggregate
-state nodes/bytes. Snapshots cannot mutate the original state.
+state bytes. Snapshots cannot mutate the original state.
 
 General events: peripheral_attach, peripheral_detach, monitor_resize,
-monitor_touch, power_restored. Logic events are registered through their owning
+monitor_touch, modem_message. Logic events are registered through their owning
 peripheral, not computer.on. Register handler names, never functions. Each event
 has name, dispatch tick, global FIFO sequence, computer_id and run_id.
 Private helpers and nested functions cannot be registered by name or value.
@@ -62,10 +63,10 @@ Private helpers and nested functions cannot be registered by name or value.
 Timer durations are positive safe integer ticks. Equal deadlines use creation
 order. Recurring overdue work coalesces, including already queued notifications.
 One event keeps its first scheduled_tick and accumulates missed intervals.
-The next deadline stays aligned. One-shots are consumed on queue admission.
+The next deadline stays aligned. A one-shot expires after one delivery attempt, even if the queue is full.
 Cancellation still removes admitted work. Custom devices need no electricity.
 Electrical loss/restoration does not pause callbacks, discard events or clear
-owned outputs. `power_restored` remains an inert compatibility registration.
+owned outputs.
 Physical invalidation, stop/fault and definitive authority loss retain their
 existing safety cleanup. Cold load does not replay startup or emit restoration.
 
@@ -73,7 +74,7 @@ An ordinary failure can be caught with pcall. Uncaught errors fault the run.
 An error table cannot suppress or forge private host-work refusal or stop controls.
 Earlier successful effects stay committed. There is no callback transaction.
 Diagnostics retain original-source lines where available, active revision, and run ID, with bounded messages.
-Native diagnostics use column 1 when no column is available. Logs evict oldest entries to fit both limits.
+Native diagnostics use column 1 when no column is available. The Console removes the oldest entries to fit the byte limit, including metadata.
 
 ## Host integration (TC04/TC06 and later cards)
 
@@ -128,7 +129,11 @@ Body/child LuaEntity references are host-only. Never return these records to gue
 - `enqueue(record,handler_name,payload,tick,spend?,metadata?) -> admitted, reason?`
   copies a named payload, overrides all BaseEvent authority fields, and assigns
   a global sequence. Metadata.timer_id is host-only timer cancellation bookkeeping.
-  Queue overflow visibly faults/cleans the run, not silently drops history.
+  A full queue rejects only the incoming notification. The reason is `entries` or `bytes`, in that order.
+  The host keeps earlier entries, the run and its outputs. It does not retry lost notifications.
+  Maintenance shows totals per event and reason. A plus sign identifies a saturated count.
+  The Console combines pending losses at intervals of at least 60 simulation ticks.
+  Cancellation and successful coalescing do not count as losses.
   Inactive admission returns false. Size/type errors throw.
 - `emit(id,general_event_name,payload,tick,spend?) -> boolean` delivers matching
   registrations in creation order. All copy work is admitted before publication.
@@ -219,8 +224,9 @@ Preparation that cannot fit fresh allowances fails rather than waiting indefinit
 The scheduler consumes an admitted item immediately before execution. Started code is never repeated after refusal or failure.
 The ledger retains per-ID host-work and compilation spending until a later real tick.
 Source replacement, stop, removal, repeated tick dispatch and cold load cannot
-renew it. Backwards clocks are refused. Program and Console host admission uses at most the configured
-host-work ceiling minus effective reserved maintenance. The 5000000 host / 200000 maintenance defaults leave 4800000 guest units.
+renew it. The scheduler rejects backward clocks. The shared start threshold excludes reserved maintenance.
+Each started invocation gets its full API allowance. Its charges can take the total above the threshold.
+With the default settings, 5000000 host units minus 200000 maintenance units give 4800000 units per invocation.
 Maintenance is not extra work.
 Compilation, maintenance, and shared-host allowances are
 runtime-global [Map settings](player/api/limits.md#live-mod-settings).

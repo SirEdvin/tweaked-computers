@@ -1,6 +1,6 @@
 ---@meta
 
----This type is a transient guest-owned plain table or detached snapshot.
+---This type is a transient guest-owned table or detached snapshot.
 ---Helpers reject protected namespaces, protected facades and foreign tables.
 ---Transient reference keys, aliases and cycles are possible.
 ---Ordinary Data and Console retention have stricter rules.
@@ -123,16 +123,30 @@ function xpcall(fn, handler, ...) end
 ---
 ---Saved print and computer.log use the same bounded buffer. Console retains shell attribution.
 ---Output uses the admitted execution owner, not repeated physical discovery for each entry.
----Both byte and entry bounds apply. Canceled executions cannot append guest output.
+---Entry metadata counts toward console_bytes. Canceled executions cannot append guest output.
 ---The native display shows tabs as spaces without changing raw retained/copyable bytes.
 ---@param ... TC.GuestValue Ordered values to format. Nil and false remain in the output.
 function print(...) end
+
+---Read a temporary guest table's metatable. Host objects and primitive values are not permitted.
+---A copy protects the installed fields. Nested values retain their identity.
+---@param t TC.GuestTable Guest table to inspect.
+---@return TC.GuestValue result One shallow copy, the protection value for __metatable, or nil if absent.
+function getmetatable(t) end
+
+---Install a shallow copy of the supplied fields or remove the metatable with nil.
+---The helper refuses protected tables, host objects, weak tables and finalizers.
+---Changes to the supplied fields require a new installation. Nested guest values retain identity.
+---@param t TC.GuestTable Target guest table. A table with a metatable cannot enter persistent data.
+---@param mt TC.GuestTable|nil Guest fields without __gc or __mode, or explicit nil to remove the metatable.
+---@return TC.GuestTable result The original target table.
+function setmetatable(t, mt) end
 
 ---This helper does a raw lookup in a guest-owned table.
 ---Both arguments are required. An explicit nil or NaN key returns one nil.
 ---The helper returns the identical stored value without copying or metamethods.
 ---It refuses protected namespaces, protected facades and foreign tables.
----@param t TC.GuestTable Guest-owned plain table, not a protected API handle.
+---@param t TC.GuestTable Guest-owned table, not a protected API handle.
 ---@param key TC.GuestValue Required key position. Explicit nil or NaN means absent.
 ---@return TC.GuestValue value Exactly one stored value or nil. Aliases remain unchanged.
 function rawget(t, key) end
@@ -144,7 +158,7 @@ function rawget(t, key) end
 ---
 ---Insertion, replacement, and deletion use native table behavior.
 ---An invalid key does not change the table.
----@param t TC.GuestTable Mutable guest-owned plain table.
+---@param t TC.GuestTable Mutable guest-owned table.
 ---@param key TC.GuestValue Valid nonnil, non-NaN guest key, including transient references.
 ---@param value TC.GuestValue Required value position. Nil deletes the key.
 ---@return TC.GuestTable table Identical input table, not a defensive copy.
@@ -153,7 +167,7 @@ function rawset(t, key, value) end
 ---This helper requires one argument.
 ---It returns byte length for strings or the native border for guest tables,
 ---not map cardinality. It refuses protected API tables and foreign values.
----@param value string|TC.GuestTable Byte string or guest-owned plain table.
+---@param value string|TC.GuestTable Byte string or guest-owned table.
 ---@return integer length Nonnegative byte length or native sequence border.
 function rawlen(value) end
 
@@ -188,7 +202,7 @@ function select(index, ...) end
 ---@overload fun(t: TC.GuestTable, key?: TC.GuestValue): absent: nil # Iteration completion returns exactly one nil (absent), with no value position.
 function next(t, key) end
 
----Return exactly iterator,table,nil for generic iteration.
+---Return exactly iterator,table,nil for raw iteration without a guest __pairs hook.
 ---Values retain identity. This helper grants no access to protected or private host tables.
 ---It does not guarantee sorting.
 ---@param t TC.GuestTable Guest-owned table/snapshot.
@@ -197,7 +211,7 @@ function next(t, key) end
 ---@return nil initial Explicit initial control value. This position is present.
 function pairs(t) end
 
----Return exactly iterator,table,0.
+---Return exactly iterator,table,0 for raw iteration without a guest __ipairs hook.
 ---The iterator advances integer indexes from one until the first absent slot.
 ---False is present. The iterator returns index,value for a present slot.
 ---At termination, it returns exactly one nil.
@@ -226,7 +240,7 @@ function table.pack(...) end
 ---Use explicit packed.n to retain trailing nil.
 ---An empty range returns zero values.
 ---Native index and stack limits apply, without a mod tuple ceiling.
----@param t TC.GuestTable Guest-owned plain table. This table can be sparse.
+---@param t TC.GuestTable Guest-owned table. This table can be sparse.
 ---@param i? integer Start, default 1. Native integer-index limits apply.
 ---@param j? integer End, default native #t. Native integer-index limits apply.
 ---@return TC.GuestValue ... Exact requested range, possibly empty and nil-bearing.
@@ -237,7 +251,7 @@ unpack = table.unpack
 
 ---Join a native sequence slice. Its selected elements must be strings or numbers.
 ---Numbers use native conversion. Temporary output has no mod byte or work ceiling.
----@param t TC.GuestTable Plain table with strings/numbers at each selected index.
+---@param t TC.GuestTable Guest table with strings/numbers at each selected index.
 ---@param sep? string Separator. Omission or nil means an empty string.
 ---@param i? integer First position, default 1. Native integer-index limits apply.
 ---@param j? integer Last position, default native #t. Native integer-index limits apply.
@@ -249,7 +263,7 @@ function table.concat(t, sep, i, j) end
 ---The three-argument form inserts at pos.
 ---
 ---Native index and argument rules apply. There is no mod temporary-growth quota.
----@param t TC.GuestTable Mutable plain table using native sequence borders.
+---@param t TC.GuestTable Mutable guest table using native sequence borders.
 ---@param pos integer Position 1..n+1 for the three-argument form.
 ---@param value TC.GuestValue New value. Nil uses native table insertion behavior.
 ---@overload fun(t: TC.GuestTable, value: TC.GuestValue)
@@ -259,7 +273,7 @@ function table.insert(t, pos, value) end
 ---A present sequence position returns exactly one removed value.
 ---The pinned engine returns zero values for empty or out-of-range removal.
 ---It does not add a nil result to preserve the former wrapper behavior.
----@param t TC.GuestTable Mutable plain table using native sequence borders.
+---@param t TC.GuestTable Mutable guest table using native sequence borders.
 ---@param pos? integer Default native #t. Native position and conversion rules apply.
 ---@return TC.GuestValue ... Exactly one removed value, or zero results for empty/out-of-range removal.
 function table.remove(t, pos) end
@@ -268,15 +282,15 @@ function table.remove(t, pos) end
 ---Comparator calls have no mod execution or depth quota.
 ---A comparator can have effects. Failure does not roll back effects or table reordering.
 ---This rule does not change atomic publication through state or device APIs.
----@param t TC.GuestTable Mutable plain table using native sequence borders.
+---@param t TC.GuestTable Mutable guest table using native sequence borders.
 ---@param less? fun(a: TC.GuestValue, b: TC.GuestValue): boolean Optional approved comparator. The default is native less-than.
 function table.sort(t, less) end
 
 ---These approved helpers operate on immutable byte strings, not Unicode.
 ---Temporary inputs and outputs have no mod byte, allocation, or work ceiling.
----Native errors and coercions apply except for documented safe-format and literal-find rules.
+---Native errors and conversions apply except for safe formatting and protected objects.
 ---String indexing exposes only this approved surface, never hidden host string members.
----Use dot calls: string.sub(s,...) instead of the forbidden string-method syntax.
+---Use string.sub(s,...) or s:sub(...). Both forms use the same helpers.
 ---@class TC.StringLibrary
 string = {}
 
@@ -332,20 +346,43 @@ function string.reverse(s) end
 ---@return string text Complete repetition, or empty when n is nonpositive.
 function string.rep(s, n, sep) end
 
----This helper searches only for literal text. The plain argument must be explicitly true.
----The helper supports no Lua patterns or captures.
----A match returns first,last (inclusive). No match returns exactly one nil.
----
----The helper uses native index conversion. Omitted or nil init means 1.
----A negative init counts from the end.
----@param s TC.StringInput Haystack bytes or a native-coercible number.
----@param needle TC.StringInput Literal search bytes or a native-coercible number. Empty strings are permitted.
----@param init TC.Numeric|nil Third position. Explicit nil selects the default 1.
----@param plain true Required fourth position. The helper refuses any other value.
----@return integer first One-based first matching byte when found.
----@return integer last Inclusive final matching byte. An empty match can precede first.
----@overload fun(s: TC.StringInput, needle: TC.StringInput, init: TC.Numeric|nil, plain: true): absent: nil # No match returns exactly one nil (absent), not two nil values.
+---Search with a Lua pattern or a literal string. Native pattern errors apply.
+---A negative start counts from the end. Position captures return numbers.
+---@param s TC.StringInput Source bytes or a convertible number.
+---@param needle TC.StringInput Lua pattern or literal search bytes.
+---@param init? TC.Numeric Start position. The default is 1.
+---@param plain? boolean True selects literal search without captures. The default is false.
+---@return integer first First matching byte on success.
+---@return integer last Inclusive final matching byte. An empty match ends before first.
+---@return string|integer ... Captures in order, or no additional results without captures.
+---@overload fun(s: TC.StringInput, needle: TC.StringInput, init?: TC.Numeric, plain?: boolean): absent: nil # No match returns exactly one nil (absent).
 function string.find(s, needle, init, plain) end
+
+---Find the first match of a Lua pattern. Invalid patterns can raise an error.
+---@param s TC.StringInput Source bytes or a convertible number.
+---@param pattern TC.StringInput Lua pattern with optional captures.
+---@param init? TC.Numeric Initial byte index, normally 1. Negative indices count from the end.
+---@return string|integer|nil ... Ordered captures, the whole match without captures, or exactly one nil for no match.
+function string.match(s, pattern, init) end
+
+---Get a temporary iterator over successive Lua pattern matches. A leading ^ does not anchor this iterator.
+---Each step returns the captures or the whole match without captures. The last step returns no values.
+---@param s TC.StringInput Source bytes or a convertible number.
+---@param pattern TC.StringInput Lua pattern. Position captures return integers.
+---@return fun(): ...: string|integer iterator One iterator for this invocation. You cannot save it.
+function string.gmatch(s, pattern) end
+
+---Replace pattern matches. A function receives all captures or the whole match without captures.
+---A table uses the first capture or the whole match as its key.
+---A nil or false result keeps the original text. Other results must be strings or numbers.
+---Errors do not reverse previous effects. Stop and fatal host refusal still apply.
+---@param s TC.StringInput Source bytes or a convertible number.
+---@param pattern TC.StringInput Lua pattern. Native pattern errors apply.
+---@param replacement TC.StringInput|TC.GuestTable|TC.Callable Replacement text with native percent substitutions, a guest lookup table or a function.
+---@param n? TC.Numeric Maximum matches to process. Omission selects all matches.
+---@return string result Complete output bytes.
+---@return integer count Number of matches processed, including unchanged matches.
+function string.gsub(s, pattern, replacement, n) end
 
 ---This helper does native formatting with safe descriptions for %s.
 ---It supports cdiouxXeEfgGqs and literal percent.
@@ -362,9 +399,10 @@ function string.format(format, ...) end
 ---These approved math helpers use native conversion, domains, results, and errors.
 ---Temporary results can be nonfinite. Persistent Data and device arguments still require their documented domains.
 ---There is no mod work, allocation, tuple, or call-depth quota.
----The library exposes no random, randomseed, huge, or fallback to other host functions.
+---The library exposes no random, randomseed or fallback to other host functions.
 ---@class TC.MathLibrary
 ---@field pi number Read-only native pi constant.
+---@field huge number Read-only positive infinity. You cannot store it as Data.
 math = {}
 
 ---Return the native absolute value.
@@ -484,3 +522,48 @@ function math.exp(x, ...) end
 ---@param ... TC.GuestValue Extra arguments ignored by the native helper.
 ---@return number result Native logarithm result, which can be nonfinite.
 function math.log(x, base, ...) end
+
+---Calculate the hyperbolic cosine with native numeric conversion.
+---@param x TC.Numeric Input number or convertible numeric string.
+---@param ... TC.GuestValue Extra arguments ignored by the native helper.
+---@return number result Native hyperbolic cosine.
+function math.cosh(x, ...) end
+
+---Calculate the hyperbolic sine with native numeric conversion.
+---@param x TC.Numeric Input number or convertible numeric string.
+---@param ... TC.GuestValue Extra arguments ignored by the native helper.
+---@return number result Native hyperbolic sine.
+function math.sinh(x, ...) end
+
+---Calculate the hyperbolic tangent with native numeric conversion.
+---@param x TC.Numeric Input number or convertible numeric string.
+---@param ... TC.GuestValue Extra arguments ignored by the native helper.
+---@return number result Native hyperbolic tangent.
+function math.tanh(x, ...) end
+
+---Calculate the base-ten logarithm with native numeric conversion.
+---@param x TC.Numeric Input number or convertible numeric string.
+---@param ... TC.GuestValue Extra arguments ignored by the native helper.
+---@return number result Native base-ten logarithm.
+function math.log10(x, ...) end
+
+---Calculate the power with native numeric conversion.
+---@param x TC.Numeric Input number or convertible numeric string.
+---@param y TC.Numeric Exponent for the calculation.
+---@param ... TC.GuestValue Extra arguments ignored by the native helper.
+---@return number result Native power.
+function math.pow(x, y, ...) end
+
+---Calculate the product of x and two to the power of y with native numeric conversion.
+---@param x TC.Numeric Input number or convertible numeric string.
+---@param y TC.Numeric Exponent for the calculation.
+---@param ... TC.GuestValue Extra arguments ignored by the native helper.
+---@return number result Native product of x and two to the power of y.
+function math.ldexp(x, y, ...) end
+
+---Calculate the binary decomposition with native numeric conversion.
+---@param x TC.Numeric Input number or convertible numeric string.
+---@param ... TC.GuestValue Extra arguments ignored by the native helper.
+---@return number fraction Signed fraction of x.
+---@return integer exponent Binary exponent such that x equals fraction times two to this power for finite x.
+function math.frexp(x, ...) end

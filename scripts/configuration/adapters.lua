@@ -4,7 +4,7 @@ local validation=require('scripts.configuration.validation')
 local errors=require('scripts.runtime.errors')
 local data=require('scripts.runtime.data')
 local M={}
-M.limits={target_nodes=256,target_edges=512,configuration_bytes=16384,configuration_nodes=4096,patch_fields=32,sections=32,section_filters=128}
+M.limits={target_nodes=256,target_edges=512,configuration_bytes=16384,patch_fields=32,sections=32,section_filters=128}
 local function nop() end
 local function unavailable(item,class,name)
   if class=='LuaAsteroidCollectorControlBehavior' and name=='connect_to_logistic_network' then return 'native_asteroid_no_logistic_connection' end

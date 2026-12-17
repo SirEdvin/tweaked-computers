@@ -1,6 +1,11 @@
 -- Finite pinned-engine observations; no watchdog-dependent cases.
 local M = {}
 M.cases = {
+  {name='pattern-captures',source=[[local i,j,k,v=('a=23'):find('(%a+)=(%d+)'); return i,j,k,v,string.match('xyz','()y'),select('#',string.match('x','z')),select('#',string.find('x','z')),string.find('a.b','.',1,true)]]},
+  {name='pattern-iterator',source=[[local iter=('ax by'):gmatch('()(%a+)'); local a,b=iter(); local c,d=iter(); return a,b,c,d,select('#',iter()),select('#',iter())]]},
+  {name='pattern-replacements',source=[[local a,n=('ab'):gsub('(.)',function(x) if x=='a' then return false end; return x..x end); local b,m=string.gsub('ab','.',{a=3}); return a,n,b,m,string.gsub('abc','(.)','%1%1',2)]]},
+  {name='pattern-errors',source=[[local a=pcall(string.match,'abc','['); local b=pcall(string.gsub,'abc','a','%2'); local c=pcall(string.find,'abc','('); return a,b,c]]},
+  {name='math-extensions',source=[[local f,e=math.frexp(8); local bad=pcall(math.pow,{}); return math.huge>1e300,math.cosh(0),math.sinh(0),math.tanh(0),math.log10(100),math.pow(3,2),math.ldexp(f,e),f,e,bad,math.log10(-1)~=math.log10(-1)]]},
   {name='next-arity',source=[[local t={a=false}; local k,v=next(t); return select('#',next({})),k,v,select('#',next(t,k))]]},
   {name='unpack-arity',source=[[local t={[1]=false,[160]=7}; local p=table.pack(unpack(t,1,160)); return p.n,p[1],p[2],p[160],select('#',unpack(t,2,1))]]},
   {name='protected-arity',source=[[local f=function(...) return ... end; local a=table.pack(pcall(f,false,nil,3,nil)); local b=table.pack(xpcall(f,function() end,false,nil)); local c=table.pack(xpcall(function() error(false) end,function(e) return e,nil,3 end)); return a.n,a[1],a[2],a[3],a[4],a[5],b.n,b[1],b[2],b[3],c.n,c[1],c[2] ]]},

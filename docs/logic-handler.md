@@ -138,7 +138,7 @@ are retired during synchronized gameplay, never during on_load. Back up before
 upgrading. Rollback uses the previous package and a pre-upgrade save backup.
 
 Argument/domain/capacity/physical-availability/path failures are ordinary catchable ApiErrors.
-Queue overflow visibly faults the computer and clears its exact owned outputs.
-Sampling/notification maintenance refusal also visibly faults affected runs rather
-than silently skipping input history. Earlier accepted state/KV/other effects remain.
+A full queue rejects the new `signal_changed` delivery. The run and its outputs stay active.
+The next comparison uses the last successful sample, even after a lost event.
+A sampling failure can still stop the run and clear its outputs. Earlier successful effects remain.
 This is signal fail-safe cleanup, not a whole-factory transaction.

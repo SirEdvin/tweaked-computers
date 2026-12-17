@@ -9,7 +9,7 @@ Source: public `api/` declarations. [All public types and globals](../types.md).
 
 ### TC.GuestTable
 
-This type is a transient guest-owned plain table or detached snapshot.
+This type is a transient guest-owned table or detached snapshot.
 Helpers reject protected namespaces, protected facades and foreign tables.
 Transient reference keys, aliases and cycles are possible.
 Ordinary Data and Console retention have stricter rules.

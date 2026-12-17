@@ -211,7 +211,7 @@ function M.run()
   for _,rec in ipairs(chain) do assert(lifecycle.remove(rec.id,'fixture-cleanup',true)) end
   report('real-maximum-node-complete-result-and-over-limit-refusal')
   -- Reconciliation baseline is silent; later transition detaches first, sorted.
-  c.active={source='function changed(e) end',revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=1,handlers={changed=true}}
+  c.active={source='function changed(e) end',revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=limits.storage_version,handlers={changed=true}}
   runtime.subscribe(c,'peripheral_attach','changed'); runtime.subscribe(c,'peripheral_detach','changed')
   peripheral.reconcile_one(c,'red',game.tick,nop); assert(#c.queue==0)
   output(io,c,'red')
@@ -277,6 +277,13 @@ function M.run()
   connect(c,db,'red'); peripheral.reconcile_one(c,'red',game.tick,nop)
   assert(#c.queue==4 and c.queue[3].event.name=='peripheral_attach' and c.queue[4].event.name=='peripheral_attach')
   c.queue={}; c.queue_bytes=0
+  for i=1,limits.event_queue_entries do assert(runtime.enqueue(c,'changed',{name='peripheral_attach'},game.tick)) end
+  local first=c.queue[1]
+  disconnect(c,db,'red'); peripheral.reconcile_one(c,'red',game.tick,nop)
+  connect(c,db,'red'); peripheral.reconcile_one(c,'red',game.tick,nop)
+  assert(c.loss.totals.peripheral_attach.entries==2 and c.loss.totals.peripheral_detach.entries==2 and c.queue[1]==first)
+  c.queue={}; c.queue_bytes=0; peripheral.reconcile_one(c,'red',game.tick,nop)
+  assert(#c.queue==0 and c.status=='running')
   report('silent-baseline-and-deterministic-detach-before-attach-events')
   output(io,c,'red'); disconnect(c,db,'red'); connect(c,io,'red')
   peripheral.check_outputs(game.tick,nop); assert(io.output_owner,'bounded alternate path was not recovered')
@@ -312,7 +319,7 @@ function M.run()
   report('native-output-exact-writer-alternate-proof-and-zero-proof-credit-cleanup')
   local inspection_ctx=admission.context(admission.new(),c.id,0)
   local inspection_plan=assert(compiler.compile(inspection_source,inspection_ctx))
-  c.subscriptions={}; c.active={source=inspection_source,revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=1,handlers=inspection_plan.handlers}
+  c.subscriptions={}; c.active={source=inspection_source,revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=limits.storage_version,handlers=inspection_plan.handlers}
   local inspected,diagnostic=compiler.run(inspection_plan,'start',{name='start'},function(g) return runtime.services(c,game.tick,g) end,inspection_ctx)
   assert(inspected,diagnostic and diagnostic.message)
   assert(#c.state.names_red==2 and #c.state.names_green==0)
@@ -395,7 +402,7 @@ function M.on_tick(event)
     local sequence,maintenance=root.next_sequence,root.scheduler.maintenance_spent
     local owner=assert(io.output_owner)
     root.output_owners=nil; root.topology_interests=nil; root.native_adoption=nil
-    registry.initialize()
+    registry.reconfigure()
     assert(c.queue==queue and c.subscriptions==subscriptions and c.network_views==views and io.output_owner==owner)
     assert(root.next_sequence==sequence and root.scheduler.maintenance_spent==maintenance)
     assert(root.output_owners.records[io.id].record==io and #root.topology_interests.order==2 and #root.native_adoption.order==0)

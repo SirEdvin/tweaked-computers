@@ -35,7 +35,6 @@ Each linked definition has complete fields, domains and behavior notes. In game,
 - [TC.PeripheralDetach](types/TC.PeripheralDetach.md#symbol-TC.PeripheralDetach)
 - [TC.PeripheralName](types/TC.PeripheralName.md#symbol-TC.PeripheralName)
 - [TC.Position](types/TC.Position.md#symbol-TC.Position)
-- [TC.PowerRestored](types/TC.PowerRestored.md#symbol-TC.PowerRestored)
 - [TC.Signal](types/TC.Signal.md#symbol-TC.Signal)
 - [TC.SignalChange](types/TC.SignalChange.md#symbol-TC.SignalChange)
 - [TC.SignalChanged](types/TC.SignalChanged.md#symbol-TC.SignalChanged)

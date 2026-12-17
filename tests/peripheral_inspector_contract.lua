@@ -244,7 +244,7 @@ function M.run()
   check('inspector-maximum-kv-key-field-and-value-reachable-through-paid-pages',function()
     local r=records.kv; local original=r.database; local entries={}
     for i=1,126 do entries[#entries+1]={key=string.format('key-%03d',i),type='string',value=''} end
-    local long=string.rep('\255',8192); local last=string.rep('z',256)
+    local long=string.rep('\255',6630); local last=string.rep('z',256)
     entries[#entries+1]={key='long',type='string',value=long}
     local fields={}; for i=1,128 do fields[i]={field=string.format('field-%03d',i),value=tostring(i)} end
     entries[#entries+1]={key=last,type='hash',fields=fields}
@@ -270,12 +270,12 @@ function M.run()
       assert(f.details.full_field.text=='"field-128"' and f.details.full_value.text=='"128"')
       click(f.details.key_rows.key_127)
       local chunks={}
-      for i=1,16 do
+      for i=1,13 do
         chunks[i]=f.details.full_value.text
-        assert(chunks[i]=='"'..string.rep('\\xFF',512)..'"')
-        if i<16 then click(f.details.value_chunks.next_page) end
+        assert(chunks[i]=='"'..string.rep('\\xFF',i==13 and 486 or 512)..'"')
+        if i<13 then click(f.details.value_chunks.next_page) end
       end
-      assert(s.value_page==16 and not f.details.value_chunks.next_page.enabled)
+      assert(s.value_page==13 and not f.details.value_chunks.next_page.enabled)
       assert(f.identity.api_name.text_writes==writes and f.identity.api_name.focused,'unchanged copy selection must survive paging')
       inspector.close(p)
     end)
@@ -284,14 +284,16 @@ function M.run()
   check('inspector-full-byte-capacity-admitted-without-precomputed-snapshots',function()
     local r=records.kv; local original=r.database; local real=game
     local tick=math.ceil(((registry.get().scheduler.maintenance_tick or 0)+15)/15)*15
-    local cases={}
+    local cases={{{key=string.rep('\0',16352),type='string',value=''}},
+      {{key='',type='hash',fields={{field=string.rep('f',16312),value=''}}}},
+      {{key='',type='string',value=string.rep('\255',16352)}}}
     local keys={}
-    for i=0,127 do keys[#keys+1]={key=string.rep('k',127)..string.char(i),type='string',value=''} end
+    for i=0,127 do keys[#keys+1]={key=string.rep('k',95)..string.char(i),type='string',value=''} end
     cases[#cases+1]=keys -- 128 long common prefixes exactly fill 16 KiB.
     local hashes={}
     for i=1,2 do
       local fields={}
-      for j=0,127 do fields[#fields+1]={field=string.rep('f',62)..string.char(j),value=''} end
+      for j=0,127 do fields[#fields+1]={field=string.rep('f',38)..string.char(j),value=''} end
       hashes[#hashes+1]={key=tostring(i),type='hash',fields=fields}
     end
     cases[#cases+1]=hashes -- All 256 fields, long common prefixes, within bytes.
@@ -348,7 +350,7 @@ function M.run()
   end)
   check('inspector-automatic-multiviewer-admission-rotates-without-new-credits',function()
     local r=records.kv; local real=game; local original=r.database; local viewers={}
-    local entries={}; for i=1,128 do entries[i]={key=string.format('k%03d',i),type='string',value=string.rep('v',100)} end
+    local entries={}; for i=1,128 do entries[i]={key=string.format('k%03d',i),type='string',value=string.rep('v',92)} end
     r.database=kv.import{version=1,entries=entries}
     local tick=math.ceil(((registry.get().scheduler.maintenance_tick or 0)+15)/15)*15
     local first=tick

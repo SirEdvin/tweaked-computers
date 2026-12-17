@@ -46,8 +46,17 @@ local function build(kind,x)
   return assert(lifecycle.build(body))
 end
 local source=[[
+local config={nested={_ENV=3,__tc_name='seed'}}
+local function current() return config.nested._ENV end
+function change() config.nested._ENV=4 end
 function start() computer.every(1,'beat') end
 function beat()
+  assert(current()==3 and config.nested.__tc_name=='seed')
+  change(); assert(current()==4)
+  local n=0
+  local function receiver() n=n+1; return config.nested end
+  function config.nested:get() return self._ENV end
+  goto check; ::check:: assert(receiver():get()==4 and n==1)
   computer.setState('found',peripheral.find('kv_database','red')~=nil)
   computer.setState('beats',(computer.getState('beats') or 0)+1)
   print('beat',computer.getState('beats'))
@@ -85,8 +94,7 @@ function M.run()
     -- The run pays compilation once, on its first callback, and records that in saved state.
     assert(compiles[1]>0 and c.compile_paid==c.run_id,'first callback did not pay compilation')
     for i=2,#compiles do assert(compiles[i]==0,'later callback paid compilation again: '..serpent.line(compiles)) end
-    -- Declaration documents allow no guest globals or top-level locals; each successful
-    -- warm callback proves its exports and execution state were constructed fresh.
+    assert(c.active.handlers.change and not c.active.handlers.current and not c.active.handlers.config)
     assert(c.state.found==true and not c.diagnostic,'reused scaffolding broke a callback')
     -- The first beat reads no prior 'beats' value; later identical beats must charge equally.
     for i=3,#charges do assert(charges[i]==charges[2],'warm callback charged differently: '..serpent.line(charges)) end
@@ -144,12 +152,18 @@ function M.run()
 
     -- Other sources and Console commands fill the shared cache; a running program does not validate again.
     scheduler.tick(15); local total,beats=root.ledger.total,c.state.beats; validated=validations
-    for i=1,limits.active_computers+1 do assert(compile('function start() local n='..i..' end')) end
+    for i=1,65 do assert(compile('return '..i,nil,'shell')) end
     scheduler.tick(16)
     assert(validations==validated,'shared cache eviction caused a new validation')
     assert(c.last_dispatch_tick==16 and c.state.beats==beats+1 and root.ledger.total==total and c.status=='running',
       'callback after shared cache eviction changed effects or charges')
     log('TC_CONTRACT reused-validation-survives-shared-cache-eviction')
+
+    local active,id,timers=c.active,c.run_id,c.timers
+    runtime.save(c.id,'local x=computer.setState("unexpected",true); function start() end',c.saved_revision)
+    assert(not runtime.validate(c.id,17) and not runtime.activate(c.id,17))
+    assert(c.active==active and c.run_id==id and c.timers==timers and not c.state.unexpected)
+    scheduler.tick(17); assert(c.state.beats==beats+2 and c.status=='running')
 
     -- Reviewed computer methods keep the callback-local proofs: one network walk, equal charges.
     runtime.stop(c.id); runtime.save(c.id,probe,c.saved_revision)

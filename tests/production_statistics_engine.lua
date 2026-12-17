@@ -146,7 +146,7 @@ function M.on_tick(event)
       refused('E_RANGE',s.getTotals,'electricity'); refused('E_RANGE',s.getRates,'item','nope')
       refused('E_RANGE',s.getHistory,'item','nope','one_minute'); refused('E_RANGE',s.getHistory,'item','iron-plate','one_minute','nope')
       refused('E_RANGE',s.getHistory,'pollution','nope','one_minute')
-      local l=s.getLimits(); assert(l.table_entries==1024 and not l.statistics_entries); l.table_entries=1; assert(s.getLimits().table_entries==1024)
+      local l=s.getLimits(); assert(not l.table_entries and l.peripheral_call_bytes==65536 and not l.statistics_entries); l.peripheral_call_bytes=1; assert(s.getLimits().peripheral_call_bytes==65536)
     ]])
     for _,r in ipairs(x.scopes) do
       for _,kind in ipairs({'item','fluid','pollution'}) do x.cases[#x.cases+1]={scope=r,kind=kind,method='getTotals'} end
@@ -225,7 +225,7 @@ function M.on_tick(event)
     x.phase='authority'; return
   elseif x.phase=='authority' then
     s.powered=false
-    guest(c,prefix..[[assert(s.getLimits().table_entries==1024)
+    guest(c,prefix..[[assert(s.getLimits().peripheral_call_bytes==65536)
       assert(type(s.getTotals('item'))=='table' and type(s.getRates('fluid','one_minute'))=='table')
       assert(type(s.getHistory('item','iron-plate','one_minute'))=='table')]])
     s.powered=true
@@ -282,10 +282,15 @@ function M.on_tick(event)
     if M.large then
       local native=stats(s,'item')
       for i=1,1030 do native.set_input_count('tc-stat-pressure-'..i,i) end
+      guest(c,prefix..[[local totals=s.getTotals('item'); local rates=s.getRates('item','one_minute')
+        for i=1,1030 do local k='tc-stat-pressure-'..i; assert(totals.input.normal[k]==i and rates.input.normal[k]~=nil) end
+        totals.input.normal['tc-stat-pressure-1']=0]])
+      assert(native.get_input_count('tc-stat-pressure-1')==1)
+      for i=1031,2050 do native.set_input_count('tc-stat-pressure-'..i,i) end
       local before=expected(s,'item')
       guest(c,prefix..[[refused('E_LIMIT',s.getTotals,'item'); refused('E_LIMIT',s.getRates,'item','one_minute')]])
       assert(equal(before,expected(s,'item')),'result refusal mutated native counters')
-      log('TC_STAT real-1030-distinct-native-item-complete-result-refusal')
+      log('TC_STAT real-1030-complete-2050-result-refusal')
     end
     x.phase='cold-query'; return
   elseif x.phase=='cold-query' then

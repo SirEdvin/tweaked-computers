@@ -8,12 +8,12 @@
 ---An empty table is a map unless a particular schema requires an array.
 ---
 ---The API copies repeated subtrees instead of retaining cross-boundary aliases.
----Byte, node, depth, entry and key limits all apply.
+---Aggregate bytes include keys, values, entries and containers. The nesting limit also applies.
 ---A value that satisfies a LuaLS type must still pass these checks.
 ---
 ---### Calling convention
----API version 1 is implicit. Namespaces and facades use dot calls, never colon
----calls or implicit self. Extra arguments and unknown option fields are errors
+---API version 1 is implicit. Guest methods can use colon calls. Host APIs require dot calls.
+---Extra arguments and unknown option fields are errors
 ---unless the member explicitly supports them. The API accepts omission and nil
 ---only as documented. The API does not implicitly coerce arguments from strings
 ---or truthy values. Calls are synchronous, non-yielding and non-reentrant.
@@ -35,7 +35,10 @@
 ---Preparation waits for a later tick when earlier work leaves too few source or host credits.
 ---Accepted preparation charges remain spent. Pending items keep their order.
 ---Preparation fails if it needs more than the full source or host allowance.
----The scheduler never repeats code after execution starts.
+---The scheduler never repeats code after execution starts. Idle computers do not reserve starts.
+---Each start gets the full host allowance less maintenance for API calls.
+---All charges also count against the shared total. An overrun prevents more starts in this tick.
+---Recovery Mode prevents execution after reload. It cannot interrupt running code.
 ---Fatal host-work refusal and stop remain outside guest error handling.
 ---Native failures are not synthetic guest-quota faults. Earlier successful effects remain committed.
 ---
@@ -68,8 +71,8 @@
 ---This transient guest value has an intentionally open type.
 ---It includes nil, ordinary guest tables and functions, and authentic protected
 ---API handles where the called helper permits them.
----This notation does not authorize foreign objects, host reflection, persistence
----or arbitrary metatables. It does not authorize passing such values to Data-only services.
+---Temporary guest tables can have guest metatables. Data and retained Console graphs cannot.
+---The API does not permit foreign objects or host reflection.
 ---@alias TC.GuestValue any
 
 ---An approved callable is a guest function or an exposed checked API or helper function.

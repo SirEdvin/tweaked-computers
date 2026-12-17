@@ -565,13 +565,6 @@ registry.register_initializer('monitor-rows',function(root)
     end
   end
 end)
-registry.register_initializer('monitor-selected-owners',function(r)
-  local s=r.monitors; local p=s and s.version==1 and s.presentation
-  if p and M.supported(p) and p.demand_version==1 then
-    -- The legacy shells index now retains every selected execution principal.
-    for key,lane in pairs(p.lanes) do if lane.owner then p.shells[key]=lane end end
-  end
-end)
 principal.register_cleanup('monitor-sync',function(c,p,reason)
   release(c,errors.new('E_NOT_FOUND','monitor selection released: '..reason),p)
 end)

@@ -15,13 +15,13 @@ Source: public `api/` declarations. [All public types and globals](types.md).
 ### TC.Computer
 
 This API provides dot calls for the current computer.
-A saved document contains exported function declarations and optional private
-local functions. The start handler is optional. Save only commits source.
+A saved document can contain exported handlers, private local functions and local literal configuration.
+Each callback gets fresh configuration. The start handler is optional. Save only commits source.
 Run/Apply validates a new generation before activation.
 
 Failed candidate validation preserves the old run.
 Successful replacement retires old timers, subscriptions, queued work and
-still-owned outputs. It then queues start.
+still-owned outputs. The host queues start if declared. Recovery Mode defers execution until a normal reload.
 Explicit application state survives unless the user deliberately resets it.
 Each callback has fresh locals and functions. Only explicit supported storage lasts.
 
@@ -61,7 +61,7 @@ It provides no on_tick, guest stop/fault cleanup callback or implicit transactio
 Schedule one named saved handler. The absolute deadline is the current tick
 plus the delay. This addition must stay within the safe integer domain, or the
 method raises E_RANGE. The method copies the optional payload at registration.
-Event admission consumes one-shot ownership once, but cancelTimer can still
+A failed delivery to a full queue consumes the one-shot. The host reports the loss. You can still use cancelTimer to
 remove a queued delivery. A full timer inventory causes E_CAPACITY.
 
 Console calls cause E_UNSUPPORTED.
@@ -118,7 +118,7 @@ deleteState(key: string) -> removed: boolean
 ### Parameters
 
 key: string
-Nonempty state key of at most identifier_bytes, not string_bytes.
+Nonempty state key. The key counts toward state_bytes.
 
 ### Returns
 
@@ -191,8 +191,8 @@ Exactly one string or one nil when unset.
 
 Read a defensive complete map of effective limits and representation versions.
 Defaults are not live values. A settings change does not replenish spent host credit.
-Retired execution, allocation, depth, tuple, and generated-source fields are absent.
-string_bytes and table_entries constrain boundary data, not temporary Lua values.
+The host sets no running population limit. Source bytes, nesting and compilation work limit preparation.
+Aggregate bytes and nesting limit Data, not temporary Lua values.
 
 ```text
 getLimits() -> limits: TC.Limits
@@ -222,7 +222,7 @@ getState(key: string) -> value: TC.Data|nil
 ### Parameters
 
 key: string
-Nonempty state key of at most identifier_bytes, not string_bytes.
+Nonempty state key. The key counts toward state_bytes.
 
 ### Returns
 
@@ -253,7 +253,7 @@ Unlike print, this method requires a string. Formatting and retention admission
 precede publication. Existing Console retention can evict old entries.
 Logging uses the admitted execution owner. It does not repeat physical owner discovery for each entry.
 Canceled executions cannot append guest output.
-Both byte and entry bounds apply, including for empty entries.
+Each entry costs metadata bytes, even for empty text.
 A refused append does not evict retained entries or change their truncation flag.
 Separate host diagnostics retain their existing output policy.
 
@@ -270,7 +270,7 @@ log(text: string)
 ### Parameters
 
 text: string
-Exact bytes; text plus any shell prefix must fit console_bytes.
+Exact bytes. Text, metadata and any shell prefix must fit console_bytes.
 
 ### Returns
 
@@ -303,8 +303,6 @@ Register a named general-event handler in this run.
 Each call creates an independent registration, not a replacement.
 The handler name must be an export in the active source.
 Registrations survive reload without startup replay.
-The method accepts power_restored only for compatibility.
-The power_restored registration produces no new events.
 
 The method delivers no initial inventory. Discover explicitly after registration.
 Invalid names cause E_ARGUMENT. Excess registrations cause E_CAPACITY.
@@ -364,7 +362,7 @@ setState(key: string, value: TC.Data)
 ### Parameters
 
 key: string
-Nonempty state key of at most identifier_bytes, not string_bytes.
+Nonempty state key. The key counts toward state_bytes.
 
 value: TC.Data
 Required nonnil plain Data; no handles, cycles or functions.
@@ -398,13 +396,13 @@ No result positions. See the behavior notes for normal-return versus failure sem
 ### computer
 
 This API provides dot calls for the current computer.
-A saved document contains exported function declarations and optional private
-local functions. The start handler is optional. Save only commits source.
+A saved document can contain exported handlers, private local functions and local literal configuration.
+Each callback gets fresh configuration. The start handler is optional. Save only commits source.
 Run/Apply validates a new generation before activation.
 
 Failed candidate validation preserves the old run.
 Successful replacement retires old timers, subscriptions, queued work and
-still-owned outputs. It then queues start.
+still-owned outputs. The host queues start if declared. Recovery Mode defers execution until a normal reload.
 Explicit application state survives unless the user deliberately resets it.
 Each callback has fresh locals and functions. Only explicit supported storage lasts.
 

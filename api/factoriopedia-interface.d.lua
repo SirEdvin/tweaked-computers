@@ -84,8 +84,8 @@
 ---Persisted copies still need their separate state allowance.
 ---
 ---### Completeness and failure
----Full sorted lists can fail existing table/node/depth/string/result-byte and
----shared host-work limits even when exact-name lookup fits.
+---Complete sorted lists can exceed aggregate result bytes, depth or
+---invocation work even when exact-name lookup fits.
 ---The API adds no catalog quota, pagination, successful prefix, truncation or asynchronous index.
 ---The native circuit transfer exception does not apply.
 ---Native materialization costs do not establish CPU or heap bounds.
@@ -106,12 +106,12 @@
 local Interface = {}
 
 ---Read one exact installed item/subtype record. Unknown names cause errors, not nil.
----@param name string Required nonempty case-sensitive internal item ID within string_bytes.
+---@param name string Required nonempty case-sensitive internal item ID within the call byte allowance.
 ---@return TC.ItemInfo item One detached baseline item record.
 function Interface.getItem(name) end
 
 ---Read one exact installed fluid record. Unknown names cause errors, not nil.
----@param name string Required nonempty case-sensitive internal fluid ID within string_bytes.
+---@param name string Required nonempty case-sensitive internal fluid ID within the call byte allowance.
 ---@return TC.FluidInfo fluid One detached baseline fluid record.
 function Interface.getFluid(name) end
 

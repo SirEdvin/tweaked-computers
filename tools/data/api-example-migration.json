@@ -17,7 +17,7 @@
       "line": 6,
       "sha256": "5f6fe0704335a87c30e7f1a448ce44524f9551e43b6fbd3945355d819a89204a",
       "kind": "program",
-      "destination": "examples/function-program.lua",
+      "destination": "tools/data/retained-function-program.lua",
       "form": "source"
     },
     {
@@ -179,7 +179,7 @@
       "line": 41,
       "sha256": "5f6fe0704335a87c30e7f1a448ce44524f9551e43b6fbd3945355d819a89204a",
       "kind": "program",
-      "destination": "examples/function-program.lua",
+      "destination": "tools/data/retained-function-program.lua",
       "form": "source"
     },
     {

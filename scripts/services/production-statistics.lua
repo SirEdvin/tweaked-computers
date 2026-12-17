@@ -15,7 +15,6 @@ local function arity(n,...)
 end
 local function name(value,field,spend)
   if type(value)~='string' or #value==0 then errors.raise('E_ARGUMENT','nonempty string required',field) end
-  if #value>limits.string_bytes then errors.raise('E_LIMIT','string exceeds Data limit',field) end
   spend(#value+1); return value
 end
 local function category(kind,spend)

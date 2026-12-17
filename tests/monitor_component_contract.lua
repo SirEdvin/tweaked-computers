@@ -79,7 +79,7 @@ function M.run()
   p.demand_version=saved_v
   local saved_rows=g.model.rows; local cells={{65,0,1}}
   g.model.rows=nil; g.model.cells=cells
-  registry.initialize()
+  registry.reconfigure()
   ok,problem=pcall(monitor.resolve,tile)
   assert(not ok and problem.code=='E_UNSUPPORTED' and registry.get().scheduling_diagnostic.code=='E_UNSUPPORTED')
   assert(g.model.cells==cells and not g.model.rows and g.render==front)

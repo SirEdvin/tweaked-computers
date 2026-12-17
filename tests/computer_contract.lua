@@ -44,6 +44,39 @@ end
 function M.run()
   local total=base.run(false)
   local function report(name) total=total+1; log('TC_CONTRACT '..name) end
+  do
+    local ledger=fresh().ledger
+    local rec=computer([[function start()
+      local a={marker='sample',v={}}
+      for i=1,256 do a.v[i]=i end
+      computer.setState('k',a)
+      a.v[1]=-1
+      local b=computer.getState('k')
+      assert(b.v[1]==1 and b.v[256]==256)
+      b.v[2]=-2
+    end]])
+    local copy,copies=data.copy,0
+    data.copy=function(value,...)
+      local result,stats=copy(value,...)
+      if type(value)=='table' and rawget(value,'marker')=='sample' and result then
+        assert(value~=result and value.v~=result.v)
+        copies=copies+1
+      end
+      return result,stats
+    end
+    local ok,problem=pcall(scheduler.dispatch,rec,1)
+    data.copy=copy
+    assert(ok and problem and rec.status=='running',rec.diagnostic and rec.diagnostic.message)
+    assert(rec.state.k.v[1]==1 and rec.state.k.v[2]==2)
+    log('TC_REVIEW data_copies='..copies..' work='..ledger.machines[rec.id].work)
+    assert(copies==2,'expected one ownership copy per direction, got '..copies)
+    report('state-ownership-copy-count-and-mutation')
+  end
+  local history_count=65
+  local function fill_history(target)
+    for i=1,history_count-1 do runtime.log(target,'old-'..i,0) end
+    runtime.log(target,string.rep('x',limits.console_bytes-history_count*runtime.log_overhead-target.log_bytes),0)
+  end
   -- All foundation and new grouped checks share one counted inventory.
   local root=fresh()
   local first=computer(source(''))
@@ -64,6 +97,16 @@ function M.run()
   shared.message='caller changed'; second.diagnostic.line=9
   assert(first.diagnostic.message=='shared host failure' and first.diagnostic.line==3)
   report('shared-fault-diagnostic-caller-and-computer-identity-isolation')
+  fresh()
+  local full=computer(source([[
+    local text=string.rep('x',computer.getLimits().state_bytes-16-16-1-8)
+    computer.setState('k','old'); computer.setState('k',text)
+    local ok,e=pcall(computer.setState,'k',text..'x'); assert(not ok and e.code=='E_CAPACITY')
+    assert(computer.getState('k')==text and not pcall(computer.setState,'extra',false))
+  ]]))
+  scheduler.tick(0); assert(full.status=='running',full.diagnostic and full.diagnostic.message)
+  assert(full.state_bytes==limits.state_bytes and full.state_sizes.k==limits.state_bytes-16 and not full.state_sizes.extra)
+  report('state-replace-exact-capacity-one-byte-over-atomic')
   root=fresh()
   local rec=computer(source([[
     local t={nested={false,'',3}}; computer.setState('value',t); t.nested[3]=99
@@ -102,7 +145,9 @@ function M.run()
   local owner,role=registry.by_entity(child); assert(owner==rec and role=='network')
   local unit=child.unit_number
   if game then child.destroy() else child.valid=false end
-  rec.bound_units=nil; registry.initialize()
+  local units=rec.bound_units; rec.bound_units=nil
+  assert(not pcall(registry.reconfigure) and rec.bound_units==nil)
+  rec.bound_units=units; assert(registry.retained()==root)
   assert(rec.bound_units[unit] and rec.bound_units[entity.unit_number])
   assert(registry.unbind_child(id,'network')==child and not root.entities[unit] and not rec.bound_units[unit])
   local next_body,next_child=body(),body()
@@ -125,6 +170,10 @@ function M.run()
   root=fresh(); rec=computer(source('computer.setState("kept",true)')); scheduler.tick(0)
   local spent=root.ledger.total; root.ledger.version=999; scheduler.tick(1)
   assert(rec.status=='faulted' and rec.state.kept and root.ledger.total==spent and root.ledger.tick==0)
+  root=fresh(); rec=computer(source('computer.setState("ran",true)'))
+  rec.active.generated='computer.setState("injected",true)'
+  scheduler.tick(0)
+  assert(rec.status=='faulted' and rec.diagnostic.code=='E_UNSUPPORTED' and not rec.state.ran and not rec.state.injected)
   report('unsupported-retained-headers-retain-data')
   root=fresh()
   rec=computer(source([[
@@ -132,13 +181,13 @@ function M.run()
     computer.after(2,'a'); computer.after(2,'b')
     computer.setState('cancel',computer.after(2,'cancelled'))
     computer.every(2,'repeat_timer')
-    computer.on('power_restored','restored'); computer.on('monitor_touch','touch')
+    local ok,err=pcall(computer.on,'power_restored','touch')
+    assert(not ok and err.code=='E_ARGUMENT'); computer.on('monitor_touch','touch')
   ]],[[
     function a(e) computer.setState('order',computer.getState('order')..'a'); computer.setState('once',computer.getState('once')+1) end
     function b(e) computer.setState('order',computer.getState('order')..'b'); assert(computer.cancelTimer(computer.getState('cancel'))); assert(not computer.cancelTimer(computer.getState('cancel'))) end
     function cancelled(e) error('cancelled timer executed') end
     function repeat_timer(e) computer.setState('missed',e.missed); computer.setState('scheduled',e.scheduled_tick) end
-    function restored(e) computer.setState('restored',e.restored_tick); computer.setState('outage',e.outage_start_tick) end
     function touch(e) computer.setState('touches',(computer.getState('touches') or 0)+1) end
   ]]))
   scheduler.tick(0); scheduler.tick(2); assert(rec.state.order=='a')
@@ -149,19 +198,51 @@ function M.run()
   runtime.emit(rec.id,'monitor_touch',{x=1,y=1},4)
   rec.powered=false; scheduler.tick(10)
   assert(rec.state.restored==nil and rec.state.touches==1)
-  assert(not runtime.emit(rec.id,'power_restored',{},12))
+  expected_error('E_ARGUMENT',function() runtime.emit(rec.id,'power_restored',{},12) end)
   rec.powered=true; scheduler.tick(12)
   assert(rec.state.restored==nil and rec.state.outage==nil and rec.state.once==1)
   scheduler.tick(13); assert(rec.state.missed==3 and rec.state.scheduled==6 and rec.state.once==1)
   assert(not rec.needs_input_resync and rec.status=='running')
-  report('timer-FIFO-equal-deadlines-cancel-coalescence-inert-power-restored')
-  root=fresh(); rec=computer(source('computer.setState("kept",true)','function event(e) end'))
-  scheduler.tick(0)
-  for i=1,limits.event_queue_entries do assert(runtime.enqueue(rec,'event',{name='timer'},1)) end
-  assert(not runtime.enqueue(rec,'event',{name='timer'},1))
-  assert(rec.status=='faulted' and rec.state.kept and #rec.queue==0 and next(rec.timers)==nil)
-  assert(cleanup_calls[#cleanup_calls].reason=='fault')
-  report('visible-queue-overflow-with-host-cleanup')
+  report('timer-FIFO-equal-deadlines-cancel-coalescence-reject-removed-power-event')
+  do
+    root=fresh(); rec=computer(source('computer.setState("kept",true); computer.after(1,"event"); computer.every(3,"event")','function event(e) end'))
+    scheduler.tick(0)
+    local run,cleaned=rec.run_id,#cleanup_calls
+    local function fill()
+      local empty=runtime.prepare_event(rec,'event',{name='timer',payload=''},1)
+      local padding=limits.event_queue_bytes-rec.queue_bytes-empty.bytes
+      assert(runtime.enqueue(rec,'event',{name='timer',payload=string.rep('x',padding)},1))
+      assert(rec.queue_bytes==limits.event_queue_bytes)
+    end
+    for i=1,limits.event_queue_entries-1 do assert(runtime.enqueue(rec,'event',{name='timer'},1)) end
+    fill()
+    local first,seq=rec.queue[1],root.next_sequence
+    scheduler.advance_timers(rec,8,function() end)
+    local id,timer=next(rec.timers); assert(timer.deadline==9 and not next(rec.timers,id))
+    local loss=rec.loss
+    assert(loss.totals.timer.entries==2 and not loss.totals.timer.bytes and root.next_sequence==seq)
+    assert(rec.queue[1]==first and rec.status=='running' and rec.run_id==run and rec.state.kept and #cleanup_calls==cleaned)
+    rec.queue={}; rec.queue_bytes=0; fill(); first=rec.queue[1]
+    local accepted,reason=runtime.enqueue(rec,'event',{name='timer'},9)
+    assert(not accepted and reason=='bytes' and rec.queue[1]==first and loss.totals.timer.bytes==1)
+    expected_error('E_ARGUMENT',function() runtime.enqueue(rec,'missing',{name='timer'},9) end)
+    assert(loss.totals.timer.bytes==1)
+    local warn=runtime.log
+    runtime.log=function() error('warning refused') end
+    scheduler.tick(9); runtime.log=warn
+    assert(loss.pending.timer.bytes==2 and not loss.last and rec.status=='running' and timer.deadline==12)
+    scheduler.tick(10); assert(loss.last==10 and not loss.pending and rec.logs[#rec.logs].text:find('timer (bytes): 2',1,true))
+    runtime.lost(rec,'timer','entries',11); assert(not scheduler.hook_ready('notifications','loss-warnings',root,69))
+    assert(scheduler.hook_ready('notifications','loss-warnings',root,70))
+    loss.totals.timer.entries=9007199254740991; runtime.lost(rec,'timer','entries',12)
+    assert(runtime.loss_text(loss.totals,'; '):find('9007199254740991+ (saturated)',1,true))
+    assert(runtime.activate(rec.id,12)); assert(rec.loss==loss and rec.run_id~=run)
+    scheduler.tick(69); assert(loss.pending.timer.entries==2 and loss.last==10)
+    scheduler.tick(70); assert(not loss.pending and loss.last==70 and not scheduler.hook_ready('notifications','loss-warnings',root,130))
+    runtime.log(rec,string.rep('x',limits.console_bytes-runtime.log_overhead),71)
+    assert(#rec.logs==1 and rec.loss.totals.timer.bytes==2 and rec.status=='running')
+    report('nonfatal-full-FIFO-timer-loss-throttle-refusal-saturation-replacement-eviction')
+  end
   root=fresh()
   local bad=computer('--'..string.rep('x',8000)..'\n'..source('computer.setState("calls",(computer.getState("calls") or 0)+1)'))
   local good=computer(source('computer.setState("healthy",true)'))
@@ -236,13 +317,13 @@ function M.run()
     local low,high=math.modf(1.5); assert(low==1 and high==0.5)
     local t={3,1,2}; table.sort(t); table.insert(t,false); assert(table.remove(t)==false)
     assert(table.concat(t,':')=='1:2:3'); assert(colors.grey==colours.gray)
-    local sub=computer.on('power_restored','start'); assert(computer.off(sub) and not computer.off(sub))
+    local sub=computer.on('peripheral_detach','start'); assert(computer.off(sub) and not computer.off(sub))
   ]]))
   scheduler.tick(0); assert(rec.status=='running',rec.diagnostic and ('line='..rec.diagnostic.line..' '..rec.diagnostic.message))
   report('supported-native-grammar-library-and-nil-return-semantics')
-  -- Maximum accepted constructor width with useful native computation, not
+  -- Wide constructor with useful native computation, not
   -- padded comments. This is a semantic/cost bound, not a CPU latency gate.
-  local width=limits.table_entries+1
+  local width=1500
   local constants={}; for i=1,width do constants[i]=tostring(i) end
   local computation='local t={'..table.concat(constants,',')..'}; local alias=t; t[1],t[1],t['..(width+1)..']=1,2,'..(width+1)..'; assert(alias==t and t['..(width+1)..']=='..(width+1)..'); local sum=0; for i,v in ipairs(t) do sum=sum+v end; '
   local native_sum=assert(load(computation..'return sum','@native-assignment','t',_ENV))()
@@ -256,8 +337,8 @@ function M.run()
   ok,diag=compiler.run(retained,'start',{},services,cold); assert(ok,diag and diag.message)
   assert(values[1]==tostring(native_sum) and values[2]==values[1])
   assert(warm.ledger.total==cold.ledger.total and warm.machine.work==cold.machine.work and warm.machine.compile==cold.machine.compile)
-  log('TC_USEFUL_WIDTH '..limits.table_entries..' source_bytes='..#useful..' compile='..warm.machine.compile..' work='..warm.machine.work)
-  report('maximum-table-width-useful-cold-warm-work')
+  log('TC_USEFUL_WIDTH '..width..' source_bytes='..#useful..' compile='..warm.machine.compile..' work='..warm.machine.work)
+  report('wide-table-useful-cold-warm-work')
   local args={'false','nil'}; for i=3,160 do args[i]=tostring(i) end
   local tuple=source('local function f(...) return ... end; local p=table.pack(f('..table.concat(args,',')..')); assert(p.n==160 and p[1]==false and p[2]==nil and p[160]==160)')
   plan,e=compiler.compile(tuple,admission.context(admission.new(),'tuple-compile',0)); assert(plan,e and e.message)
@@ -342,7 +423,7 @@ end
   local keys={source=true,revision=true,api_version=true,compiler_version=true,storage_version=true,handlers=true}
   local fields=0; for k in pairs(rec.active) do assert(keys[k],'active shape expanded'); fields=fields+1 end
   assert(fields==6 and rec.active.source==plain and rec.active.revision==1
-    and rec.active.api_version==1 and rec.active.compiler_version==3 and rec.active.storage_version==1)
+    and rec.active.api_version==1 and rec.active.compiler_version==4 and rec.active.storage_version==2)
   assert(not rec.active.handlers.increment and rec.active.handlers.sample==true)
   scheduler.tick(0)
   assert(rec.status=='running',rec.diagnostic and rec.diagnostic.message)
@@ -422,7 +503,7 @@ end
     local kind='work'
     local function setup()
       local target={logs={},log_bytes=0}
-      for i=1,limits.console_entries do runtime.log(target,'old-'..i,0) end
+      fill_history(target)
       local context=admission.context(admission.new(),'print-retention',0)
       local guard=environment.new(context,function(g)
         return {computer={log=function(text) runtime.log(target,text,0,g.spend) end}}
@@ -432,14 +513,14 @@ end
     end
     local target,context,guard,fn=setup(); local before=context.machine[kind]
     guard.execute(fn,'new',false,nil); local cost=context.machine[kind]-before
-    assert(#target.logs==limits.console_entries and target.logs[1].text=='old-2' and target.logs[#target.logs].text=='new\tfalse\tnil')
+    assert(#target.logs==history_count-1 and target.logs[1].text=='old-3' and target.logs[#target.logs].text=='new\tfalse\tnil')
     target,context,guard,fn=setup()
     context.ledger.total=admission.host_ceiling(context.ledger,0)-cost
-    assert(pcall(guard.execute,fn,'new',false,nil) and target.logs[1].text=='old-2')
+    assert(pcall(guard.execute,fn,'new',false,nil) and target.logs[1].text=='old-3')
     target,context,guard,fn=setup()
     local first,bytes=target.logs[1],target.log_bytes
     context.ledger.total=admission.host_ceiling(context.ledger,0)-cost+1
-    assert(not pcall(guard.execute,fn,'new',false,nil) and #target.logs==limits.console_entries and target.logs[1]==first and target.log_bytes==bytes)
+    assert(not pcall(guard.execute,fn,'new',false,nil) and #target.logs==history_count and target.logs[1]==first and target.log_bytes==bytes)
     assert(guard.diagnostic({}).code=='E_BUDGET')
   end
   report('saved-print-exact-admission-before-retention-eviction')
@@ -497,7 +578,7 @@ end
     local kind='work'
     local function setup()
       local target,context,guard,fn=output_guard()
-      for i=1,limits.console_entries do runtime.log(target,'old-'..i,0) end
+      fill_history(target)
       return target,context,guard,fn
     end
     local target,context,guard,fn=setup(); local before=context.machine[kind]
@@ -510,7 +591,7 @@ end
       assert(ok~=short,'unexpected direct-log boundary')
       if short then
         assert(target.logs[1]==first and target.log_bytes==bytes and target.log_truncated==truncated
-          and #target.logs==limits.console_entries,'refused log changed retained history')
+          and #target.logs==history_count,'refused log changed retained history')
         assert(guard.diagnostic({}).code=='E_BUDGET')
         assert(not pcall(guard.execute,fn,'post-fatal') and target.logs[1]==first)
       else guard.flush_output(); assert(target.logs[1].text=='old-2' and target.logs[#target.logs].text=='new') end
@@ -521,13 +602,13 @@ end
     -- Program print: n+1 before conversion, then one bytes+entry charge (eviction once).
     local function setup()
       local target,context,guard,_,fn=output_guard()
-      for i=1,limits.console_entries do runtime.log(target,'old-'..i,0) end
+      fill_history(target)
       return target,context,guard,fn
     end
     local target,context,guard,fn=setup(); local before=context.machine.work
     guard.execute(fn,'new',7); local cost=context.machine.work-before
     -- 3 (n+1) + #'new\t7'+1 + 4 + 3*entries.
-    assert(cost==3+6+4+3*limits.console_entries,'unexpected print charge '..cost)
+    assert(cost==3+6+4+3*history_count,'unexpected print charge '..cost)
     local second=context.machine.work; guard.execute(fn,'again'); local repeat_cost=context.machine.work-second
     assert(repeat_cost==2+6+4,'eviction charged twice in one callback: '..repeat_cost)
     for allowance=0,cost do
@@ -538,47 +619,48 @@ end
       assert(ok==(allowance==cost),'unexpected print boundary at '..allowance)
       if ok then assert(target.logs[#target.logs].text=='new\t7' and target.logs[1].text=='old-2')
       else
-        assert(target.logs[1]==first and target.log_bytes==bytes and #target.logs==limits.console_entries,'refused print published')
+        assert(target.logs[1]==first and target.log_bytes==bytes and #target.logs==history_count,'refused print published')
         assert(guard.diagnostic({}).code=='E_BUDGET')
       end
     end
   end
   report('buffered-print-two-charges-eviction-once-and-refusal-publishes-nothing')
   do
-    local old_entries,old_bytes=limits.console_entries,limits.console_bytes
-    limits.console_entries=8; limits.console_bytes=16
+    local old_bytes=limits.console_bytes
+    limits.console_bytes=8*(2+runtime.log_overhead)
     local ok,problem=pcall(function()
       local function seeded()
         local logs={}; for i=1,8 do logs[i]={text=tostring(i)..'.',tick=i} end
         return {logs=logs,log_bytes=16}
       end
       local target=seeded(); local survivor=target.logs[6]
-      local paid=0; runtime.log(target,'1234567890',9,function(n) paid=paid+n end)
+      local paid=0; runtime.log(target,string.rep('x',10+4*runtime.log_overhead),9,function(n) paid=paid+n end)
       assert(#target.logs==4 and target.logs[1]==survivor and target.logs[1].tick==6
-        and target.logs[4].text=='1234567890' and target.log_bytes==16 and target.log_truncated)
+        and target.logs[4].text==string.rep('x',10+4*runtime.log_overhead) and target.log_bytes==16+4*runtime.log_overhead and target.log_truncated)
       assert(paid<=3*8+4,'retention reservation is not linear')
       for _,short in ipairs({false,true}) do
         target=seeded(); local first=target.logs[1]; local room=paid-(short and 1 or 0)
-        local accepted=pcall(runtime.log,target,'1234567890',9,function(n) assert(n<=room); room=room-n end)
+        local accepted=pcall(runtime.log,target,string.rep('x',10+4*runtime.log_overhead),9,function(n) assert(n<=room); room=room-n end)
         assert(accepted~=short)
         if short then assert(target.logs[1]==first and #target.logs==8 and target.log_bytes==16 and not target.log_truncated) end
       end
       target=seeded(); local actual=target.logs; local writes=0
       target.logs=setmetatable({},{__len=function() return #actual end,__index=actual,
         __newindex=function(_,k,v) writes=writes+1; actual[k]=v end})
-      runtime.log(target,'1234567890',9)
+      runtime.log(target,string.rep('x',10+4*runtime.log_overhead),9)
       assert(writes<=9 and actual[1].tick==6 and #actual==4,'log eviction moved an entry more than once')
       target={logs={},log_bytes=0}
+      limits.console_bytes=8*runtime.log_overhead
       for i=1,9 do runtime.log(target,'',i) end
       assert(#target.logs==8 and target.logs[1].tick==2 and target.log_bytes==0 and target.log_truncated)
       local first=target.logs[1]
-      expected_error('E_LIMIT',function() runtime.log(target,string.rep('x',17),10) end)
+      expected_error('E_LIMIT',function() runtime.log(target,string.rep('x',limits.console_bytes-runtime.log_overhead+1),10) end)
       assert(target.logs[1]==first and target.log_bytes==0 and target.log_truncated)
-      limits.console_entries=2
+      limits.console_bytes=2*runtime.log_overhead+3
       runtime.log(target,'fit',11)
       assert(#target.logs==2 and target.logs[1].tick==9 and target.logs[2].text=='fit' and target.log_bytes==3)
     end)
-    limits.console_entries=old_entries; limits.console_bytes=old_bytes
+    limits.console_bytes=old_bytes
     assert(ok,problem)
   end
   report('linear-log-prefix-compaction-byte-entry-pressure-and-refusal-atomicity')
@@ -597,16 +679,16 @@ end
   assert(rec.status=='faulted' and #rec.logs==3 and rec.logs[1].text=='x' and rec.logs[2].text=='y'
     and rec.logs[3].text:find('boom',1,true),'buffered output did not precede the fault entry')
   do
-    local old_entries,old_bytes=limits.console_entries,limits.console_bytes
+    local old_bytes=limits.console_bytes
     local ok,problem=pcall(function()
       for _,case in ipairs({
-        {entries=4,bytes=16,retained={'1234'},writes={'1234567890','1234567890'}},
-        {entries=4,bytes=64,retained={'r1','r2','r3','r4'},writes={'a','b'}},
-        {entries=4,bytes=64,retained={'r1'},writes={'a','b','c','d','e','f'}},
-        {entries=8,bytes=16,retained={'12345678'},writes={'','abc','defgh'}},
-        {entries=8,bytes=64,retained={},writes={}},
+        {bytes=16,retained={'1234'},writes={'1234567890','1234567890'}},
+        {bytes=64,retained={'r1','r2','r3','r4'},writes={'a','b'}},
+        {bytes=64,retained={'r1'},writes={'a','b','c','d','e','f'}},
+        {bytes=16,retained={'12345678'},writes={'','abc','defgh'}},
+        {bytes=64,retained={},writes={}},
       }) do
-        limits.console_entries,limits.console_bytes=case.entries,case.bytes
+        limits.console_bytes=case.bytes+runtime.log_overhead
         local target,_,guard,write,print_fn=output_guard()
         local reference={logs={},log_bytes=0}
         for i,text in ipairs(case.retained) do runtime.log(target,text,0); runtime.log(reference,text,0) end
@@ -624,7 +706,7 @@ end
       local target,_,guard,write,print_fn=output_guard(); local seed=7
       local function rand(k) seed=(seed*1103515245+12345)%2147483648; return seed%k end
       for _=1,300 do
-        limits.console_entries,limits.console_bytes=1+rand(6),8+rand(17)
+        limits.console_bytes=runtime.log_overhead+8+rand(84)
         target.logs,target.log_bytes,target.log_truncated={},0,nil
         local reference={logs={},log_bytes=0}
         for _=1,rand(7) do local text=string.rep('r',rand(9)); runtime.log(target,text,0); runtime.log(reference,text,0) end
@@ -640,12 +722,12 @@ end
         end
       end
       -- A direct host entry during a callback keeps the buffered entries ahead of it.
-      limits.console_entries,limits.console_bytes=old_entries,old_bytes
+      limits.console_bytes=old_bytes
       local target,_,guard,_,print_fn=output_guard()
       guard.execute(print_fn,'first'); runtime.log(target,'host',1); guard.flush_output()
       assert(#target.logs==2 and target.logs[1].text=='first' and target.logs[2].text=='host')
     end)
-    limits.console_entries,limits.console_bytes=old_entries,old_bytes
+    limits.console_bytes=old_bytes
     assert(ok,problem)
   end
   report('buffered-program-output-order-stop-fault-and-immediate-append-equivalence')
@@ -663,7 +745,7 @@ end
     scheduler.tick(2)
     assert(rec.status=='faulted' and rec.diagnostic.code=='E_PROGRAM' and rec.diagnostic.message:find(name,1,true))
     assert(rec.active==active and active.source==collision and rec.saved_source==collision and rec.state==state and state.kept and not state.unsafe)
-    assert(active.api_version==1 and active.compiler_version==3 and active.storage_version==1)
+    assert(active.api_version==1 and active.compiler_version==4 and active.storage_version==2)
   end
   report('new-reserved-active-source-reconstruction-retains-source-state-and-ABI')
   log('TC_CONTRACT_TOTAL '..total)

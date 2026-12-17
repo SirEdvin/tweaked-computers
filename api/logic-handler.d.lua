@@ -46,7 +46,7 @@
 ---
 ---Filters have no cardinality cap.
 ---Non-growing edits to native arrays can build large requests.
----Each simulation tick uses one fresh native read per watched physical input/color for independent filters and events.
+---Outside recovery, each watched input and color supplies one observation per tick for all subscribers.
 ---Without a subscription, there is no discovery visit.
 ---
 ---Notifications compare effective counts, identities and connectivity, not order or explicit-default spelling.
@@ -69,13 +69,13 @@
 ---Console writes instead belong to the shell-session identity.
 ---A saved-program fault does not clear shell-owned output.
 ---Explicit Stop, successful Run/Apply or Reset Shell retires the bank that the shell still owns.
----Window closure and cold load retain that bank.
+---Window closure and ordinary cold load retain that bank. Recovery clears transient output without replay.
 ---Neither execution owner may clear a newer writer's output.
 ---
----Legacy subscriptions with both, missing or invalid input fault before queued replay.
+---Stored subscriptions with both, missing or invalid input fault before queued replay.
 ---They clear still-owned output and require source correction and restart.
 ---Valid single-color load retains exact identities.
----Legacy resync is a current observation, not replay.
+---Recovery resync uses current input. A dropped event advances the baseline without a retry.
 ---@class TC.LogicHandler
 local Logic = {}
 

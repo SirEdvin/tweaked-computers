@@ -102,7 +102,7 @@
 ---Only separate state limits can admit returned Data for saving.
 ---Snapshot success is not permission to persist a facade or a guarantee of storage capacity.
 ---
----All complete results obey Data string, table, node, depth and byte rules, shared host-work limits, and recipe_search_results.
+---Complete results must fit aggregate Data bytes, depth, invocation work and recipe_search_results.
 ---The method returns no prefix, count, cursor or pagination.
 ---Unexpected native fields or fields that cannot be represented cause E_UNSUPPORTED; they do not silently disappear.
 ---Native failures or a missing force recipe cause E_ENGINE, never invented enabled values.
@@ -127,10 +127,10 @@ local Searcher = {}
 ---But one category can itself exceed 50 results or other budgets.
 ---There is no same-tick retry guarantee.
 ---Wrong types, wrong arity or empty names cause E_ARGUMENT.
----Overlong strings or results cause E_LIMIT.
+---Excess call or result bytes cause E_LIMIT.
 ---Fatal E_BUDGET remains noncatchable, and spent credits do not renew.
 ---@param product_type TC.ProductType Required exact item or fluid namespace.
----@param product_name string Nonempty exact installed prototype name within string_bytes.
+---@param product_name string Nonempty exact installed prototype name within the call byte allowance.
 ---@param category? string Exact registered recipe category. Omission or nil selects all categories.
 ---@return TC.RecipeInfo[] recipes Exactly one complete dense array, which can be empty but never nil.
 function Searcher.findRecipes(product_type, product_name, category) end

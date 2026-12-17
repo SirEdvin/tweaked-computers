@@ -36,7 +36,7 @@ local function maximum(panel)
   for slot=2,6 do
     model.set_tab(panel,slot,{title='Retained '..slot,content={type='label',id='text',text=''}},function() end)
     local remaining=limits.state_bytes-model.usage(panel.dashboard,function() end)
-    model.set_leaf(panel,slot,'text',string.rep('x',math.min(remaining,limits.string_bytes)),false,function() end)
+    model.set_leaf(panel,slot,'text',string.rep('x',remaining),false,function() end)
     if model.usage(panel.dashboard,function() end)==limits.state_bytes then break end
   end
   assert(model.usage(panel.dashboard,function() end)==limits.state_bytes)

@@ -39,7 +39,7 @@ local function guest(c,text,handler)
   local src='function start(e) '..text..' end; function changed(e) end'
   local ctx=admission.context(admission.new(),c.id,0)
   local plan,e=compiler.compile(src,ctx); assert(plan,e and e.message)
-  c.active={source=src,revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=1,handlers=plan.handlers}
+  c.active={source=src,revision=1,api_version=1,compiler_version=limits.compiler_version,storage_version=limits.storage_version,handlers=plan.handlers}
   local ok,err=compiler.run(plan,handler or 'start',{name='start'},function(g) return runtime.services(c,game.tick,g) end,ctx)
   assert(ok,err and (err.code..': '..err.message))
 end
@@ -301,9 +301,17 @@ function M.on_tick(event)
     guest(c,[[local io=peripheral.find('logic_handler','red'); io.setOutput({{signal={type='virtual',name='signal-A'},count=1}})
       io.subscribe({input='red',initial=true},'changed')]])
     for i=1,limits.event_queue_entries do assert(runtime.enqueue(c,'changed',{name='fixture_queue_pressure'},event.tick)) end
+    local owner,first,bytes=assert(io.output_owner),c.queue[1],c.queue_bytes
+    local id,sub=next(c.subscriptions)
+    assert(sub.details.initial)
     logic.sample(event.tick,nop)
-    assert(c.status=='faulted' and c.diagnostic.code=='E_CAPACITY' and not io.output_owner)
-    report('full-notification-queue-faults-and-clears-output')
+    assert(c.status=='running' and io.output_owner==owner and c.subscriptions[id]==sub)
+    assert(not sub.details.initial and c.loss.totals.signal_changed.entries==1)
+    assert(#c.queue==limits.event_queue_entries and c.queue[1]==first and c.queue_bytes==bytes)
+    logic.sample(event.tick,nop)
+    assert(c.loss.totals.signal_changed.entries==1,'repeated a lost initial sample')
+    assert(runtime.stop(c.id) and not io.output_owner and #c.queue==0)
+    report('full-notification-queue-keeps-output-and-advances-sample-without-retry')
     c.status='running'; c.run_id=c.id..'/maintenance-pressure'
     guest(c,[[local io=peripheral.find('logic_handler','red'); io.setOutput({{signal={type='virtual',name='signal-A'},count=1}})
       io.subscribe({input='red',initial=true},'changed')]])

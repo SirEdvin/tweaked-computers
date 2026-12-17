@@ -183,9 +183,10 @@ class PublicLibraryTests(unittest.TestCase):
 
     def test_native_helper_inventory_includes_direct_bindings(self):
         helpers = self.inventory['standard_helpers']
-        self.assertTrue({'type', 'tonumber', 'select', 'rawequal', 'unpack', '_VERSION'} <= set(helpers['globals']))
+        self.assertTrue({'type', 'tonumber', 'select', 'rawequal', 'unpack', '_VERSION', 'getmetatable', 'setmetatable'} <= set(helpers['globals']))
         self.assertEqual(set(helpers['table']), {'pack', 'unpack', 'concat', 'insert', 'remove', 'sort'})
-        self.assertEqual(set(helpers['string']), {'len', 'sub', 'byte', 'char', 'lower', 'upper', 'reverse', 'rep', 'find', 'format'})
+        self.assertEqual(set(helpers['string']), {'len', 'sub', 'byte', 'char', 'lower', 'upper', 'reverse', 'rep', 'find', 'format', 'match', 'gmatch', 'gsub'})
+        self.assertTrue({'huge', 'frexp', 'ldexp', 'cosh', 'sinh', 'tanh', 'log10', 'pow'} <= set(helpers['math']))
 
     def test_inherited_methods_are_referenced_not_duplicated(self):
         own = self.records['TC.ChartDashboard']['fields']
@@ -261,7 +262,8 @@ class PublicLibraryTests(unittest.TestCase):
             self.assertIn('red-before-green', public_fields(self.records, identity)['wires']['description'])
         for method in ('getState', 'setState', 'deleteState'):
             key = self.records['TC.Computer']['fields'][method]['signatures'][0]['parameters'][0]
-            self.assertIn('identifier_bytes', key['description'])
+            self.assertIn('state_bytes', key['description'])
+            self.assertNotIn('identifier_bytes', key['description'])
         self.assertIn('snapshot', self.records['pcall']['description'])
         self.assertIn('protected-handle', self.records['xpcall']['description'])
         self.assertIn('TC.WireConnectorId', self.records['TC.DeviceInfo']['fields']['connected_connector_ids']['type'])

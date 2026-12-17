@@ -2,13 +2,13 @@
 
 ---The computer.on method accepts these general registration names.
 ---The start, timer, signal_changed and dashboard_click events use their dedicated registration paths.
----@alias TC.GeneralEventName 'peripheral_attach'|'peripheral_detach'|'monitor_resize'|'monitor_touch'|'power_restored'|'modem_message'
+---@alias TC.GeneralEventName 'peripheral_attach'|'peripheral_detach'|'monitor_resize'|'monitor_touch'|'modem_message'
 
 ---The host copies this host-owned event envelope for each delivery.
 ---Handlers run through the scheduler, never recursively from service or GUI calls.
 ---Ordinary load does not replay earlier effects.
----Queue overflow faults the affected saved run and clears its still-owned Logic outputs.
----Overflow is not a successful empty event.
+---A full queue drops the new delivery, not the run. Maintenance shows counts by event and reason.
+---The Console reports losses at intervals. The host does not retry lost events.
 ---@class TC.BaseEvent
 ---@field name string Event discriminator. Each concrete event lists its name.
 ---@field tick TC.Tick Dispatch tick unless the event documents an activation tick.
@@ -25,7 +25,7 @@
 ---The scheduled_tick field gives the first due deadline.
 ---The tick field gives actual callback dispatch, which can be later.
 ---Recurring timers coalesce overdue intervals into one event.
----They advance to the first aligned deadline after admission.
+---They advance to the next aligned deadline even if the queue drops the delivery.
 ---
 ---Equal deadlines retain timer creation order through reload.
 ---Cancellation removes pending deadlines and queued, undispatched timer events without replay.
@@ -56,15 +56,6 @@
 ---@field peripheral_type string Prior public peripheral family name.
 ---@field wire TC.Wire Channel that lost authority.
 ---@field reason 'wire_removed'|'removed'|'regrouped'|'force_changed'|'surface_changed'|'limit'|'unavailable' Physical transition reason.
-
----This event is accepted only for legacy compatibility.
----The power_restored name remains a permitted general registration name.
----The host produces no new power_restored events. Custom computers need no electricity.
----Historical admitted records retain normal ordering and cancellation.
----@class TC.PowerRestored: TC.BaseEvent
----@field name 'power_restored' Inert legacy event discriminator.
----@field outage_start_tick TC.Tick Historical outage start, not a current power policy.
----@field restored_tick TC.Tick Historical restoration observation.
 
 ---The host delivers a monitor event once per logical display per registration,
 ---even when both colors reach it. The wires array orders red before green,
@@ -112,16 +103,16 @@
 ---Signals that disappear use current=0.
 ---@class TC.SignalChange
 ---@field signal TC.SignalId Native identity with optional fields preserved.
----@field previous TC.Int32 Prior admitted count, zero when previously absent.
+---@field previous TC.Int32 Prior observed count, zero when previously absent.
 ---@field current TC.Int32 Current observed count, zero when now absent.
 
 ---This event delivers a named Logic subscription.
----The previous field gives the last successfully admitted sample or registration
+---The previous field gives the last sample, including after a dropped delivery, or the registration
 ---baseline, not the last callback that ran.
 ---Changes compare effective identities, counts and connectivity, not ordering or
 ---explicit defaults. Connectivity-only changes can have an empty changes array.
 ---
----The host reads each watched physical input/color once per simulation tick.
+---Outside recovery, one observation per watched input and color serves all subscribers each tick.
 ---Isolated subscriptions share this observation. Direct reads remain fresh.
 ---Native circuit observations show the engine's update state.
 ---They do not guarantee same-tick feedback.
@@ -135,7 +126,7 @@
 ---@field input TC.InputSelection Selected physical input color.
 ---@field sample_tick TC.Tick Tick of the native snapshot read.
 ---@field initial boolean True only for the requested initial notification.
----@field resync boolean Current-input resynchronization after physical unavailability or supported legacy upgrade. This is never replay or an electrical-cycle notification.
+---@field resync boolean Current observation after physical unavailability or recovery, not a replay or electrical notification.
 ---@field previous TC.Signal[] Isolated prior sample. This array is empty for the initial notification.
 ---@field current TC.Signal[] Isolated current native sample. The API does not guarantee sorting.
 ---@field changes TC.SignalChange[] Complete effective differences. The API does not guarantee sorting.
@@ -176,6 +167,6 @@
 ---@field distance? number Euclidean distance in tiles on one surface. This field is absent across surfaces.
 ---@field sent_tick TC.Tick Simulation tick of transmission acceptance.
 
----This union includes all supported scheduled guest event shapes and the inert legacy power event.
+---This union includes all supported scheduled guest events.
 ---Register by handler name, not by persisting a function value.
----@alias TC.Event TC.StartEvent|TC.TimerEvent|TC.PeripheralAttach|TC.PeripheralDetach|TC.PowerRestored|TC.MonitorResize|TC.MonitorTouch|TC.SignalChanged|TC.DashboardClick|TC.ModemMessage
+---@alias TC.Event TC.StartEvent|TC.TimerEvent|TC.PeripheralAttach|TC.PeripheralDetach|TC.MonitorResize|TC.MonitorTouch|TC.SignalChanged|TC.DashboardClick|TC.ModemMessage
