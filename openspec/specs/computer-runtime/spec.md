@@ -7,11 +7,11 @@ Run a player's event-driven factory program through bounded native Lua callbacks
 ## Requirements
 
 ### Requirement: Native named-handler execution
-The saved-program runtime SHALL execute one active function-declaration document using named, non-suspending native Lua handlers conforming to the `program-source` contract and `api/computer.d.lua`. It MUST NOT interpret Lua instructions, introduce a VM fallback, expose a filesystem, or emulate an operating-system shell. The independent Console SHALL obey the trusted `console-shell` contract; it does not relax saved-handler syntax, create background callbacks or replace the saved program.
+The saved-program runtime SHALL execute one active declaration document using named, non-suspending native Lua handlers conforming to the `program-source` contract and `api/computer.d.lua`. It MUST NOT interpret Lua instructions, introduce a VM fallback, expose a filesystem, or emulate an operating-system shell. The independent Console SHALL obey the trusted `console-shell` contract; it does not relax saved-handler syntax, create background callbacks or replace the saved program.
 
 #### Scenario: Start an event-driven program
 - **WHEN** the player runs a valid document defining an exported `start` function
-- **THEN** the computer begins a new run generation and invokes that handler once
+- **THEN** the computer starts a new generation and queues that handler once for eligible dispatch outside recovery
 - **AND** subsequent callbacks run only for registered events, subscriptions or timers.
 
 #### Scenario: Reject unsupported execution features
@@ -21,7 +21,7 @@ The saved-program runtime SHALL execute one active function-declaration document
 
 #### Scenario: Validate and reconstruct the same language
 - **WHEN** a saved candidate is validated for activation or an accepted active source is reconstructed for dispatch
-- **THEN** both operations enforce the same declaration-only grammar and named-handler rules
+- **THEN** both operations enforce the same function and literal configuration grammar and named-handler rules
 - **AND** neither stored metadata nor caller-supplied generated text bypasses source validation or selects another execution path.
 
 ### Requirement: Explicit durable state
@@ -56,15 +56,15 @@ Computers SHALL process non-reentrant callbacks in deterministic order using sim
 - **AND** the diagnostic identifies the failed source location.
 
 ### Requirement: Simulation timers and bounded queues
-Timers SHALL use simulation ticks, persist deadlines and address named handlers. One-shot timers SHALL fire at most once; recurring timers SHALL not replay unbounded missed intervals. Event backlog SHALL remain bounded with visible fault-on-overflow behavior. Native circuit snapshot size SHALL not consume generic guest-payload byte/node capacity; circuit notifications SHALL still consume queue entries and bounded envelope accounting.
+Timers SHALL use simulation ticks, persist deadlines and address named handlers. One-shot timers SHALL fire at most once; recurring timers SHALL not replay unbounded missed intervals. Event backlog SHALL remain bounded with nonfatal rejection of incoming excess deliveries. Native circuit snapshot size SHALL not consume generic guest-payload byte/node capacity; circuit notifications SHALL still consume queue entries and bounded envelope accounting.
 
 #### Scenario: Paused game and closed save
 - **WHEN** simulation ticks do not advance
 - **THEN** timer deadlines do not advance through wall-clock time.
 
 #### Scenario: Overdue timer after a power interruption
-- **WHEN** a pre-0.1.24 save with a legacy electrically paused run is loaded or an ordinary recurring timer is overdue
-- **THEN** pre-0.1.24 unmigrated runtime metadata fails closed with recoverable data preserved rather than running an inline legacy upgrade
+- **WHEN** a pre-cutover save is offered or a supported recurring timer is overdue
+- **THEN** pre-cutover data stays inert and recoverable without an inline upgrade
 - **AND** ordinary canonical recurring timers still admit at most one overdue event with missed-interval count aligned to the original interval.
 
 #### Scenario: Large observation fits an otherwise available queue
@@ -73,8 +73,8 @@ Timers SHALL use simulation ticks, persist deadlines and address named handlers.
 
 #### Scenario: Slow consumer still reaches backlog protection
 - **WHEN** pending notifications exhaust the existing queue entry or envelope allowance
-- **THEN** the existing visible overflow fault and output cleanup occur
-- **AND** no unlimited backlog, drop-newest policy or suspension mechanism is introduced.
+- **THEN** refuse the incoming delivery and report the loss without stopping the run or clearing its output
+- **AND** do not retry it, suspend the run or overwrite earlier work.
 
 #### Scenario: Cold delivery preserves the accepted observation
 - **WHEN** a save contains accepted subscriptions and large undispatched circuit events
@@ -150,11 +150,11 @@ The runtime SHALL identify its API/source ABI and storage schema. Unsupported re
 
 #### Scenario: Empty entries remain bounded
 - **WHEN** a program repeatedly appends empty entries
-- **THEN** the existing Console entry bound applies even when the retained text uses no bytes
-- **AND** the byte and entry limits both remain effective for later nonempty output.
+- **THEN** every empty entry consumes metadata bytes even without text
+- **AND** entries with text consume both text and metadata within the same byte allowance.
 
 #### Scenario: One append evicts several old entries
-- **WHEN** a fully admitted entry requires removal of an old prefix to satisfy the byte or entry limit
+- **WHEN** a fully admitted entry requires removal of an old prefix to satisfy the aggregate byte allowance
 - **THEN** only the necessary oldest entries are discarded, and all surviving entries retain their text, ticks, and order
 - **AND** the truncation indicator and saved array representation retain their existing meaning.
 
@@ -269,19 +269,8 @@ Save/load SHALL preserve runnable order, deadlines, active observations, pending
 - **WHEN** retained scheduling data cannot be safely validated
 - **THEN** affected execution stays inert with an actionable diagnostic and preserved source/data, without resetting ledgers or silently rebuilding from untrusted metadata.
 
-### Requirement: Inert legacy power-restoration registration
-The existing `power_restored` registration name SHALL remain accepted for source/save compatibility, but custom computers SHALL generate no new power-restoration events. Such registrations SHALL create no observation or scheduling work. Already admitted events SHALL retain ordinary queue ordering and cancellation semantics; migration MUST NOT fabricate a restoration event.
-
-#### Scenario: Existing program registers power restoration
-- **WHEN** existing source or a retained run registers `power_restored`
-- **THEN** registration and explicit cancellation retain their documented return behavior, but electrical changes cause no polling or notification.
-
-#### Scenario: Previously admitted restoration event
-- **WHEN** an old save already contains an admitted `power_restored` callback
-- **THEN** it remains an accepted historical queue item subject to normal dispatch/cancellation, and the upgrade creates no duplicate event.
-
 ### Requirement: Deterministic revised resource accounting
-The runtime SHALL permit revised internal charges and quota-failure positions without increasing resource ceilings. The same runtime version, input, settings, and remaining credits SHALL produce equal admission outcomes with warm or cold host caches. Completed effects and spent credits SHALL remain authoritative. Clock measurements and process-local cache history MUST NOT determine admission.
+The runtime SHALL permit revised internal charges and quota-failure positions under the shared start threshold and hard individual allowance. The same runtime version, input, settings, and remaining credits SHALL produce equal admission outcomes with warm or cold host caches. Completed effects and spent credits SHALL remain authoritative. Clock measurements and process-local cache history MUST NOT determine admission.
 
 #### Scenario: Costs differ from an earlier version
 - **WHEN** the revised runtime executes a program close to a resource ceiling
@@ -327,7 +316,7 @@ Saved callbacks and Console commands SHALL execute ordinary native Lua without o
 - **AND** this does not weaken atomic state writes, device operations, or Console graph publication.
 
 ### Requirement: Approved native helper surface
-Both modes SHALL expose the existing approved global names and library members. Temporary computations SHALL use native behavior except documented safe formatting and protected-object restrictions. No additional host facility, dynamic loading, metatable access, or library member SHALL become available.
+Both modes SHALL expose the documented native Lua helpers, including patterns, deterministic math and guest-table metatables. They SHALL preserve safe formatting, guest/host separation and protected objects. No dynamic code loading, host reflection, shared random state or GC control SHALL become accessible.
 
 #### Scenario: Same helpers in both execution modes
 - **WHEN** either mode uses the existing approved helpers
@@ -335,7 +324,7 @@ Both modes SHALL expose the existing approved global names and library members. 
 - **AND** native numeric results and native library errors replace temporary-value instrumentation, without widening device numeric domains.
 
 #### Scenario: No new host surface
-- **WHEN** source requests `game`, `storage`, `debug`, `_G`, `_ENV`, dynamic loading, metatables, or an unapproved library member
+- **WHEN** source requests `game`, `storage`, `debug`, `_G`, `_ENV`, dynamic loading, host metatables, or an unapproved library member
 - **THEN** the existing exclusion remains effective before any unauthorized effect.
 
 #### Scenario: Protected libraries remain immutable
@@ -346,7 +335,7 @@ Both modes SHALL expose the existing approved global names and library members. 
 #### Scenario: String indexing cannot expose hidden host members
 - **WHEN** an invocation indexes a string through a literal, an alias, or a computed member name
 - **THEN** only approved string members can be obtained
-- **AND** hidden members such as dump, match, gsub, pack, and unpack remain unavailable through that route.
+- **AND** match, gmatch, gsub and pattern find work through the same guest surface, but dump and private host helpers remain hidden.
 
 #### Scenario: Guest and host helper scopes remain isolated
 - **WHEN** a native comparator or protected error handler enters guest code, or a checked service enters host code
@@ -418,14 +407,14 @@ Saved-program stop and fatal host-work refusal SHALL escape nested protected cal
 Source validation, reconstruction, API work, and background maintenance SHALL retain deterministic admission. Shared host work and its maintenance reservation SHALL not meter ordinary Lua operations. Warm/cold caches, settings changes, reset actions, and save/load SHALL not renew retained host credits.
 
 #### Scenario: Settings and effective limits
-- **WHEN** a player reads common limits or mod settings after upgrade
+- **WHEN** a player reads common limits or mod settings in the new format
 - **THEN** callback_work, callback_allocations, callback_depth, tuple_entries, and generated_source_bytes are absent from common limits
 - **AND** tc-callback-work and tc-callback-allocations are absent from settings
-- **AND** retained source, host, maintenance, storage, queue, output, and device limits keep their existing values.
+- **AND** effective limits expose aggregate capacities and the shared start threshold, not retired shape or population ceilings.
 
 #### Scenario: Boundary-only string and table limits
-- **WHEN** a player reads string_bytes or table_entries
-- **THEN** documentation identifies a boundary-data allowance, not a cap on ordinary temporary Lua values
+- **WHEN** a player reads the effective Data and transport limits
+- **THEN** `string_bytes` and `table_entries` are absent; aggregate bytes and traversal depth constrain transfers, not temporary values
 - **AND** API-specific and native-circuit exceptions remain unchanged.
 
 #### Scenario: A native loop does not spend host credits
@@ -473,7 +462,7 @@ The replacement SHALL delete execution-only instrumentation, accounting, wrapper
 #### Scenario: Preserve historical evidence
 - **WHEN** cleanup removes current runtime machinery and generated documentation inputs
 - **THEN** historical change artifacts, immutable test evidence, and unrelated implementation work remain unchanged
-- **AND** legacy data recognition exists only for migration, not execution through the retired backend.
+- **AND** unsupported storage is rejected without migration or fallback.
 
 ### Requirement: Constant idle scheduling
 On a tick where no timer is due, no computer is ready and no subsystem has due or pending work, the scheduler SHALL do only constant bookkeeping. It SHALL NOT call any subsystem hook and SHALL NOT allocate Lua memory on that tick. A subsystem hook SHALL run on a tick only when its synchronized readiness reports due or pending work.
@@ -548,7 +537,7 @@ A saved-program callback SHALL NOT validate its source again when its run still 
 - **AND** its effects, charges and refusals equal those of a peer that reused scaffolding
 
 #### Scenario: Many distinct running programs
-- **WHEN** as many computers as the active-computer limit run distinct sources and each receives callbacks
+- **WHEN** more distinct active sources than fit in the independent compiler cache receive callbacks
 - **THEN** each run validates its source at most one time in a process after its first callback
 - **AND** validation of other sources or Console commands between the callbacks causes no new validation for a running program
 
@@ -582,3 +571,67 @@ Calls to the computer methods getID, getLabel, setLabel, getTick, getLimits, get
 #### Scenario: Proof ends with the invocation
 - **WHEN** a callback or Console command returns, faults, stops or is retired
 - **THEN** a later invocation starts without proofs, also after it called only listed computer methods
+
+### Requirement: Fair starts and independent invocation allowance
+The scheduler SHALL admit by ready demand, not the number of running computers, distinct ledger identities or compiler cache size. Preparation spends shared credits under existing deferral rules. Each started invocation SHALL have the full configured host allowance less the maintenance reservation for its API work. Its actual accepted charges SHALL also count against the shared total. Once depleted, the scheduler SHALL defer further starts until a later tick.
+
+#### Scenario: An idle population wakes together
+- **WHEN** more than 64 otherwise valid computers activate, sleep, then become ready together
+- **THEN** idle runs do not consume dispatch opportunities and every persistently ready computer with fitting work gets a turn under finite returning workloads
+- **AND** cache eviction, Console traffic and ledger growth do not block an activation by population or change the order across reload.
+
+#### Scenario: A neighbor leaves only enough for preparation
+- **WHEN** an invocation completes preparation with less shared headroom than its first API operation needs, but its own full allowance fits that operation
+- **THEN** the operation succeeds despite that pressure, including when preparation used the last shared unit
+- **AND** any overrun remains charged, maintenance retains its reservation, and no further guest invocation starts against that exhausted tick, even after reload.
+
+#### Scenario: A callback exceeds its own allowance
+- **WHEN** either execution mode requests more host work than remains in its individual allowance
+- **THEN** the first refused unit has no effect, fatal `E_BUDGET` escapes guest protection, and prior effects survive without retry
+- **AND** the saved run faults or the Console command fails under the respective cleanup contract. Pure Lua has no execution meter.
+
+### Requirement: Durable event loss reporting
+The recipient SHALL count each new delivery lost to backlog capacity once, by event type and reason, on the physical computer. Counters SHALL survive log eviction, replacement and supported reloads. A throttled Console warning SHALL summarize losses outside the event queue. A refused warning SHALL NOT suppress counters or cause recursive loss. Rejection SHALL NOT revoke valid outputs, stop the run, or evict prior deliveries.
+
+#### Scenario: Excess deliveries arrive before and after reload
+- **WHEN** a full inbox rejects repeated deliveries while output is also under pressure
+- **THEN** earlier FIFO entries remain intact, entry and byte refusals are distinguishable, and a later warning summarizes unapplied warning counts without a message per loss
+- **AND** admission deferral, cancellation, invalid input and successful coalescing do not count as losses.
+
+#### Scenario: Due timer has nowhere to go
+- **WHEN** a due timer cannot merge with an existing delivery or enqueue a new one
+- **THEN** count the lost delivery, retire a one-shot or advance a recurring deadline on its original schedule, and continue with other due timers
+- **AND** a later free slot does not replay the lost event. An already queued recurring timer still coalesces missed intervals.
+
+#### Scenario: A pending resize cannot grow
+- **WHEN** replacing an accepted resize would exceed capacity
+- **THEN** preserve the original event, order and charges for retained data, count only the rejected update and keep the run active.
+
+### Requirement: Aggregate Data and exclusive ownership
+Generic Data SHALL use aggregate byte and depth checks, including positive charges for keys, containers and entries. It SHALL retain finite values, dense arrays or string maps, cycle rejection and mutation isolation. The host SHALL reject guest metatables, functions and handles at plain-data boundaries without invoking guest behavior, even for nested values. No fallback path SHALL restore retired per-string, node, key-count, key-length or table-width caps.
+
+#### Scenario: Wide input and large strings
+- **WHEN** valid Data within budget contains more than 1,024 entries, a string beyond 16,384 bytes or a state key beyond 64 bytes
+- **THEN** set, get, delete, supported reload and applicable complete service transfers succeed without truncation
+- **AND** more than 256 state keys and more than 4,096 nodes are accepted whenever their complete accounted representation fits.
+
+#### Scenario: Replacement cannot fit
+- **WHEN** a replacement exceeds final aggregate capacity, violates depth or contains a nested object with custom traversal
+- **THEN** the operation refuses before mutation, preserves prior data and counters, and executes no guest traversal, indexing or conversion hooks.
+
+#### Scenario: Synchronous input and detached output
+- **WHEN** the caller changes an input after storage or changes the mutable result of a later read
+- **THEN** neither change reaches stored state or a different consumer, including through nested aliases
+- **AND** service-specific schemas, physical authority, complete-result rules and the native circuit exception still apply.
+
+### Requirement: Guest metatable isolation
+Both execution modes SHALL support `getmetatable` and `setmetatable` for temporary guest tables. Guest metamethods SHALL use the same execution context and authority. The host SHALL exclude weak tables, finalizers and access to host or primitive metatables. Guest raw operations SHALL NOT grant access to host backing tables or enable later modification of installed metadata to introduce excluded behavior.
+
+#### Scenario: A temporary vector object
+- **WHEN** a player defines an `__index` method table and an `__add` function and uses colon syntax inside one invocation
+- **THEN** guest lookup, arithmetic, implicit self and raw access work, but the object cannot enter explicit state or committed Console storage.
+
+#### Scenario: Protected identity and re-entry
+- **WHEN** guest code tries to change a facade, use a protected table as a metatable, introduce `__gc` or `__mode` through an alias, or obtain the string metatable
+- **THEN** no forbidden behavior, host reference or changed shared state becomes available
+- **AND** errors, nested guest calls and replacements in pattern helpers cannot bypass stop, ownership or fatal admission.

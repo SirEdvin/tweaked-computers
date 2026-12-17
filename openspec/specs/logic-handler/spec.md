@@ -59,7 +59,7 @@ The handler SHALL broadcast one output set identically on red and green. Writes 
 - **AND** identities differing only by explicit versus omitted defaults are duplicates, not independent outputs.
 
 ### Requirement: Tick-sampled change subscriptions
-Named handlers SHALL subscribe to explicit red/green inputs with optional identity filters. Count limits SHALL apply only at registration. Accepted subscriptions SHALL observe native inputs each tick without inventory caps or persisted jobs. Only changes or requested initial/resync observations SHALL emit events. Native hints may skip unchanged reads but MUST NOT skip connectivity checks or initial/resync. Comparisons SHALL use effective identities/counts, not order.
+Named handlers SHALL subscribe to explicit red/green inputs with optional identity filters. Count limits SHALL apply only at registration. Outside Recovery Mode, accepted subscriptions SHALL observe native inputs each tick without inventory caps or persisted jobs. Only changes or requested initial/resync observations SHALL emit events. Native hints may skip unchanged reads but MUST NOT skip connectivity checks or initial/resync. Comparisons SHALL use effective identities/counts, not order.
 
 #### Scenario: Unchanged input
 - **WHEN** consecutive selected input snapshots and connectivity are identical, possibly with different array ordering or omitted versus explicit default fields
@@ -88,6 +88,11 @@ Named handlers SHALL subscribe to explicit red/green inputs with optional identi
 - **THEN** they serve comparison and delivery only; a direct read or new registration baseline queries the native input independently
 - **AND** callback mutation cannot change another subscriber's event or the next comparison baseline.
 
+#### Scenario: A sample succeeds but the delivery does not fit
+- **WHEN** a valid observation changes and the recipient lacks envelope bytes or an entry slot
+- **THEN** the baseline advances, the recipient records one loss and other subscribers remain independent
+- **AND** the next change compares against the last observation, not the last delivered event. Native signal arrays remain complete and exempt from generic Data charges.
+
 ### Requirement: Defined observation and delivery timing
 The API SHALL distinguish sample tick from callback-dispatch tick and document native previous-circuit-step observations. It MUST NOT promise same-tick combinational feedback or detection of changes occurring entirely between sampled engine states.
 
@@ -107,15 +112,20 @@ The output set SHALL record its last successful writer's computer identity, run 
 - **THEN** the handler clears the owned output within the published fail-safe reconciliation envelope, even if the writer ignores its detach event.
 
 ### Requirement: Durable ownership without replay
-Save/load SHALL retain valid output values, ownership and subscriptions without replaying writes or granting a new run generation. Blueprint/clone placement SHALL begin with zero output and no writer. Mining/removal SHALL remove subscriptions and invalidate stale handles safely.
+Normal save/load SHALL retain valid output values, ownership and subscriptions without replaying writes or granting a new run generation. Blueprint/clone placement SHALL begin with zero output and no writer. Mining/removal SHALL remove subscriptions and invalidate stale handles safely.
 
 #### Scenario: Reload after one completed output write
-- **WHEN** the save is loaded in a new process
+- **WHEN** the save is loaded outside recovery in a new process
 - **THEN** the retained valid output remains the same and no duplicate write event or `start` invocation is required to preserve it.
 
 #### Scenario: Reload with a legacy combined subscription
 - **WHEN** a retained signal subscription has both, missing or invalid input selection
 - **THEN** the run faults before queued callbacks dispatch, clears its still-owned outputs and discards pending callbacks without silently choosing a wire; the user must update source and restart.
+
+#### Scenario: Resume after maintenance
+- **WHEN** Recovery Mode releases a still-owned bank and the save later resumes normally
+- **THEN** the host never restores that bank by replay and reconciles each still-authorized subscription against current input
+- **AND** changes during suspension do not generate a backlog.
 
 ### Requirement: Combinator-style read-only signal panel
 The Logic Handler inspector SHALL present one Input signals area and an adjacent Output signals area at normal supported widths. Red and green input entries SHALL appear together in the input area using native-style wire-colored slot backgrounds, grouped by wire with textual identification. The UI SHALL NOT expose expressions, conditions, signal pickers, count editors or output toggles.
@@ -177,14 +187,14 @@ Signal trays SHALL appear before refresh and query native inputs and own output 
 - **AND** retained presentation state is never returned as a fresh service read or mistaken for an empty successful sample.
 
 ### Requirement: Subscription-owned observation membership
-Only inputs with active accepted subscriptions SHALL receive recurring subscription observation. Membership SHALL change with registration, cancellation, run retirement and endpoint invalidation, not by rediscovering subscriptions across all computers every tick. One physical input/color observation SHALL serve its subscribers with independent filters and isolated delivery.
+Outside Recovery Mode, only inputs with active accepted subscriptions SHALL receive recurring subscription observation. Membership SHALL change with registration, cancellation, run retirement and endpoint invalidation, not by rediscovering subscriptions across all computers every tick. One physical input/color observation SHALL serve its subscribers with independent filters and isolated delivery.
 
 #### Scenario: Many computers without subscriptions
 - **WHEN** computers run timers, receive messages or remain idle without signal subscriptions
 - **THEN** none receives a signal-work discovery or subscription-sampling visit merely because it exists or is running.
 
 #### Scenario: One-tick native pulse
-- **WHEN** an actively subscribed input changes for one observable circuit step within the supported envelope
+- **WHEN** an unsuspended active subscription’s input changes for one observable circuit step within the supported envelope
 - **THEN** that change is observed at tick-level responsiveness even when its computer is waiting or has queued callbacks; callback dispatch latency remains separately bounded.
 
 #### Scenario: Shared connector and separate colors
@@ -200,7 +210,7 @@ Only inputs with active accepted subscriptions SHALL receive recurring subscript
 - **THEN** required observations still occur and actual effective values/connectivity decide ordinary change delivery, not the hint alone.
 
 #### Scenario: Insufficient sample admission
-- **WHEN** the supported tick observation cannot be completed under current bounds
+- **WHEN** outside recovery the supported tick observation cannot be completed under current bounds
 - **THEN** affected runs follow the existing explicit sampling-failure/fault cleanup rather than silently skipping a pulse, inventing unchanged input or switching to slower polling.
 
 ### Requirement: Electricity-independent logic service
