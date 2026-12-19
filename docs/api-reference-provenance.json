@@ -89,7 +89,7 @@
     "scripts/services/speaker.lua": "ea102dcc7263444ea67ba5098af4e30c4093c7f3723c5eaf8fc5583da4f1b007",
     "scripts/speaker-limits.lua": "0504eb4e596725361ad1cf06fc511a1dacfc7d96ac4b14c6a8cc17ba7038213b",
     "settings.lua": "5c9b30fd3870dde7473f8c05778fbe8c8cdf724a30602c5f4fdff695a062f3c7",
-    "tests/api_inventory.lua": "fa10e63baac362a32ed662917b4d69be7ec229d33a3b082c61c69161dbf032c0",
+    "tests/api_inventory.lua": "8c92b48cad957438ff3120b1c41c58b4fd74f65cb5df83ad79fcd05e02065ed9",
     "tools/api_migration.py": "62d5c5b5668281852bf3b06c6a7b301aa9892c98d46c3ebd46dd981b30ec8a3e",
     "tools/api_reference.py": "7995309ff360e2a82620fcd0a077e4e3057a6926c33d0d462c8e877e01ae80ab",
     "tools/configuration_catalog.py": "a97db1a3e1b70b589a34a507c3ecafac443d6b9fabadc23ff039b9b378b33b49",

@@ -13,7 +13,7 @@ function M.run()
       assert(block.kind=='heading' or block.kind=='prose' or block.kind=='signature' or block.kind=='code')
     end
   end
-  for _,id in ipairs({'starter','speaker','logic','recipe','factory','shared','statistics','dashboard','dashboard_charts','graphics'}) do
+  for _,id in ipairs({'starter','speaker','logic','recipe','factory','shared','statistics','dashboard','dashboard_charts','graphics','drone_mining','drone_construction'}) do
     local tutorial=assert(help.tutorials[id],'missing self-contained tutorial '..id)
     for _,key in ipairs({'purpose','setup','steps','expected','failures','code'}) do
       assert(type(tutorial[key])=='string' and #tutorial[key]>0,id..' missing '..key)
@@ -31,8 +31,11 @@ function M.run()
   local discovery=assert(inventory:match("for _,method in ipairs%(%{(.-)%}%)[^\n]*do"))
   expected.discovery=discovery
   local families=assert(inventory:match('local expected=%{(.-)\n  %}'))
-  for kind,methods in families:gmatch('([%w_]+)=%{(.-)%}') do expected[kind]=methods end
-  local total,family_count=0,0
+  local total,family_count=0,1 -- Include discovery and the generic find signature.
+  for kind,methods in families:gmatch('([%w_]+)=%{(.-)%}') do
+    expected[kind]=methods; family_count=family_count+1
+  end
+  assert(family_count==12,'discovery plus all eleven shipped families required')
   for kind,methods in pairs(expected) do
     local index=help.peripheral_topic(kind)
     if kind=='discovery' then
@@ -66,13 +69,12 @@ function M.run()
         end
       end
       local expected_count=1
-      if kind=='discovery' and method.method=='find' then expected_count=11 end
+      if kind=='discovery' and method.method=='find' then expected_count=family_count end
       if kind=='monitor' and (method.method=='blit' or method.method=='setPaletteColor' or method.method=='setPaletteColour') then expected_count=2 end
       assert(matched==expected_count,'exact native overload inventory '..kind..'.'..method.method)
     end
-    assert(count>0); total=total+count; family_count=family_count+1
+    assert(count>0); total=total+count
   end
-  assert(family_count==11,'discovery plus all ten shipped families required')
   for _,kind in ipairs({'MONITOR','Monitor','radar','kv','unknown','monitor_extra',''}) do assert(not help.peripheral_topic(kind)) end
   assert(not help.peripheral_topic(nil))
   for _,topic in ipairs(help.topics) do
