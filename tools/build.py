@@ -18,6 +18,8 @@ CONTRACT_FILES = (
     'openspec/specs/device-configurator/spec.md',
     'openspec/specs/device-lifecycle/spec.md',
     'openspec/specs/device-visual-identity/spec.md',
+    'openspec/specs/drone-fleet/spec.md',
+    'openspec/specs/drone-work/spec.md',
     'openspec/specs/kv-database/spec.md',
     'openspec/specs/logic-handler/spec.md',
     'openspec/specs/lua-api-documentation/spec.md',
@@ -36,10 +38,6 @@ CONTRACT_FILES = (
     'openspec/specs/runtime-recovery/spec.md',
     'openspec/specs/speaker-peripheral/spec.md',
 )
-# The two canonical contracts arrive together at promotion. Never package a partial pair.
-DRONE_CONTRACTS = ('openspec/specs/drone-fleet/spec.md', 'openspec/specs/drone-work/spec.md')
-if not (ROOT / 'openspec/changes/add-programmable-drones').is_dir() or any((ROOT / name).exists() for name in DRONE_CONTRACTS):
-    CONTRACT_FILES += DRONE_CONTRACTS
 
 def build(destination, include_tests=False):
     check_freshness(ROOT)

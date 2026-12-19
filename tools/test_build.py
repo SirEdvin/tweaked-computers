@@ -376,7 +376,7 @@ getLimits()''',
                 self.assertEqual(set(planning), set(build.CONTRACT_FILES))
                 self.assertIn('openspec/specs/runtime-recovery/spec.md', planning)
                 drones = {'openspec/specs/drone-fleet/spec.md', 'openspec/specs/drone-work/spec.md'}
-                self.assertIn(drones.intersection(planning), (set(), drones))
+                self.assertTrue(drones.issubset(planning))
                 self.assertFalse(any(name.startswith('openspec/changes/') for name in planning))
                 for relative in ('openspec/specs/program-source/spec.md',
                                  'docs/player/api/language.md'):
@@ -470,7 +470,8 @@ class CanonicalContractTests(unittest.TestCase):
                         '2026-11-11-reduce-callback-validation-and-proof-overhead',
                         '2026-11-12-cc-peripheral-artwork',
                         '2026-12-12-refactor-mod-architecture-and-runtime-hotpaths',
-                        '2026-12-17-simplify-trusted-runtime')
+                        '2026-12-17-simplify-trusted-runtime',
+                        '2026-12-19-add-programmable-drones')
 
     def archived_replacement(self, capability, name, canonical):
         import re

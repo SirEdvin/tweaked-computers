@@ -149,7 +149,7 @@ The custom devices SHALL retain the Factorio-industrial visual family defined by
 - **THEN** the mod references their native asset paths and documents the prototype transformations without packaging Factorio distributions or extracted game assets.
 
 ### Requirement: Base-game progression and queryable limits
-Mod-built base devices SHALL build on circuit-network progression using base materials; ordinary radar modems SHALL retain vanilla radar progression without a new unlock. The optional advanced radar SHALL use its six-pack research. Recipe figures and unchanged native-radar power figures SHALL be documented before release; custom composite devices SHALL require no electricity. Resource and geometry limits SHALL be queryable and frozen only after the supported acceptance envelope is measured.
+Mod-built devices SHALL use base materials and circuit-network progression; ordinary radar modems SHALL retain vanilla radar progression without a new unlock. The optional advanced radar SHALL use its six-pack research. Recipe figures and unchanged native-radar power figures SHALL be documented before release; only Drone Stations among custom devices SHALL require power for work. Resource and geometry limits SHALL be queryable and frozen only after the supported acceptance envelope is measured.
 
 #### Scenario: Unsupported capacity is requested
 - **WHEN** a player program exceeds a published device limit
@@ -158,6 +158,10 @@ Mod-built base devices SHALL build on circuit-network progression using base mat
 #### Scenario: Ordinary radar already craftable
 - **WHEN** a force can already craft vanilla radar and has access to computers
 - **THEN** it can use a locally wired radar as a modem without researching an additional ordinary-modem technology.
+
+#### Scenario: Unlock drone hardware
+- **WHEN** a base or Space Age force meets the drone technology prerequisites on a new or upgraded save
+- **THEN** it can research and craft stations, docks and drones without an expansion-only ingredient or a second unlock of completed research.
 
 ### Requirement: Packaged engine and graphical acceptance
 Release tests SHALL use the exact archive with and without Space Age. They SHALL cover cold save/load, client rendering and input, and multiplayer determinism. Default packages SHALL include runtime files and matching inert public API definitions but exclude `tests/`, `docs/`, and `openspec/`. Test archives built with `--include-tests` SHALL include the required headless fixtures. Reports MUST NOT count headless tests or tests with mocks as graphical or multiplayer acceptance.
@@ -359,7 +363,7 @@ Accepted physical, settings and ownership transitions SHALL notify the affected 
 Computer, KV Database, Monitor, Logic Handler, Configurator, Recipe Searcher, Factoriopedia Interface, Production Statistics and Dashboard Interface SHALL consume no electricity and require no electrical supply. No active power helper or recurring electrical-availability tracking SHALL remain for these families. Both radar tiers and the native programmable speaker retain existing native electricity behavior.
 
 #### Scenario: Every custom family outside electrical coverage
-- **WHEN** each custom device is placed and used without any electrical network in base or Space Age
+- **WHEN** each listed power-free device is placed and used without any electrical network in base or Space Age
 - **THEN** its ordinary services, Console, outputs, display, UI and controls work subject to non-power validation; no electric helper, drain or misleading low-power warning is created.
 
 #### Scenario: Native exceptions
@@ -367,8 +371,12 @@ Computer, KV Database, Monitor, Logic Handler, Configurator, Recipe Searcher, Fa
 - **THEN** its existing energy source, consumption, scanning/audio/circuit behavior and native UI are unchanged; operation-time checks retain E_UNPOWERED where required.
 
 #### Scenario: Power cycle with retained content
-- **WHEN** the surrounding factory loses electricity while custom devices retain source, data, output and display state
-- **THEN** the custom devices do not pause, blank, clear outputs, discard events or require restoration work merely because supply changed.
+- **WHEN** the surrounding factory loses electricity while the listed devices retain source, data, output and display state
+- **THEN** the listed devices do not pause, blank, clear outputs, discard events or require restoration work merely because supply changed.
+
+#### Scenario: Station without supply
+- **WHEN** a station runs out of energy while its computer and a dock remain functional
+- **THEN** only unpaid drone work waits. Item and fluid storage, the computer and the dock remain usable without electricity.
 
 ### Requirement: Demand-owned lifecycle maintenance
 Lifecycle work SHALL be driven by native events, explicit dirty identities, outstanding repairs and due bounded observation. No full registry/device walk SHALL be used to discover ordinary per-tick work. Idle physical observations may be staggered within the existing topology latency envelope; active signal observation and output fail-safe deadlines MUST NOT be weakened.
