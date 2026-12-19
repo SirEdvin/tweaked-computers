@@ -4,7 +4,7 @@ Mine or rotate the whole body, not an owned role port. Mining produces one logic
 item. Helpers have no drops. Rotation retains identity and role wires. Destruction
 is data loss, not an alternative to mining. Back up saves before upgrades or repair.
 
-All nine custom families work without electricity. Native radar/speaker power is
+Only Drone Stations need electricity for drone work. Storage remains available without electricity. Native radar/speaker power is
 separate and still checked when used. Targeted lifecycle events activate repair.
 Silent geometry/scope changes use staggered observations within the existing
 60-tick topology envelope. Calls reject invalid bindings immediately rather than
@@ -13,9 +13,13 @@ and ordinary load preserves pending maintenance without restarting programs.
 
 ## Upgrading to trusted native Lua
 
-**Start a new save.** This build requires storage version 2 and compiler version 4.
+**From 0.1.25:** Back up the complete save and the matching mod set.
+Install 0.1.26. Load a copy of the save. The mod adds an empty fleet.
+For rollback, restore the original save with the matching mod set.
+
+**From versions before 0.1.25:** Start a new save. This build requires storage version 2 and compiler version 4.
 The public API version stays at 1. The admission ledger version stays at 2.
-The mod does not convert earlier saves or obsolete blueprint prototypes.
+The mod does not convert saves from versions before 0.1.25 or obsolete blueprint prototypes.
 An unsupported save format prevents the game from loading. It is not a program fault.
 
 1. Before installation, back up the complete save and the matching mod set.

@@ -7,6 +7,89 @@ There is no guest require or file import. These small fixtures are not unlimited
 Keep the specified topology. The implementation harness tested runtime effects.
 Documentation checks compile these blocks. They do not prove graphical keyboard, focus, or touch behavior.
 
+## drone-mining
+
+Connect a powered Drone Station to a computer with a red wire. Register one empty drone. Keep it in its bay. Supply iron ore within 8 tiles. The drone delivers ore to the station. A timer checks for results if the inbox loses a notification.
+
+```lua
+function start()
+  local station = assert(peripheral.find('drone_station', 'red'), 'Connect a Drone Station')
+  local fleet = station.getFleet()
+  local id = assert(fleet.drones[1], 'Register a drone')
+  computer.setState('home', fleet.station)
+  computer.on('drone_complete', 'check')
+  computer.every(60, 'check')
+  computer.setState('job', station.submit(id, {op='deploy'}))
+end
+
+function check(event)
+  local home = computer.getState('home')
+  if event.peripheral and event.peripheral ~= home then return end
+  local station = assert(peripheral.wrap(home, 'red'), 'Check the red wire')
+  local job = computer.getState('job')
+  local result = station.getResults(job)[1]
+  if not result then return end
+  assert(station.acknowledge(job))
+  assert(result.status == 'completed', result.reason or result.status)
+  local id = result.drone
+  local stack = station.getDrone(id).cargo[1]
+  local command
+  if stack then
+    assert(stack.name == 'iron-ore', 'Empty the drone first')
+    command = {op='put', target=home, store='cargo', count=stack.count,
+               item={name=stack.name, quality=stack.quality}}
+  else
+    local ore = station.scan(id, 8, {name='iron-ore'})[1]
+    if not ore then
+      print('No more iron ore in reach')
+      computer.stop()
+      return
+    end
+    command = {op='mine', target=ore.target, until_condition=1}
+  end
+  computer.setState('job', station.submit(id, command))
+end
+
+```
+
+## drone-construction
+
+Connect a powered Drone Station to a computer with a red wire. Register one empty drone. Keep it in its bay. Put one normal Assembling machine 1 in the station. Clear a 3×3 area centered 5 tiles east of the station center. The drone builds the assembler and selects iron gear wheels.
+
+```lua
+function start()
+  local station = assert(peripheral.find('drone_station', 'red'), 'Connect a Drone Station')
+  local fleet = station.getFleet()
+  local id = assert(fleet.drones[1], 'Register a drone')
+  local p = station.getDrone(id).position
+  local item = {name='assembling-machine-1'}
+  computer.setState('home', fleet.station)
+  computer.setState('job', station.submit(id, {
+    {op='take', target=fleet.station, store='cargo', item=item, count=1},
+    {op='deploy'},
+    {op='place', item=item, position={x=p.x+5, y=p.y}, direction='north'}
+  }))
+  computer.every(30, 'check')
+end
+
+function check(event)
+  local station = assert(peripheral.wrap(computer.getState('home'), 'red'), 'Check the red wire')
+  local job = computer.getState('job')
+  local result = station.getResults(job)[1]
+  if not result then return end
+  assert(station.acknowledge(job))
+  assert(result.status == 'completed', result.reason or result.status)
+  if result.placed then
+    local configure = {op='setRecipe', target=result.placed, recipe='iron-gear-wheel'}
+    computer.setState('job', station.submit(result.drone, {configure, {op='recall'}}))
+  else
+    print('Assembler ready for iron plates')
+    computer.cancelTimer(event.timer_id)
+  end
+end
+
+```
+
 ## dashboard-program
 
 Research Native circuit computers. Build a Dashboard and a computer. Neither device needs electricity. Connect Network red. Select Validate. Select Save. Select Run. Close the computer. Open the Dashboard normally. Left-click Acknowledge. The saved clicked handler changes the status from Ready to Acknowledged. A chart library is not necessary. Console cannot subscribe.
@@ -1084,7 +1167,7 @@ The historical source identities below record the origins of these examples. The
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `docs/player/api/kv.md:1`.
@@ -1111,7 +1194,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `docs/player/api/language.md:1`.
@@ -1138,7 +1221,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `docs/player/api/recipe-searcher.md:1`.
@@ -1271,7 +1354,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/computer-runtime/base-globals-api.md:1`.
@@ -1299,7 +1382,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/computer-runtime/lua-api.md:1`.
@@ -1320,7 +1403,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/computer-runtime/lua-api.md:2`.
@@ -1364,7 +1447,7 @@ print(size())
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/dashboard-interface/lua-api.md:1`.
@@ -1395,7 +1478,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/device-configurator/lua-api.md:1`.
@@ -1432,7 +1515,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/factoriopedia-interface/lua-api.md:1`.
@@ -1474,7 +1557,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/kv-database/lua-api.md:1`.
@@ -1501,7 +1584,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/logic-handler/lua-api.md:1`.
@@ -1537,7 +1620,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/monitor-display/buffering-api.md:1`.
@@ -1562,7 +1645,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/monitor-display/lua-api.md:1`.
@@ -1602,7 +1685,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/peripheral-network/lua-api.md:1`.
@@ -1624,7 +1707,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/production-statistics/lua-api.md:1`.
@@ -1654,7 +1737,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/program-editor/lua-api.md:1`.
@@ -1674,7 +1757,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/recipe-searcher/lua-api.md:1`.
@@ -1710,7 +1793,7 @@ end
 
 Connect the peripherals named in the source on their stated discovery color.
 Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.
-Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.
+Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.
 Select Validate. Select Save. Select Run. Examine Console and the device.
 
 Source identity: `openspec/specs/speaker-peripheral/lua-api.md:1`.

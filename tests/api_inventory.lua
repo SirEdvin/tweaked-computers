@@ -11,6 +11,7 @@ return [[function start(event)
     assert(type(peripheral[method])=='function')
   end
   local expected={
+    drone_station={'getLimits','getFleet','getDrone','scan','getTile','inspect','inspectInventory','submit','cancel','getResults','acknowledge'},
     speaker={'getInstruments','getLimits','getNotes','getSounds','playNote','playSound'},
     modem={'open','isOpen','close','closeAll','transmit','isWireless','getLimits'},
     recipe_searcher={'findRecipes','getLimits'},
@@ -29,9 +30,8 @@ return [[function start(event)
   }
   for kind,list in pairs(expected) do
     local device=peripheral.find(kind,'red')
-    -- Legacy factory scenes have no radar; the native modem fixture separately
-    -- requires and exercises this same closed seven-method inventory.
-    if kind~='modem' and kind~='speaker' and kind~='dashboard' or device then
+    -- Older factory scenes lack some endpoints. Check them when present.
+    if device or (kind~='modem' and kind~='speaker' and kind~='dashboard' and kind~='drone_station') then
       assert(device)
       if kind=='dashboard' and device.appendSample then list[#list+1]='appendSample'; list[#list+1]='setBars'; list[#list+1]='clearChart' end
       local methods=peripheral.getMethods(peripheral.getName(device),'red')

@@ -141,10 +141,13 @@ def main():
             if not args.cold:
                 ap.error('--upgrade-fixture requires --cold')
             control += 'script.on_configuration_changed(test.on_configuration_changed)\n'
-        if args.fixture == 'tests.recovery_engine' and not args.production_context:
+        recovery = args.fixture in ('tests.recovery_engine', 'tests.drone_recovery_engine')
+        if recovery and not args.production_context:
             ap.error('recovery requires --production-context --cold')
         if args.production_context:
-            if args.fixture not in ('tests.recovery_engine', 'tests.scheduling_engine', 'tests.scheduling_idle_engine', 'tests.dashboard_lifecycle_engine', 'tests.dashboard_engine', 'tests.dashboard_dependency_engine', 'tests.monitor_state_idle', 'tests.monitor_state_pending', 'tests.monitor_demand_engine', 'tests.production_statistics_timing_engine', 'tests.production_statistics_large_engine', 'tests.production_statistics_engine', 'tests.factoriopedia_large_engine', 'tests.factoriopedia_engine', 'tests.native_circuit_engine', 'tests.reference_tutorials_engine', 'tests.peripheral_inspector_engine', 'tests.speaker_competition_engine', 'tests.speaker_engine', 'tests.speaker_client_engine', 'tests.modem_competition_engine', 'tests.radar_engine', 'tests.modem_engine', 'tests.monitor_state_waiting', 'tests.monitor_state_preparing', 'tests.monitor_state_ready', 'tests.monitor_state_retiring', 'tests.logic_recipe_engine', 'tests.recipe_searcher_engine', 'tests.shell_cold', 'tests.lifecycle_engine', 'tests.integration_engine', 'tests.redesign_engine', 'tests.monitor_feedback_engine', 'tests.monitor_budget_engine', 'tests.monitor_presentation_engine', 'tests.monitor_plot_baseline_engine', 'tests.runtime_budget_engine', 'tests.monitor_animation_engine') or not args.cold:
+            if args.fixture not in ('tests.drone_engine', 'tests.drone_flight_engine', 'tests.drone_work_engine', 'tests.drone_field_engine',
+                                     'tests.drone_recovery_engine', 'tests.drone_resume_engine',
+                                     'tests.recovery_engine', 'tests.scheduling_engine', 'tests.scheduling_idle_engine', 'tests.dashboard_lifecycle_engine', 'tests.dashboard_engine', 'tests.dashboard_dependency_engine', 'tests.monitor_state_idle', 'tests.monitor_state_pending', 'tests.monitor_demand_engine', 'tests.production_statistics_timing_engine', 'tests.production_statistics_large_engine', 'tests.production_statistics_engine', 'tests.factoriopedia_large_engine', 'tests.factoriopedia_engine', 'tests.native_circuit_engine', 'tests.reference_tutorials_engine', 'tests.peripheral_inspector_engine', 'tests.speaker_competition_engine', 'tests.speaker_engine', 'tests.speaker_client_engine', 'tests.modem_competition_engine', 'tests.radar_engine', 'tests.modem_engine', 'tests.monitor_state_waiting', 'tests.monitor_state_preparing', 'tests.monitor_state_ready', 'tests.monitor_state_retiring', 'tests.logic_recipe_engine', 'tests.recipe_searcher_engine', 'tests.shell_cold', 'tests.lifecycle_engine', 'tests.integration_engine', 'tests.redesign_engine', 'tests.monitor_feedback_engine', 'tests.monitor_budget_engine', 'tests.monitor_presentation_engine', 'tests.monitor_plot_baseline_engine', 'tests.runtime_budget_engine', 'tests.monitor_animation_engine') or not args.cold:
                 ap.error('--production-context requires a fixed supported fixture and --cold')
             control = '-- Native lifecycle fixture runs once in production context.\n'
             (fixture / 'settings.lua').write_text("data:extend{{type='string-setting',name='tc-smoke-production-fixture',setting_type='startup',default_value="+json.dumps(args.fixture)+",allowed_values={"+json.dumps(args.fixture)+"}}}\n")
@@ -174,9 +177,14 @@ def main():
             print(result.stdout)
             raise SystemExit(1)
         if args.cold:
-            if args.fixture == 'tests.recovery_engine':
+            if recovery:
                 phases = []
                 source = folder / 'smoke.zip'
+                if args.fixture == 'tests.drone_recovery_engine':
+                    armed = write / 'saves/armed.zip'
+                    phases.append(cold_phase(args.factorio,cfg,mods,source,folder,'arm','TC_DRONE_ARMED',armed,
+                                             timeout=args.cold_timeout or 90))
+                    source = armed
                 for name, enabled, marker in [('suspend', 'true', 'TC_SUSPENDED_OK'),
                                                ('suspend-again', 'true', 'TC_RESAVED_OK'),
                                                ('resume', 'false', 'TC_COLD_OK')]:
@@ -204,8 +212,18 @@ def main():
             # deadline or any guest/shared resource ceiling.
             phase_timeout = args.cold_timeout or (240 if args.fixture=='tests.monitor_presentation_engine' else 90)
             phases.append(cold_phase(args.factorio,cfg,mods,ordinary_save,folder,'cold-second','TC_COLD_OK',timeout=phase_timeout))
-            if args.upgrade_fixture and (mode=='base' or args.fixture in ('tests.speaker_engine', 'tests.recipe_searcher_engine', 'tests.radar_engine')):
+            if args.fixture == 'tests.drone_resume_engine':
+                traces = write / 'script-output'
+                expected = (traces / 'continuous.json').read_bytes()
+                if not expected or expected != (traces / 'resumed.json').read_bytes():
+                    raise RuntimeError(f'drone trajectory or receipts changed across reload: {traces}')
+                summary['cases'][-1]['trajectory_sha256'] = hashlib.sha256(expected).hexdigest()
+            if args.upgrade_fixture and (mode=='base' or args.fixture in ('tests.drone_engine', 'tests.speaker_engine', 'tests.recipe_searcher_engine', 'tests.radar_engine')):
                 # Only the copied fixture changes; the tested production ZIP is immutable.
+                if args.fixture == 'tests.drone_engine':
+                    (fixture / 'settings-final-fixes.lua').write_text(
+                        "local s=data.raw['int-setting']['tc-drones-per-station']\n"
+                        "s.hidden=true; s.default_value=3; s.allowed_values={3}\n")
                 fixture_info = json.loads((fixture / 'info.json').read_text())
                 fixture_info['version'] = '0.0.2'
                 (fixture / 'info.json').write_text(json.dumps(fixture_info))

@@ -8,8 +8,13 @@ Version 0.1.8 adds a [live single-line Console](docs/player/console.md) with
 save-backed scratch bindings, independent of the saved program. The mod has no interpreter,
 OS, gameplay filesystem or dynamic guest loader. There is no command history.
 
-**0.1.25 ALPHA requires a new save.** Back up the complete save and its matching mods before installation.
-The mod does not convert older saves or obsolete blueprint prototypes.
+**0.1.26 ALPHA adds programmable drones.** Connect a computer to a powered Drone Station.
+Use drones to move cargo, mine resources and build machines. A Drone Dock stores items and fluid without electricity.
+See the [drone guide](docs/player/getting-started.md#drone-stations-and-drone-docks) and [0.1.26 release notes](docs/release-0.1.26.md).
+
+Back up the complete save and its matching mods before installation.
+You can upgrade a copy of a 0.1.25 save. For earlier versions, start a new save.
+The mod does not convert obsolete blueprint prototypes.
 [Copy trusted source manually](docs/player/lifecycle.md#upgrading-to-trusted-native-lua).
 Use [Recovery Mode](docs/player/editor.md#recovery-mode) to repair programs after a restart.
 A full event queue no longer stops the computer. See the [0.1.25 release notes](docs/release-0.1.25.md).
@@ -130,7 +135,7 @@ earlier workload separately. The matched benchmark campaign for 0.1.19 is incomp
 Version 0.1.8 keeps those monitor/live-budget features. It adds bounded Console
 commands with live effects, shared save-backed values and confirmed reset. There are no
 retained user functions or command history. See the [release notes](docs/console-shell-release.md).
-The release source is [alpha-0.1.25](https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.25).
+The release source is [alpha-0.1.26](https://github.com/SirEdvin/tweaked-computers/tree/alpha-0.1.26).
 [0.1.1 release notes](docs/alpha-release.md) remain historical.
 
 ## Development
@@ -160,7 +165,7 @@ Build a separate test archive for the integration test. Use a new output directo
     python3 tools/build.py --include-tests --output /absolute/path/to/test-package
 
     python3 tools/smoke.py --factorio /path/to/factorio/bin/x64/factorio \
-      --archive /absolute/path/to/test-package/tweaked-computers_0.1.25.zip \
+      --archive /absolute/path/to/test-package/tweaked-computers_0.1.26.zip \
       --output /absolute/path/to/new-smoke-directory \
       --fixture tests.integration_engine --production-context --cold
 

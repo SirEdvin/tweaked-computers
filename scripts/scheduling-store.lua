@@ -134,12 +134,13 @@ function M.timers_changed(rec)
   deadline_put(s,{id=rec.id,generation=rec.generation,run_id=rec.run_id,tick=tick})
 end
 -- Fixed host lanes share the timer heap operations, not another dispatcher.
-local clock_kinds={'physical','kv','art','editor','inspector','dashboard','loss'}
-function M.clocks_supported(s)
+local clock_kinds={'physical','kv','art','editor','inspector','dashboard','loss','drone'}
+function M.clocks_supported(s,pre_fleet)
   if type(s)~='table' or s.version~=1 then return false end
   for _,kind in ipairs(clock_kinds) do
     local clock=s[kind]
-    if type(clock)~='table' or type(clock.deadlines)~='table' or type(clock.deadline_positions)~='table' then return false end
+    if not (kind=='drone' and pre_fleet and clock==nil) and (type(clock)~='table'
+      or type(clock.deadlines)~='table' or type(clock.deadline_positions)~='table') then return false end
   end
   return true
 end
@@ -173,7 +174,14 @@ function M.maintenance_set(kind,id,owner,tick)
 end
 function M.maintenance_remove(kind,id) return deadline_remove(M.maintenance_clock(kind),id) end
 function M.initialize(root)
-  if not M.scheduling_supported(root) or root.scheduler.due_work~=nil then return end
+  if not M.scheduling_supported(root) then return end
+  local existing=root.scheduler.due_work
+  if existing~=nil then
+    if root.fleet==nil and M.clocks_supported(existing,true) and existing.drone==nil then
+      existing.drone={deadlines={},deadline_positions={}}
+    end
+    return
+  end
   local s={version=1}; root.scheduler.due_work=s
   for _,kind in ipairs(clock_kinds) do s[kind]={deadlines={},deadline_positions={}} end
 end

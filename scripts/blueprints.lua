@@ -23,7 +23,7 @@ function M.prepare(blueprint,mapping)
   end
   for _,e in ipairs(entities) do
     local native=mapping[e.entity_number]; local rec,role=registry.by_entity(native)
-    if rec and not rec.native_carrier and role=='body' then
+    if rec and not rec.native_carrier and role=='body' and not defs.devices[rec.kind].helpers then
       selected=selected+1
       local token='tc-blueprint-'..string.format('%.0f',registry.sequence())
       e.name=defs.devices[rec.kind].entity_name
@@ -41,7 +41,7 @@ function M.prepare(blueprint,mapping)
           direction=rec.direction,quality=rec.body.quality.name,tags={tc_port={version=1,token=token,role=r,body=e.name}},wires={}}
         endpoints[#endpoints+1]={entry=entry,port=port}; output[#output+1]=entry; byunit[port.unit_number]=number
       end end
-    elseif (not rec or rec.native_carrier) and not port_role(e.name) then
+    elseif (not rec or rec.native_carrier or role=='body') and not port_role(e.name) then
       if native and native.valid and native.type=='entity-ghost' and defs.by_name[native.ghost_name]=='computer' then
         local tags=e.tags or {}; local undo=tags.tc_computer_undo
         local s=type(undo)=='table' and type(undo.snapshot)=='table' and undo.snapshot

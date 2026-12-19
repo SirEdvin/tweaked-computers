@@ -27,6 +27,10 @@ M.clock_due=store.clock_due
 M.maintenance_set=store.maintenance_set
 M.maintenance_remove=store.maintenance_remove
 M.register_initializer('00-service-deadlines',store.initialize)
+M.register_initializer('drone-fleet',function(root)
+  -- Older saves reach on_load before the configuration change. Only initialize here.
+  if root.fleet==nil then root.fleet={version=1,drones={},units={}} end
+end)
 function M.viewer_changed(kind,index,session)
   local ok,problem=pcall(function()
     if M.maintenance_clock(kind).initialized~=1 then errors.raise('E_UNSUPPORTED','unsupported viewer deadlines; session retained') end
@@ -142,9 +146,12 @@ function M.retained()
     and errors.integer(root.next_id,1,9007199254740991) and errors.integer(root.next_sequence,1,9007199254740991)
     and type(root.entities)=='table' and type(root.computers)=='table' and type(root.devices)=='table'
     and type(root.order)=='table' and type(root.player_drafts)=='table'
+    and (root.fleet==nil or type(root.fleet)=='table' and not getmetatable(root.fleet)
+      and root.fleet.version==1 and type(root.fleet.drones)=='table' and type(root.fleet.units)=='table'
+      and root.fleet.drones~=root.fleet.units)
     and (root.topology_interests==nil or type(root.topology_interests)=='table' and root.topology_interests.version==2)
     and (root.monitors==nil or type(root.monitors)=='table' and root.monitors.notification_version==1)
-    and store.clocks_supported(root.scheduler.due_work)
+    and store.clocks_supported(root.scheduler.due_work,root.fleet==nil)
     and errors.integer(root.scheduler.last_tick,-1,9007199254740991)
     and admission.valid(root.ledger) and (root.ledger.maintenance==nil or root.ledger.maintenance==root.scheduler),unsupported)
   local count,ordered=0,{}
@@ -157,6 +164,7 @@ function M.retained()
     for id,rec in pairs(records) do
       assert(type(id)=='string' and type(rec)=='table' and rec.id==id and rec.schema_version==1
         and type(rec.kind)=='string' and (rec.kind=='computer')==(records==root.computers)
+        and (root.fleet~=nil or rec.kind~='drone_station' and rec.kind~='drone_dock')
         and (ordered[id] or rec.kind=='radar') and type(rec.bound_units)=='table' and type(rec.children)=='table',unsupported)
       for unit in pairs(rec.bound_units) do
         local binding=root.entities[unit]

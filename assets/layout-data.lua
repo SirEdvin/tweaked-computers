@@ -4,7 +4,11 @@ local M={}
 local function number(n) return string.format('%.17g',n) end
 function M.json()
   local devices={}
-  for _,kind in ipairs(defs.order) do
+  local kinds=table.deepcopy(defs.order)
+  for _,hardware in ipairs(defs.drone_hardware) do
+    if hardware.kind then kinds[#kinds+1]=hardware.kind end
+  end
+  for _,kind in ipairs(kinds) do
     local def=defs.devices[kind]; local directions={}
     for i,name in ipairs({'north','east','south','west'}) do
       local roles={}
@@ -19,7 +23,7 @@ function M.json()
       end
       directions[#directions+1]='"'..name..'":{'..table.concat(roles,',')..'}'
     end
-    devices[#devices+1]='"'..kind..'":{"width":'..def.width..',"directions":{'..table.concat(directions,',')..'}}'
+    devices[#devices+1]='"'..kind..'":{"width":'..def.width..',"height":'..(def.height or 1)..',"directions":{'..table.concat(directions,',')..'}}'
   end
   return '{"devices":{'..table.concat(devices,',')..'}}'
 end

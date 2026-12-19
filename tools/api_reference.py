@@ -16,6 +16,7 @@ PAGES = {
     'configurator': ('Configurator', 'configurator'), 'recipe_searcher': ('Recipe Searcher', 'recipe-searcher'),
     'factoriopedia_interface': ('Factoriopedia Interface', 'factoriopedia-interface'),
     'production_statistics': ('Production Statistics', 'production-statistics'),
+    'drone_station': ('Drone Station', 'drone-station'),
     'modem': ('Radar modem', 'modem'), 'speaker': ('Programmable speaker', 'speaker'),
 }
 

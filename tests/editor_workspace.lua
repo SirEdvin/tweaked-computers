@@ -355,8 +355,9 @@ function M.run()
       assert(#s.reference_entries==#help.topics and #r.topics.items==#help.topics)
       local combined={}; for _,topic in ipairs(help.topics) do if not (topic.id or ''):find('tutorial.',1,true) then combined[#combined+1]=topic.text end end
       assert(table.concat(combined,'\n\n')==help.text,'categorized reference dropped or duplicated text')
-      select(r.filters.category,5); assert(#s.reference_entries==11)
+      select(r.filters.category,5); assert(#s.reference_entries==12)
       local titles={['peripheral.discovery']=true,['peripheral.logic_handler']=true,['peripheral.kv_database']=true,
+        ['peripheral.drone_station']=true,
         ['peripheral.monitor']=true,['peripheral.dashboard']=true,['peripheral.configurator']=true,['peripheral.recipe_searcher']=true,
         ['peripheral.factoriopedia_interface']=true,['peripheral.production_statistics']=true,['peripheral.modem']=true,['peripheral.speaker']=true}
       for _,index in ipairs(s.reference_entries) do

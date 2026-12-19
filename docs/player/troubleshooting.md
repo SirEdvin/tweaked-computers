@@ -78,7 +78,7 @@ If output cleanup fails, execution stays suspended. Keep the backup. Report the 
 Open Peripherals. Inspect its automatic updates for red and green independently. Check uninterrupted same-color
 mod NETWORK-to-NETWORK paths, exact force/surface and real wires, not matching
 circuit values. Vanilla poles are not discovery relays. INPUT/OUTPUT/TARGETS are
-not NETWORK. Custom devices need no electricity. Unpowered native radar/speaker
+not NETWORK. An empty energy buffer stops unpaid drone work, not access to the station. Unpowered native radar/speaker
 may still be present while their active calls fail.
 E_NETWORK_PENDING/E_LIMIT does not mean empty. Retry later or simplify topology. A wrapper
 bound to red never transfers itself to green. Replacements need fresh names.

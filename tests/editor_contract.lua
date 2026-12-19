@@ -24,7 +24,7 @@ local common_style=names('height width size minimal_height maximal_height minima
 local text_style=names('label text-box textfield button tab checkbox')
 local common_args=names('type name caption tooltip enabled visible style tags index ignored_by_interaction')
 local type_args={
-  flow=names('direction'),frame=names('direction'),label={},button=names('mouse_button_filter'),
+  flow=names('direction'),frame=names('direction anchor'),line={},label={},button=names('mouse_button_filter'),
   ['text-box']=names('text'),textfield=names('text'),['empty-widget']={},
   ['tabbed-pane']={},tab={},['scroll-pane']=names('horizontal_scroll_policy vertical_scroll_policy'),
   camera=names('position surface_index zoom'),

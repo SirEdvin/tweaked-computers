@@ -10,6 +10,8 @@ local kv=require('scripts.services.kv')
 local logic=require('scripts.services.logic')
 local help=require('scripts.ui.help')
 local defs=require('scripts.device-definitions')
+local bays=require('scripts.drone-bays')
+local limits=require('scripts.runtime.limits')
 
 local dashboard=require('scripts.dashboard-model')
 local M={}; local loaded=false
@@ -51,18 +53,30 @@ local function stock_scene(c,x,combined)
   return scene
 end
 function M.run()
-  local s=game.surfaces[1];s.request_to_generate_chunks({90,0},7);s.force_generate_chunk_requests();s.always_day=true
-  local tiles={};for x=-12,270 do for y=-10,12 do tiles[#tiles+1]={name='landfill',position={x,y}} end end;s.set_tiles(tiles)
-  for _,e in ipairs(s.find_entities_filtered{area={{-12,-10},{270,12}},type={'tree','simple-entity','cliff'}}) do e.destroy() end
+  local s=game.surfaces[1];s.request_to_generate_chunks({160,0},6);s.force_generate_chunk_requests();s.always_day=true
+  local tiles={};for x=-12,350 do for y=-10,12 do tiles[#tiles+1]={name='landfill',position={x,y}} end end;s.set_tiles(tiles)
+  for _,e in ipairs(s.find_entities_filtered{area={{-12,-10},{350,12}},type={'tree','simple-entity','cliff'}}) do e.destroy() end
   local x={phase='boot',since=game.tick,origin=game.tick,programs={},results={}}
   storage.tc_reference_tutorials=x
-  for i,id in ipairs({'starter','speaker','logic','recipe','factory','shared','statistics','dashboard','dashboard_charts','graphics'}) do
+  for i,id in ipairs({'starter','speaker','logic','recipe','factory','shared','statistics','dashboard','dashboard_charts','graphics','drone_mining','drone_construction'}) do
     local px=(i-1)*30;local c=build('computer',px,0)
     x.programs[#x.programs+1]={id=id,computer=c.id,code=help.tutorials[id].prelude or help.tutorials[id].code}
     assert(s.create_entity{name='substation',position={px+4,4},force='player'})
     local power=assert(s.create_entity{name='electric-energy-interface',position={px+7,7},force='player'})
     power.power_production=100000000;power.power_usage=0
-    if id=='speaker' then
+    if id=='drone_mining' or id=='drone_construction' then
+      local r=build('drone_station',px+4.5,.5); connect(c,r,'red')
+      local actor=assert(s.create_entity{name='character',position={px+1.5,3.5},force='player'})
+      assert(actor.get_main_inventory().insert{name='tc-drone',count=1}==1 and not bays.register(r,actor,'normal'))
+      x[id]=r
+      if id=='drone_mining' then
+        x.miner=c
+        for _,e in ipairs(s.find_entities_filtered{position=r.position,radius=8,type='resource'}) do e.destroy() end
+        x.ore=assert(s.create_entity{name='iron-ore',position={px+8.5,.5},amount=2})
+      else
+        assert(r.body.insert{name='assembling-machine-1',count=1}==1)
+      end
+    elseif id=='speaker' then
       local speaker=assert(lifecycle.build(assert(s.create_entity{name='programmable-speaker',position={px+3,0},force='player'})))
       connect(c,speaker,'red');x.speaker=speaker.id
     elseif id=='recipe' then
@@ -142,9 +156,9 @@ local function inventory(x,tick)
     end
     current.close()
   end
-  for _,kind in ipairs({'speaker','modem','monitor','logic_handler','configurator','recipe_searcher','factoriopedia_interface','production_statistics','kv_database','dashboard'}) do assert(seen[kind],kind) end
+  for _,kind in ipairs({'speaker','modem','monitor','logic_handler','configurator','recipe_searcher','factoriopedia_interface','production_statistics','kv_database','dashboard','drone_station'}) do assert(seen[kind],kind) end
   helpers.write_file('reference-coverage.json',helpers.table_to_json{topics=help.topics,inventory=ledger},false)
-  report('live-discovery-computer-and-ten-service-inventories-match-help')
+  report('live-discovery-computer-and-eleven-service-inventories-match-help')
 end
 function M.on_tick(event)
   local x=storage.tc_reference_tutorials
@@ -156,6 +170,13 @@ function M.on_tick(event)
     report('cold-exact-source-and-results-retained');x.phase='done';log('TC_COLD_OK');return
   end
   loaded=false;scheduler.tick(event.tick)
+  if x.drone_mining.notice and not x.filled then
+    -- Other notifications fill the inbox before delivery of the deployment event.
+    x.filled=true
+    for _=1,limits.event_queue_entries do
+      assert(runtime.enqueue(x.miner,'check',{name='drone_complete',peripheral='other'},event.tick))
+    end
+  end
   assert(event.tick-x.origin<1800,'tutorial deadline '..x.phase)
   if x.phase=='boot' and event.tick-x.since>=5 then
     x.next=1;x.phase='start'
@@ -165,6 +186,12 @@ function M.on_tick(event)
     else x.phase='observe';x.since=event.tick end
   elseif x.phase=='observe' and event.tick-x.since>=150 then
     for _,p in ipairs(x.programs) do healthy(registry.record(p.computer)) end
+    local r=x.drone_construction
+    local machine=assert(r.body.surface.find_entity('assembling-machine-1',{r.position.x+5,r.position.y}))
+    assert(machine.get_recipe().name=='iron-gear-wheel' and r.body.get_item_count('assembling-machine-1')==0)
+    local worker=registry.get().fleet.drones[r.bays[1]]
+    assert(not worker.ticket and not worker.entity and worker.cargo.is_empty())
+    assert(x.filled and x.miner.loss.totals.drone_complete.entries==1)
     local starter=registry.record(x.programs[1].computer)
     assert(starter.state.samples>=3 and starter.logs[1].text=='Initial sample count:\t1');report('starter-immediate-and-recurring-counter')
     local speaker=registry.record(x.programs[2].computer)
@@ -214,6 +241,9 @@ function M.on_tick(event)
     x.phase='settled';x.since=event.tick
   elseif x.phase=='settled' and event.tick-x.since>=60 then
     for _,id in ipairs({'logic','factory'}) do assert(x[id].destination.get_item_count('iron-plate')==x[id].settled) end
+    if x.miner.status=='running' then return end
+    assert(x.miner.status=='stopped' and not x.ore.valid and x.drone_mining.body.get_item_count('iron-ore')==2,serpent.line(x.miner.diagnostic))
+    log('TC_DRONE_EXAMPLES_OK full inbox, two deposits, assembler configured and worker recalled')
     report('both-thresholds-and-settled-native-inserter-stop')
     for _,p in ipairs(x.programs) do runtime.stop(p.computer) end
     assert(not registry.record(x.factory.io).output_owner)

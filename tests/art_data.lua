@@ -53,8 +53,40 @@ for _,kind in ipairs(defs.order) do
     animations=animations+1
   end
 end
-assert(contacts==96 and statuses==288 and animations==36)
-for _,name in ipairs({'tc-circuit-computers','tc-recipe-searcher'}) do
+assert(data.raw.item['tc-drone'].icon==art.drone_icon)
+local worker=data.raw.unit['tc-drone']
+assert(worker.icon==art.drone_icon and worker.render_layer=='air-object')
+for i,image in ipairs{art.drone_body,art.drone_shadow} do
+  local layer=worker.run_animation.layers[i]
+  assert(layer.filename==image.filename and layer.direction_count==8 and layer.line_length==8)
+  assert((layer.draw_as_shadow or false)==(i==2))
+end
+for _,def in ipairs(defs.drone_hardware) do
+  if def.kind then
+    local device=art.devices[def.kind]
+    local body=data.raw.container[def.name]
+    assert(body.icon==device.icon and data.raw.item[def.name].icon==device.icon)
+    for i,direction in ipairs({'north','east','south','west'}) do
+      local image=device[direction]
+      assert(equal(body.picture[direction].layers,{image.shadow,image.body}))
+      assert(image.body.width==384 and image.body.height==384 and not next(image.states))
+      if def.kind=='drone_station' then
+        local points=body.circuit_connector[i].points
+        assert(equal(points,defs.points(def.kind,'network',false)[i]))
+        for _,color in ipairs({'red','green'}) do
+          local got=image.roles.network.contacts[color]
+          local wire=points.wire[color]
+          assert(math.abs(got[1]-wire[1])<1e-9 and math.abs(got[2]-wire[2])<1e-9)
+          contacts=contacts+1
+        end
+      else
+        assert(not body.circuit_connector and not next(image.roles))
+      end
+    end
+  end
+end
+assert(contacts==104 and statuses==288 and animations==36)
+for _,name in ipairs({'tc-circuit-computers','tc-recipe-searcher','tc-programmable-drones'}) do
   local technology=data.raw.technology[name]
   assert(technology.icon==art.technologies[name].icon and technology.icon_size==256)
 end

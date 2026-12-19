@@ -18,6 +18,8 @@ CONTRACT_FILES = (
     'openspec/specs/device-configurator/spec.md',
     'openspec/specs/device-lifecycle/spec.md',
     'openspec/specs/device-visual-identity/spec.md',
+    'openspec/specs/drone-fleet/spec.md',
+    'openspec/specs/drone-work/spec.md',
     'openspec/specs/kv-database/spec.md',
     'openspec/specs/logic-handler/spec.md',
     'openspec/specs/lua-api-documentation/spec.md',

@@ -24,6 +24,8 @@ local monitor = require('scripts.services.monitor')
 local recipe_searcher = require('scripts.services.recipe-searcher')
 local factoriopedia_interface = require('scripts.services.factoriopedia-interface')
 local production_statistics = require('scripts.services.production-statistics')
+require('scripts.services.drone-station')
+local flight=require('scripts.drone-flight')
 local dashboard = require('scripts.services.dashboard')
 local modem = require('scripts.services.modem')
 local speaker = require('scripts.services.speaker')
@@ -35,10 +37,15 @@ local device_art = require('scripts.device-art')
 editor.register_inspector(require('scripts.ui.network-inspector'))
 
 local built_filters,removed_filters,cloned_filters={},{},{}
-for _,kind in ipairs(defs.order) do
-  local entry={filter='name',name=defs.devices[kind].entity_name}
+for _,def in pairs(defs.devices) do
+  local entry={filter='name',name=def.entity_name}
   built_filters[#built_filters+1]=entry
   removed_filters[#removed_filters+1]=entry
+  cloned_filters[#cloned_filters+1]=entry
+end
+for name in pairs(defs.drone_helpers) do
+  local entry={filter='name',name=name}
+  built_filters[#built_filters+1]=entry
   cloned_filters[#cloned_filters+1]=entry
 end
 for pad in pairs(defs.pad_roles) do
@@ -47,6 +54,8 @@ for pad in pairs(defs.pad_roles) do
   built_filters[#built_filters+1]={filter='ghost_name',name=pad}
   cloned_filters[#cloned_filters+1]=entry
 end
+removed_filters[#removed_filters+1]={filter='name',name='tc-drone'}
+cloned_filters[#cloned_filters+1]={filter='name',name='tc-drone'}
 local computer_ghost={filter='ghost_name',name=defs.devices.computer.entity_name}
 built_filters[#built_filters+1]=computer_ghost
 removed_filters[#removed_filters+1]=computer_ghost
@@ -83,7 +92,9 @@ end,deconstruct_filters)
 script.on_event({defines.events.on_undo_applied,defines.events.on_redo_applied},computer_undo.on_applied)
 script.on_event(defines.events.on_gui_opened,interaction.on_opened)
 script.on_event(defines.events.on_gui_closed,function(event) editor.on_closed(event); inspector.on_closed(event); dashboard_ui.on_closed(event) end)
-script.on_event(defines.events.on_gui_click,function(event) editor.on_click(event); inspector.on_click(event); dashboard_ui.on_click(event) end)
+script.on_event(defines.events.on_gui_click,function(event)
+  editor.on_click(event); inspector.on_click(event); dashboard_ui.on_click(event); interaction.on_click(event)
+end)
 script.on_event(defines.events.on_gui_text_changed,editor.on_text)
 script.on_event(defines.events.on_gui_confirmed,editor.on_confirmed)
 script.on_event(defines.events.on_gui_selected_tab_changed,function(event) editor.on_tab(event); dashboard_ui.on_tab(event) end)
@@ -108,6 +119,8 @@ script.on_event(defines.events.on_forces_merging,lifecycle.on_forces_merging)
 script.on_event(defines.events.on_object_destroyed,function(event) lifecycle.on_object_destroyed(event); computer_undo.on_destroyed(event) end)
 local configurator = require('scripts.services.configurator')
 script.on_event(defines.events.on_player_rotated_entity,lifecycle.on_rotated)
+script.on_event(defines.events.on_ai_command_completed,flight.on_arrival)
+script.on_event(defines.events.on_chunk_generated,flight.on_generated)
 script.on_event(defines.events.on_tick,function(event) scheduler.tick(event.tick) end)
 
 -- Opt-in dev/test harness: one mod owns native entity events.
@@ -117,6 +130,8 @@ if script.active_mods['tc-smoke'] and settings.startup['tc-smoke-production-fixt
     'tests.acceptance_client_engine','tests.acceptance_monitor_engine',
     'tests.dashboard_client_engine','tests.dashboard_dependency_engine',
     'tests.dashboard_engine','tests.dashboard_lifecycle_engine',
+    'tests.drone_engine','tests.drone_flight_engine','tests.drone_work_engine','tests.drone_field_engine',
+    'tests.drone_recovery_engine','tests.drone_client_engine','tests.drone_resume_engine',
     'tests.editor_reference_client_engine','tests.factoriopedia_client_engine',
     'tests.factoriopedia_engine','tests.factoriopedia_large_engine',
     'tests.integration_engine','tests.lifecycle_engine','tests.logic_recipe_engine',

@@ -16,7 +16,7 @@ class PackageInventoryTests(unittest.TestCase):
         expected = {'api/' + name + '.d.lua' for name in (
             'common', 'events', 'computer', 'globals', 'colors', 'peripheral', 'monitor',
             'kv-database', 'logic-handler', 'dashboard', 'configurator', 'recipe-searcher',
-            'factoriopedia-interface', 'production-statistics', 'modem', 'speaker',
+            'factoriopedia-interface', 'production-statistics', 'modem', 'speaker', 'drone-station',
             'generated/configurator', 'generated/limits')}
         expected.add('api/README.md')
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as output:
@@ -82,12 +82,13 @@ class PackageInventoryTests(unittest.TestCase):
         tutorials = (build.ROOT / 'scripts/ui/tutorials.lua').read_text()
         bindings = re.findall(r"source='([^']+)',code=require\('examples\.([^']+)'\)", tutorials)
         self.assertEqual({name for name, _ in bindings}, {
+            'drone-mining', 'drone-construction',
             'reference-speaker', 'logic-controller', 'reference-recipe', 'reference-factory', 'shared-telemetry', 'production-statistics-program', 'dashboard-program', 'dashboard-charts', 'graphics-sine-chart'})
         for name, module in bindings:
             self.assertEqual(name, module)
         self.assertIn("prelude=require('examples.reference-writer')", tutorials)
         generated = player_docs.generated()['examples.md']
-        for name in ('reference-speaker', 'reference-recipe', 'reference-factory', 'reference-writer'):
+        for name in ('reference-speaker', 'reference-recipe', 'reference-factory', 'reference-writer', 'drone-mining', 'drone-construction'):
             match = re.search(r'## ' + name + r'\n.*?```lua\n(.*?)\n```', generated, re.S)
             self.assertIsNotNone(match)
             assert match is not None
@@ -344,6 +345,9 @@ getLimits()''',
                 rprefix = next(name[:-len('info.json')] for name in rnames if name.endswith('/info.json'))
                 rfiles = {n[len(rprefix):] for n in rnames}
                 self.assertFalse(any(n.startswith(('tests/', 'docs/', 'openspec/')) for n in rfiles))
+                self.assertTrue({'api/drone-station.d.lua', 'examples/drone-mining.lua',
+                                 'examples/drone-construction.lua', 'scripts/services/drone-station.lua',
+                                 'prototypes/drones.lua', 'locale/en/drones.cfg'} <= rfiles)
             archive = build.build(Path(output) / 'tests', include_tests=True)
             with zipfile.ZipFile(archive) as package:
                 names = package.namelist()
@@ -357,12 +361,22 @@ getLimits()''',
                     self.assertEqual(package.read(name), (build.ROOT / notice).read_bytes())
                 self.assertTrue((build.ROOT / 'assets/generate.py').is_file())
                 prefix = next(name[:-len('info.json')] for name in names if name.endswith('/info.json'))
+                self.assertFalse(any(n.startswith(('gameitself/', 'extra-artifacts/', 'openspec/changes/'))
+                                     for n in rfiles.union(name[len(prefix):] for name in names)))
+                with zipfile.ZipFile(release) as player:
+                    for relative in rfiles - {'package-manifest.json'}:
+                        self.assertEqual(package.read(prefix + relative), player.read(rprefix + relative), relative)
+                for fixture in ('drone', 'drone_flight', 'drone_work', 'drone_field', 'drone_recovery',
+                                'drone_resume', 'drone_client'):
+                    self.assertIn(prefix + 'tests/' + fixture + '_engine.lua', names)
                 for relative in (*build.CONTRACT_FILES, 'examples/monitor-plot-program.lua',
                                  'examples/monitor-plot-baseline.lua', 'examples/monitor-plot-baseline.json'):
                     self.assertEqual(package.read(prefix + relative), (build.ROOT / relative).read_bytes())
                 planning = [name[len(prefix):] for name in names if '/openspec/' in name]
                 self.assertEqual(set(planning), set(build.CONTRACT_FILES))
                 self.assertIn('openspec/specs/runtime-recovery/spec.md', planning)
+                drones = {'openspec/specs/drone-fleet/spec.md', 'openspec/specs/drone-work/spec.md'}
+                self.assertTrue(drones.issubset(planning))
                 self.assertFalse(any(name.startswith('openspec/changes/') for name in planning))
                 for relative in ('openspec/specs/program-source/spec.md',
                                  'docs/player/api/language.md'):
@@ -391,6 +405,7 @@ getLimits()''',
             archive=build.build(output)
             with zipfile.ZipFile(archive) as package:
                 prefix=next(n[:-len('info.json')] for n in package.namelist() if n.endswith('/info.json'))
+                self.assertFalse(any('/extra-artifacts/' in n or n.endswith('.blend') for n in package.namelist()))
                 for record in art['outputs']+art['notices']+art['generated_metadata']:
                     data=package.read(prefix+record['path'])
                     self.assertEqual(hashlib.sha256(data).hexdigest(),record['sha256'])
@@ -402,7 +417,7 @@ getLimits()''',
                     self.assertEqual(package.read(prefix+record['path']),(build.ROOT/record['path']).read_bytes())
                 self.assertEqual(package.read(prefix+'assets/socket-layout.json'),(build.ROOT/'assets/socket-layout.json').read_bytes())
                 self.assertEqual(art['selection']['candidate'],'D-cc-light-rust')
-                for name in ('tc-circuit-computers','tc-recipe-searcher'):
+                for name in ('tc-circuit-computers','tc-recipe-searcher','tc-programmable-drones'):
                     technology=art['technologies'][name]
                     self.assertEqual(technology['icon_size'],256)
                     self.assertEqual(package.read(prefix+'assets/'+technology['icon']),
@@ -455,7 +470,8 @@ class CanonicalContractTests(unittest.TestCase):
                         '2026-11-11-reduce-callback-validation-and-proof-overhead',
                         '2026-11-12-cc-peripheral-artwork',
                         '2026-12-12-refactor-mod-architecture-and-runtime-hotpaths',
-                        '2026-12-17-simplify-trusted-runtime')
+                        '2026-12-17-simplify-trusted-runtime',
+                        '2026-12-19-add-programmable-drones')
 
     def archived_replacement(self, capability, name, canonical):
         import re

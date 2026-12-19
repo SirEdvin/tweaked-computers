@@ -125,6 +125,14 @@ local function walk(origin,wire,spend,adopting)
   end
   return members,parents,native
 end
+-- A complete reverse walk can exclude unrelated listeners. Only computer roots request adoption.
+function M.candidates(origin,wire,spend)
+  local ok,members,parents=pcall(walk,origin,wire,spend,false)
+  if ok then return parents end
+  if type(members)=='table' and (members.code=='E_NETWORK_PENDING' or members.code=='E_LIMIT'
+    or members.code=='E_UNREACHABLE' or members.code=='E_BUSY') then return nil end
+  error(members,0)
+end
 function M.discover(origin,wire,spend)
   local ok,members,parents=pcall(walk,origin,wire,spend,false)
   if not ok then

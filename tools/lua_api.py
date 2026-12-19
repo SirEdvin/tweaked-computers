@@ -16,6 +16,7 @@ FAMILIES = {
     'logic_handler': 'TC.LogicHandler', 'configurator': 'TC.Configurator',
     'recipe_searcher': 'TC.RecipeSearcher', 'factoriopedia_interface': 'TC.FactoriopediaInterface',
     'production_statistics': 'TC.ProductionStatistics', 'modem': 'TC.Modem', 'speaker': 'TC.Speaker',
+    'drone_station': 'TC.DroneStation',
 }
 
 

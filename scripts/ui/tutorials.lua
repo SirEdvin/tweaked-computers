@@ -1,10 +1,21 @@
 -- Host-only tutorial metadata. Programs are shared with executable fixtures and
 -- generated player docs, never independently copied into a second help string.
 local authoring='1. Clear your cursor.\n2. Ctrl+left-click the computer.\n3. In Reference, manually select the complete code box for this computer.\n4. Copy the selection.\n5. Switch to Editor.\n6. Paste the code into an empty draft.\n7. Select Validate.\n8. Select Save.\n9. Select Run.\n10. Read the output in Console. Save alone does not replace the active program. For later changes, select Apply after Save.'
-local computer='Research Native circuit computers (tc-circuit-computers). Craft one computer. Custom devices do not need electricity.\n'
+local computer='Research Native circuit computers (tc-circuit-computers). Craft one computer. The computer does not need electricity.\n'
+local station=computer..'Research tc-programmable-drones. Supply electricity to one Drone Station. Connect it directly to the computer with a red wire. Register one empty drone. Keep the drone in its bay. '
 local wiring='\nFor discovery, use only the specified NETWORK ports of the same color. Ordinary poles and INPUT/OUTPUT/TARGETS sockets do not relay discovery.'
 local stock='\n• Supply electricity to the native inserter. The computer and logic handler do not need electricity. A north-facing handler has INPUT, NETWORK, and OUTPUT ports from left to right.\n• Connect computer NETWORK red directly to logic NETWORK red.\n• Enable Read contents on a separate stock chest. Put five normal-quality iron plates in this chest. Connect the chest to INPUT red.\n• Connect OUTPUT green to the powered inserter. The inserter must move plates from a supply chest into an empty destination chest. Do not connect INPUT to OUTPUT.\n'
 return {
+  drone_mining={title='Mine and deliver iron ore',purpose='Move nearby iron ore into the Drone Station.',
+    setup=station..'Put the station within 8 tiles of iron ore. Make space in the station inventory.',
+    steps=authoring,expected='The drone delivers ore after each mining cycle. The program checks for results every second and after each notification.',
+    failures='If the station is full, the ore stays in the drone. If the power supply stops, the order waits.',
+    source='drone-mining',code=require('examples.drone-mining')},
+  drone_construction={title='Build and configure an assembler',purpose='Set the recipe on the machine that the drone builds.',
+    setup=station..'Put one normal Assembling machine 1 in the station. Clear a 3×3 area with its center 5 tiles east of the station center.',
+    steps=authoring,expected='The drone builds the assembler, selects iron gear wheels and returns. Supply electricity and iron plates to start production.',
+    failures='A ghost or an obstacle prevents placement. The drone keeps the item if placement fails.',
+    source='drone-construction',code=require('examples.drone-construction')},
   dashboard={title='Dashboard button',purpose='Configure a physical Dashboard. Use a scheduled handler to acknowledge an actual player button click.',
     setup=computer..'Craft one Dashboard from 4 iron plates, 2 copper plates, and 5 electronic circuits. Connect computer NETWORK red directly to Dashboard NETWORK red. An optional library is not necessary. '..wiring,
     steps=authoring..' Close the computer. Open the Dashboard normally. Select Overview. Left-click Acknowledge.',

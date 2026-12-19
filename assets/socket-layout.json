@@ -95,6 +95,7 @@
           }
         }
       },
+      "height": 1,
       "width": 1
     },
     "configurator": {
@@ -276,6 +277,7 @@
           }
         }
       },
+      "height": 1,
       "width": 2
     },
     "dashboard": {
@@ -373,7 +375,116 @@
           }
         }
       },
+      "height": 1,
       "width": 1
+    },
+    "drone_dock": {
+      "directions": {
+        "east": {},
+        "north": {},
+        "south": {},
+        "west": {}
+      },
+      "height": 3,
+      "width": 3
+    },
+    "drone_station": {
+      "directions": {
+        "east": {
+          "network": {
+            "center": [
+              0,
+              0
+            ],
+            "color": [
+              0.25,
+              0.8,
+              1
+            ],
+            "contacts": {
+              "green": [
+                -0.8149999999999998,
+                -1.4657341981845171
+              ],
+              "red": [
+                -0.8149999999999998,
+                -1.7397341981845171
+              ]
+            }
+          }
+        },
+        "north": {
+          "network": {
+            "center": [
+              0,
+              0
+            ],
+            "color": [
+              0.25,
+              0.8,
+              1
+            ],
+            "contacts": {
+              "green": [
+                -0.736,
+                0.08526580181548293
+              ],
+              "red": [
+                -1.01,
+                0.08526580181548293
+              ]
+            }
+          }
+        },
+        "south": {
+          "network": {
+            "center": [
+              0,
+              0
+            ],
+            "color": [
+              0.25,
+              0.8,
+              1
+            ],
+            "contacts": {
+              "green": [
+                0.736,
+                -1.5447341981845168
+              ],
+              "red": [
+                1.01,
+                -1.5447341981845168
+              ]
+            }
+          }
+        },
+        "west": {
+          "network": {
+            "center": [
+              0,
+              0
+            ],
+            "color": [
+              0.25,
+              0.8,
+              1
+            ],
+            "contacts": {
+              "green": [
+                0.8149999999999998,
+                0.006265801815482974
+              ],
+              "red": [
+                0.8149999999999998,
+                0.280265801815483
+              ]
+            }
+          }
+        }
+      },
+      "height": 3,
+      "width": 3
     },
     "factoriopedia_interface": {
       "directions": {
@@ -470,6 +581,7 @@
           }
         }
       },
+      "height": 1,
       "width": 1
     },
     "kv": {
@@ -567,6 +679,7 @@
           }
         }
       },
+      "height": 1,
       "width": 1
     },
     "logic": {
@@ -832,6 +945,7 @@
           }
         }
       },
+      "height": 1,
       "width": 3
     },
     "monitor": {
@@ -929,6 +1043,7 @@
           }
         }
       },
+      "height": 1,
       "width": 1
     },
     "production_statistics": {
@@ -1026,6 +1141,7 @@
           }
         }
       },
+      "height": 1,
       "width": 1
     },
     "recipe_searcher": {
@@ -1123,12 +1239,13 @@
           }
         }
       },
+      "height": 1,
       "width": 1
     }
   },
   "engine": "2.1.23",
   "source": {
     "path": "scripts/device-definitions.lua",
-    "sha256": "8e549fa36285167f0fc19921bd180e036efd065be28f93338946755221521dd6"
+    "sha256": "b36c017cd144d3390750b2899aaadfcc064d24d018f489188689d020e4e97951"
   }
 }

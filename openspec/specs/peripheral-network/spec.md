@@ -148,7 +148,7 @@ Factory input/output and configurator target ports SHALL not act as computer-net
 - **THEN** that cable does not join their computer discovery graphs.
 
 ### Requirement: Integrated device wiring targets
-A player SHALL connect a computer, database, monitor, Production Statistics device, dashboard, supported radar modem or vanilla speaker using a socket visibly belonging to that device. Normal selection/wiring MUST NOT expose an anonymous NETWORK tile or require an invisible separate tile. Hover identity and connector position SHALL identify the device; wiring SHALL use native red/green wires. Native radar/speaker attachment SHALL use existing connectors and preserve native opening behavior.
+A player SHALL connect a computer, database, monitor, Production Statistics device, dashboard, Drone Station, supported radar modem or vanilla speaker at a visible device socket. Normal selection/wiring MUST NOT expose an anonymous NETWORK tile or require an invisible separate tile. Hover identity and connector position SHALL identify the device; wiring SHALL use native red/green wires. Native radar/speaker attachment SHALL use existing connectors and preserve native opening behavior.
 
 #### Scenario: Wire a computer directly to a monitor
 - **WHEN** a player selects a red or green wire and connects the visible computer and monitor sockets
@@ -175,6 +175,11 @@ A player SHALL connect a computer, database, monitor, Production Statistics devi
 - **WHEN** independent valid red and green paths reach a dashboard
 - **THEN** both expose the same opaque physical identity with type `dashboard`, with separately authorized wrappers and shared content
 - **AND** neither its UI nor its button subscriptions bridge those colors or make remote peripherals discoverable.
+
+#### Scenario: Wire a station
+- **WHEN** a computer connects to the visible station network socket over a valid same-color path
+- **THEN** it discovers one `drone_station` facade and can use it through normal find, wrap and call operations.
+- **AND** neither drone flights, shared storage, pipes nor docks extend peripheral discovery. A replacement needs a new binding.
 
 ### Requirement: Explicit multi-role sockets
 A logic handler SHALL visibly distinguish input, computer-network and output sockets. A configurator SHALL distinguish computer-network and factory-target sockets. Their locations, symbols and contextual names SHALL agree with the artwork in every rotation. An internal helper MUST NOT be presented as a separately buildable generic network tile.
@@ -372,10 +377,10 @@ Topology notifications, native-carrier adoption and output-owner safety SHALL op
 - **THEN** bounded adoption progresses with complete-or-pending semantics, while standalone components and dormant radars do not seed a periodic world scan.
 
 ### Requirement: Power-independent custom peripheral metadata and services
-Custom composite peripherals SHALL remain usable without electricity; their methods MUST NOT return E_UNPOWERED for missing electrical supply. Existing metadata shapes SHALL remain compatible: powered is true for a valid custom endpoint and native availability for radar/speaker endpoints is sampled at the requested read. Reachability, identity, scope and non-power diagnostics remain separate checks.
+Custom endpoints SHALL accept calls without electricity and MUST NOT raise E_UNPOWERED for missing supply. Metadata SHALL retain its shape. Read powered live for native radar/speaker availability and Drone Station work energy. Other valid custom endpoints report true. Reachability, identity, scope and non-power diagnostics remain separate checks.
 
 #### Scenario: Custom device with no electrical supply
-- **WHEN** an authorized caller describes or invokes a custom peripheral outside electrical coverage
+- **WHEN** an authorized caller describes or invokes a power-free custom peripheral outside electrical coverage
 - **THEN** metadata retains its existing fields and methods work without an electrical helper, subject to normal non-power validation.
 
 #### Scenario: Native availability at use
@@ -385,6 +390,11 @@ Custom composite peripherals SHALL remain usable without electricity; their meth
 #### Scenario: Native endpoint idle
 - **WHEN** a remembered radar or speaker receives no operation, metadata request, transmission eligibility evaluation or explicit UI interaction
 - **THEN** the mod performs no proactive power polling of that endpoint; native simulation continues independently.
+
+#### Scenario: Station with an empty buffer
+- **WHEN** a reachable Drone Station has no energy for work
+- **THEN** powered is false without detach. Read, submit, acknowledge and cancel remain available with normal wire and scope checks.
+- **AND** later payment still requires actual energy. A cached true value cannot fund an operation.
 
 ### Requirement: Checked calls from trusted Lua
 Wrapped calls, captured methods, and peripheral.call SHALL enforce the same identity, generation, scope, path, and method contracts. Native execution SHALL grant no host-object access or persistent authority. Host-work and method-specific capacities SHALL remain effective without guest-allocation or temporary-tuple metering.

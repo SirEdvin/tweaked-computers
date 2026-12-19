@@ -142,7 +142,7 @@ does not change the saved model, framebuffer or world presentation.
 Recipe Searcher shows only identity/status. Recipe searches remain
 computer API calls, not a dedicated search interface.
 
-Custom devices need no electricity. Committed monitor geometry remains readable
+Inspection needs no electricity. Drone Stations need electricity for drone work. Committed monitor geometry remains readable
 while presentation is unavailable. Physically invalid KV devices, target paths
 and logic inputs remain unavailable rather than fabricated empty results.
 

@@ -199,12 +199,33 @@ local function native_source(source,expression)
   return expression and 'return '..source or source
 end
 
-function M.compile(source, context, mode)
+-- Keep the private plan, not the parser charge vector, until the run builds its scaffold.
+local scaffolds={}
+function M.activated(owner)
+  local source=owner.active.source
+  local proof=cache.program[source]
+  if proof then
+    scaffolds[owner.id]={rec=owner,run_id=owner.run_id,generation=owner.generation,source=source,
+      plan=proof.plan,cost=proof.charges.total}
+  end
+end
+local function reusable(owner,source)
+  local entry=scaffolds[owner.id]
+  if entry and entry.rec==owner and entry.run_id==owner.run_id and entry.generation==owner.generation
+    and entry.source==source then return entry end
+end
+function M.compile(source, context, mode, owner)
   if mode~=nil and mode~='shell' then return nil,errors.new('E_ARGUMENT','unknown compiler mode') end
   if type(source) ~= 'string' then return nil, errors.new('E_ARGUMENT','source must be a string') end
   if #source > limits.source_bytes then return nil, errors.new('E_LIMIT','source byte limit exceeded') end
   local entries=cache[mode or 'program']
-  local retained=entries[source]; local charges=not retained and {} or nil
+  local retained=entries[source]
+  -- On a short budget the parser must reproduce the exact cold refusal prefix.
+  local entry=not retained and not mode and owner and reusable(owner,source)
+  if entry and entry.plan and (not context or admission.try_compile(context,entry.cost)) then
+    return plan_copy(entry.plan)
+  end
+  local charges=not retained and {} or nil
   local expression_source=false
   parsing.begin(context,charges)
   local ok, plan = pcall(function()
@@ -273,15 +294,9 @@ end
 -- Process-local host scaffolding for one computer run. Guest-invisible and never
 -- saved: charges depend only on saved state and every bind re-runs the program's declarations,
 -- so a peer with a cold cache (late join, reload) observes the same effects and refusals.
-local scaffolds={}
 registry.register_cleanup('runtime-scaffold',function(rec) scaffolds[rec.id]=nil end)
-local function reusable(owner,plan)
-  local entry=scaffolds[owner.id]
-  if entry and entry.rec==owner and entry.run_id==owner.run_id and entry.generation==owner.generation
-    and entry.source==plan.source then return entry end
-end
 local function scaffold(owner,plan,services)
-  local entry=reusable(owner,plan); if entry then return entry end
+  local entry=reusable(owner,plan.source); if entry and entry.env then return entry end
   local frame={}
   return {rec=owner,run_id=owner.run_id,generation=owner.generation,source=plan.source,frame=frame,
     env=environment.new(nil,function(guard) return services(guard,frame) end)}
@@ -300,10 +315,10 @@ function M.run(plan, name, event, services, context, circuit, before, owner)
   local paid=owner~=nil and owner.compile_paid==owner.run_id
   -- Saved/caller-generated text is never executed. A paid run's scaffold holds the handler set and
   -- chunk that this process validated for this exact source; every other callback validates here.
-  local held=paid and type(services)=='function' and reusable(owner,plan)
+  local held=paid and type(services)=='function' and reusable(owner,plan.source)
   local executable,diagnostic
   if held and held.factory then executable=held
-  else executable,diagnostic = M.compile(plan.source,not paid and context or nil) end
+  else executable,diagnostic = M.compile(plan.source,not paid and context or nil,nil,owner) end
   if not executable then return failure(diagnostic) end
   if plan.storage_version~=nil and not M.same_handlers(plan.handlers,executable.handlers) then
     return failure(errors.new('E_UNSUPPORTED','invalid retained exports; source/data retained'))

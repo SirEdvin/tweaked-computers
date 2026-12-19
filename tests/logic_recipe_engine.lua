@@ -140,11 +140,23 @@ function M.run()
   supply.power_production=100000000; supply.power_usage=0
   storage.tc_recipe_signals={c=c.id,io=io.id,legacy=legacy.id,red=red,green=green,output=output,phase='power',start=game.tick}
 end
+local previous_fleet
 function M.on_load()
   loaded=true
+  previous_fleet=registry.get().fleet
   if f().phase=='frozen' then unchanged(); log('TC_COLD_ON_LOAD_UNCHANGED recipe-bank-filter-ledger') end
 end
-function M.on_configuration_changed() end
+function M.on_configuration_changed()
+  if f().phase~='frozen' then return end
+  unchanged()
+  local fleet=assert(registry.get().fleet,'missing fleet after configuration change')
+  assert(fleet.version==1 and not next(fleet.drones) and not next(fleet.units))
+  assert(not previous_fleet or fleet==previous_fleet)
+  local io=registry.record(f().io)
+  assert(registry.by_entity(io.body)==io and io.output_owner==f().snapshot.owner)
+  assert(serpent.line(logic.inspect_output(io,function() end))==f().native_bank)
+  if not previous_fleet then log('TC_FLEET_UPGRADE_OK recipe-bank-filter-ledger') end
+end
 function M.on_tick(event)
   local x=f(); local c=registry.computer(x.c); local io=registry.record(x.io)
   if x.phase=='done' then return end
