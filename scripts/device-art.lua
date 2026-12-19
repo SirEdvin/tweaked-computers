@@ -2,6 +2,8 @@
 local registry=require('scripts.registry')
 local scheduler=require('scripts.scheduler')
 local lifecycle=require('scripts.lifecycle')
+local defs=require('scripts.device-definitions')
+local warehouse=require('scripts.drone-warehouse')
 local M={}
 local directions={[0]='north',[4]='east',[8]='south',[12]='west'}
 local function clear(rec)
@@ -10,6 +12,20 @@ local function clear(rec)
 end
 local function refresh(rec,tick,spend)
   if rec.native_carrier or rec.physical_version~=1 or not rec.body.valid then return end
+  if rec.kind=='drone_dock' then return end
+  if rec.kind=='drone_station' then
+    local state=warehouse.light(rec)
+    local old=rec.status_art
+    if old and old.object.valid and old.name==state and old.direction==rec.direction then return end
+    spend(32)
+    -- The lamp on the windsock mast rotates with the deck, not the camera.
+    local x,y=defs.transform(-.878,-.402,rec.direction)
+    local object=rendering.draw_circle{surface=rec.body.surface,radius=.085,filled=true,
+      target={type='entity',entity=rec.body,offset={x,y-2.428/math.sqrt(2)}},
+      color=state=='fault' and {1,.1,.05} or state=='empty' and {1,.57,.03} or {.15,1,.4}}
+    clear(rec); rec.status_art={name=state,direction=rec.direction,object=object}
+    return
+  end
   local state='powered'
   if rec.physical_error or rec.status=='faulted' or rec.mining_guard=='unsupported-database' then state='fault'
   elseif not lifecycle.available(rec) then state='fault'

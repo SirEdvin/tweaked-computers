@@ -7,11 +7,13 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from generate import ROOT, DIRECTIONS
 
-KINDS=('computer','kv','monitor','logic','configurator','recipe_searcher','factoriopedia_interface','production_statistics','dashboard')
+ACTIVE=('computer','kv','monitor','logic','configurator','recipe_searcher','factoriopedia_interface','production_statistics','dashboard')
+KINDS=ACTIVE+('drone_station','drone_dock')
 NAMES={'computer':'Operator console','kv':'Cartridge database','monitor':'Flat monitor',
        'logic':'Three-bay logic instrument','configurator':'Two-bay configurator',
        'recipe_searcher':'Recipe archive scanner','factoriopedia_interface':'Factoriopedia catalogue terminal',
-       'production_statistics':'Production statistics chart recorder','dashboard':'Dashboard control panel'}
+       'production_statistics':'Production statistics chart recorder','dashboard':'Dashboard control panel',
+       'drone_station':'Drone Station','drone_dock':'Drone Dock'}
 
 
 def font(size):
@@ -31,10 +33,12 @@ def composite(kind,direction,state='powered',frame=0):
     prefix=ROOT/f'sprites/{kind}-{direction}'
     body=Image.open(str(prefix)+'-body.png').convert('RGBA')
     shadow=Image.open(str(prefix)+'-shadow.png').convert('RGBA')
+    base=Image.alpha_composite(shadow,body)
+    if kind not in ACTIVE: return base
     status=Image.open(str(prefix)+'-'+state+'.png').convert('RGBA')
     size=body.width
     status=status.crop((frame*size,0,(frame+1)*size,size))
-    return Image.alpha_composite(Image.alpha_composite(shadow,body),status)
+    return Image.alpha_composite(base,status)
 
 
 def place(image,sprite,cx,cy,scale):
@@ -65,22 +69,22 @@ def main(output,vanilla):
     def save(name,image):
         path=output/name; image.save(path,compress_level=9)
         products.append({'path':name,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'size':list(image.size)})
-    ordinary=background(1000,234+len(KINDS)*96)
+    ordinary=background(1000,234+len(KINDS)*144)
     label(ordinary,(20,14),'Original industrial family / 32 pixels per tile (ordinary scale)',22)
     label(ordinary,(20,46),'Asset compositing only. Columns north, east, south, west. No native-client acceptance.',14)
     for row,kind in enumerate(KINDS):
-        y=112+row*96
+        y=140+row*144
         label(ordinary,(16,y-28),NAMES[kind],14)
         for col,direction in enumerate(DIRECTIONS):
             place(ordinary,composite(kind,direction),360+col*165,y,.5)
     reference(ordinary,80,ordinary.height-65,32)
     save('family-ordinary.png',ordinary)
-    enlarged=background(1800,440+len(KINDS)*470)
+    enlarged=background(1800,440+len(KINDS)*570)
     label(enlarged,(24,18),'Industrial family / 128 pixels per tile (4x ordinary)',25)
     label(enlarged,(24,54),'North                         East                          South                         West',20)
     for row,kind in enumerate(KINDS):
-        y=340+row*470
-        label(enlarged,(24,y-235),NAMES[kind],22)
+        y=400+row*570
+        label(enlarged,(24,y-285),NAMES[kind],22)
         for col,direction in enumerate(DIRECTIONS):
             place(enlarged,composite(kind,direction),225+col*450,y,2)
     reference(enlarged,200,enlarged.height-140,64)
@@ -115,12 +119,12 @@ def main(output,vanilla):
     reference(sockets,160,sockets.height-70,32)
     save('socket-overlay.png',sockets)
     states=('off','unpowered','powered','fault','blinking','blinking','blinking','blinking')
-    state_sheet=background(1920,160+len(KINDS)*4*165)
+    state_sheet=background(1920,160+len(ACTIVE)*4*165)
     label(state_sheet,(24,16),'Every device / direction / status frame, 64 pixels per tile',24)
     for col,state in enumerate(states):
         label(state_sheet,(col*240+20,62),state+(str(col-4) if col>=4 else ''),16)
     inventory=[]
-    for row,(kind,direction) in enumerate((k,d) for k in KINDS for d in DIRECTIONS):
+    for row,(kind,direction) in enumerate((k,d) for k in ACTIVE for d in DIRECTIONS):
         cy=180+row*165
         label(state_sheet,(10,cy-78),kind+' / '+direction,13)
         for col,state in enumerate(states):
@@ -128,9 +132,10 @@ def main(output,vanilla):
             place(state_sheet,composite(kind,direction,state,frame),120+col*240,cy,1)
             inventory.append([kind,direction,state,frame])
     save('all-status-frames.png',state_sheet)
-    icons=background(len(KINDS)*200,350)
+    icon_kinds=KINDS+('drone',)
+    icons=background(len(icon_kinds)*200,350)
     label(icons,(24,16),'Inventory icons / 32, 64 and 128 pixels',22)
-    for col,kind in enumerate(KINDS):
+    for col,kind in enumerate(icon_kinds):
         image=Image.open(ROOT/f'icons/{kind}.png').convert('RGBA')
         x=100+col*200
         label(icons,(x-70,60),kind,18)

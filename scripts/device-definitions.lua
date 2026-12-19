@@ -1,5 +1,12 @@
 -- Shared host-only physical tuning. Directions use Factorio 2.0's 16 positions.
 local M = {}
+M.drone_hardware={
+  {name='tc-drone-station',kind='drone_station',roles={'network'},helpers={'buffer','tank'},
+    ingredients={{'steel-chest',2},{'storage-tank',1},{'advanced-circuit',10},{'battery',10}}},
+  {name='tc-drone-dock',kind='drone_dock',roles={},helpers={'tank'},
+    ingredients={{'steel-chest',2},{'storage-tank',1},{'steel-plate',5}}},
+  {name='tc-drone',ingredients={{'flying-robot-frame',1},{'advanced-circuit',4},{'steel-plate',2}}}
+}
 M.order={'computer','kv','monitor','logic','configurator','recipe_searcher','factoriopedia_interface','production_statistics','dashboard'}
 M.devices={
   computer={name='tc-computer',width=1,roles={'network'},icon='arithmetic-combinator',
@@ -31,6 +38,14 @@ for kind,def in pairs(M.devices) do
     if role~='network' then M.pad_roles[def.name..'-'..role..'-socket']=role end
   end
 end
+-- Warehouses are native containers, not one-row combinator shells.
+M.drone_helpers={['tc-drone-tank']=true,['tc-drone-buffer']=true}
+for _,def in ipairs(M.drone_hardware) do
+  if def.kind then
+    def.width=3; def.height=3; def.entity_name=def.name; def.technology='tc-programmable-drones'
+    M.devices[def.kind]=def; M.by_name[def.name]=def.kind
+  end
+end
 M.role_order={'input','network','output','targets'}
 M.colors={input={1,0.6,0.2},network={0.25,0.8,1},output={0.55,1,0.25},targets={0.75,0.4,1}}
 M.pad_box={{-0.22,-0.22},{0.22,0.22}}
@@ -43,6 +58,7 @@ function M.transform(x,y,direction)
 end
 function M.offset(kind,index,direction)
   local def=assert(M.devices[kind]); local x=index-(def.width+1)/2
+  if def.helpers then return 0,0 end -- The container itself owns the connector.
   return M.transform(x,0,direction)
 end
 function M.pad_name(kind,role) return M.devices[kind].name..'-'..role..'-socket' end
@@ -50,6 +66,7 @@ function M.port_role(name) return M.pad_roles[name] end
 -- Antenna ring centres of the CC-style models (art/model-points.json): north frame,
 -- x east, y south, z up, in tiles. assets/generate.py rejects drift from the models.
 M.antennas={computer={network={green={-0.445,-0.18,1.075},red={-0.445,-0.18,1.035}}},
+  drone_station={network={green={-0.736,0.815,1.032},red={-1.01,0.815,1.032}}},
   configurator={network={green={-0.955,-0.18,1.015},red={-0.955,-0.18,0.975}},targets={green={0.945,-0.18,0.935},red={0.945,-0.18,0.895}}},
   dashboard={network={green={-0.445,-0.15,0.795},red={-0.445,-0.15,0.755}}},
   factoriopedia_interface={network={green={-0.435,-0.18,0.935},red={-0.435,-0.18,0.895}}},

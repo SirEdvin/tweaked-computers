@@ -89,7 +89,7 @@ Configurator lists prototypes on its target side. Unique counts each prototype o
 Logic shows separate colored inputs and its own output bank. It does not show other emitters in that bank.
 Logic and monitor updates are sampled every 15 ticks when resource checks permit them.
 Monitor dimensions use connected tiles on local axes and terminal columns and rows. They are not pixel dimensions.
-Ctrl-click monitor touches remain a separate interaction. Custom devices do not need electricity.
+Ctrl-click monitor touches remain a separate interaction. Supply electricity to the Drone Station for drone work.
 Identity, geometry, permissions, and current wiring still determine availability.
 All essential controls are buttons. They remain available when the text box has focus.
 
@@ -220,7 +220,7 @@ setmetatable(M,{__index=function(t,k)
   local complete={}; for i=1,text_topic_count do complete[i]=t.topics[i].text end
   local built=table.concat(complete,'\n\n'); rawset(t,'text',built); return built
 end})
-for _,id in ipairs({'starter','speaker','logic','recipe','factory','shared','statistics','dashboard','dashboard_charts','graphics'}) do
+for _,id in ipairs({'starter','speaker','logic','recipe','factory','shared','statistics','dashboard','dashboard_charts','graphics','drone_mining','drone_construction'}) do
   local tutorial=tutorials[id]
   local entry={id='tutorial.'..id,title=tutorial.title,category='Examples',blocks={},text=''}
   block(entry,'heading',tutorial.title)
@@ -241,6 +241,7 @@ for _,id in ipairs({'starter','speaker','logic','recipe','factory','shared','sta
 end
 -- Exact API types, never localized titles, substring matching or topic positions.
 local peripheral_topics={monitor='peripheral.monitor',kv_database='peripheral.kv_database',
+  drone_station='peripheral.drone_station',
   logic_handler='peripheral.logic_handler',configurator='peripheral.configurator',
   recipe_searcher='peripheral.recipe_searcher',factoriopedia_interface='peripheral.factoriopedia_interface',production_statistics='peripheral.production_statistics',dashboard='peripheral.dashboard',modem='peripheral.modem',speaker='peripheral.speaker'}
 function M.peripheral_topic(kind)

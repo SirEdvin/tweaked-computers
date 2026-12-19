@@ -180,11 +180,19 @@ def generate(output):
             'rgba_sha256':digest(bytes(c for p in image[2] for c in p)),
             'alpha_sha256':digest(bytes(p[3] for p in image[2])),**metadata})
         INPUT_TRACE.clear()
-    devices={}
+    devices: dict[str, dict] = {}
     # CC-style devices: committed Blender renders (art/cc_family.py) at 128 px/tile.
     points=json.loads((ROOT.parent/'art/model-points.json').read_text())
     cc_inputs={'art/cc_family.py','art/model-points.json','assets/industrial.py','assets/socket-layout.json',
                'scripts/device-definitions.lua','assets/layout-data.lua','assets/export_layout.py','assets/requirements.txt'}
+    rookery='extra-artifacts/programmable-drones/06-10/08-Rookery.blend'
+    drone_inputs={rookery,'art/rookery.py','art/rookery-contacts.json','assets/requirements.txt'}
+    points['drone_station']={'contacts':{'network':json.loads((ROOT.parent/'art/rookery-contacts.json').read_text())}}
+    points['drone_dock']={'contacts':{}}
+    def sources(kind):
+        if kind in ('drone_station','drone_dock'):
+            return drone_inputs | {'assets/socket-layout.json','scripts/device-definitions.lua','assets/layout-data.lua','assets/export_layout.py'}
+        return cc_inputs if kind in points else device_inputs
     def project(point,d):
         x,y=rotate(point[0],point[1],d)
         return x,y-point[2]/math.sqrt(2)
@@ -201,7 +209,12 @@ def generate(output):
         image=Image.open(ROOT.parent/path).convert('RGBA')
         if layer=='shadow':
             # Keep the caster's shadow, drop the catcher's faint ambient tint, draw as black.
-            alpha=image.getchannel('A').point(lambda v: 0 if v<12 else int(v*0.72))
+            alpha=image.getchannel('A')
+            if kind.startswith('drone'):
+                # The Rookery scene's ambient light leaves up to 40 alpha on the empty floor.
+                alpha=alpha.point(lambda v: int(max(0,v-40)*255/215*0.72))
+            else:
+                alpha=alpha.point(lambda v: 0 if v<12 else int(v*0.72))
             image=Image.new('RGBA',image.size,(0,0,0,0)); image.putalpha(alpha)
         return image
     def cc_image(image,size):
@@ -212,8 +225,9 @@ def generate(output):
         if kind in points: return cc_image(render(kind,'north','body'),size*2)
         return industrial.body(kind,2,size,entry['directions']['south'])
     for kind,entry in layout['devices'].items():
-        width=entry['width']; size=320 if width>1 else 192 if kind in points else 160
-        devices[kind]={'footprint':[width,1],'directions':{}}
+        width,height=entry['width'],entry['height']
+        size=384 if height>1 else 320 if width>1 else 192 if kind in points else 160
+        devices[kind]={'footprint':[width,height],'directions':{}}
         for d,direction in enumerate(DIRECTIONS):
             prefix='sprites/'+kind+'-'+direction
             meta={'device':kind,'direction':direction,'frame_width':size,'frame_height':size,
@@ -221,50 +235,61 @@ def generate(output):
             roles=entry['directions'][direction]
             cc=kind in points
             def emit_device(path,image,**metadata):
-                INPUT_TRACE.update(cc_inputs if cc else device_inputs)
+                INPUT_TRACE.update(sources(kind))
                 emit(path,image,**metadata)
+            centre=None
             if cc:
                 emit_device(prefix+'-body.png',cc_image(render(kind,direction,'body'),size),layer='body',**meta)
                 emit_device(prefix+'-shadow.png',cc_image(render(kind,direction,'shadow'),size),layer='shadow',draw_as_shadow=True,**meta)
-                x,y=project(points[kind]['status'],d); centre=(round(size/2+64*x),round(size/2+64*y))
+                if 'status' in points[kind]:
+                    x,y=project(points[kind]['status'],d); centre=(round(size/2+64*x),round(size/2+64*y))
             else:
                 emit_device(prefix+'-body.png',industrial.body(kind,d,size,roles),layer='body',**meta)
                 emit_device(prefix+'-shadow.png',industrial.shadow(kind,d,size,width),layer='shadow',draw_as_shadow=True,**meta)
-                centre=None
             state_paths={}
-            for state in ('off','unpowered','powered','fault','blinking'):
+            # Native containers do not use the computer status sprites.
+            states=('off','unpowered','powered','fault','blinking') if not cc or centre else ()
+            for state in states:
                 frames=[industrial.status(kind,d,size,state,f,centre) for f in range(4 if state=='blinking' else 1)]
                 emit_device(prefix+'-'+state+'.png',sheet(frames),layer='status',state=state,frame_count=len(frames),**meta)
                 state_paths[state]=prefix+'-'+state+'.png'
             devices[kind]['directions'][direction]={'body':prefix+'-body.png','shadow':prefix+'-shadow.png',
                 'states':state_paths,'frame_size':[size,size],'pivot':[size//2,size//2],
                 'roles':roles}
-        INPUT_TRACE.update(cc_inputs if kind in points else device_inputs)
+        INPUT_TRACE.update(sources(kind))
         emit('icons/'+kind+'.png',icon(front_view(kind,size,entry)),device=kind,layer='icon',icon_size=64)
         devices[kind]['icon']='icons/'+kind+'.png'
+    INPUT_TRACE.update(drone_inputs)
+    emit('icons/drone.png',icon(cc_image(render('drone','north','body'),384)),device='drone',layer='icon',icon_size=64)
+    # The worker's nose points south in the archived model. Factorio starts at north.
+    for layer in ('body','shadow'):
+        INPUT_TRACE.update(drone_inputs)
+        headings=('south','sw','west','nw','north','ne','east','se')
+        frames=[cc_image(render('drone',d,layer),192) for d in headings]
+        emit('sprites/drone-'+layer+'.png',sheet(frames),device='drone',layer=layer,direction_count=len(frames))
     technologies={}
-    for name,kind in (('tc-circuit-computers','computer'),('tc-recipe-searcher','recipe_searcher')):
-        entry=layout['devices'][kind]; size=192
+    for name,kind in (('tc-circuit-computers','computer'),('tc-recipe-searcher','recipe_searcher'),('tc-programmable-drones','drone_station')):
+        entry=layout['devices'][kind]; size=devices[kind]['directions']['north']['frame_size'][0]
         path='icons/'+name+'-technology.png'
-        INPUT_TRACE.update(cc_inputs)
+        INPUT_TRACE.update(sources(kind))
         emit(path,icon(front_view(kind,size,entry),256),device=kind,layer='technology',icon_size=256)
         technologies[name]={'icon':path,'icon_size':256}
     emit('glyphs/atlas.png',glyph_image(),layer='glyph',cell=[6,9],columns=16,rows=16)
     # Opaque authored mask: sprites, unlike runtime rectangles, support layers.
     emit('glyphs/pixel.png',(1,1,[(255,255,255,255)]),layer='display-fill')
     renders={'art/renders/'+p.name for p in (ROOT.parent/'art/renders').glob('*.png')}
-    authored=['assets/generate.py','assets/glyphs.txt',*sorted(device_inputs|cc_inputs|renders)]
+    authored=['assets/generate.py','assets/glyphs.txt',*sorted(device_inputs|cc_inputs|drone_inputs|renders)]
     manifest={'format_version':2,'status':'cc-peripheral-selected',
         'repository':audit['greg_flavored']['repository'],'revision':audit['greg_flavored']['revision'],
         'permission_basis':'Original CC-style Blender models/materials (art/cc_family.py), retained Service Rack monitor and foundation, contacts/statuses and independent glyphs are project MIT. Approved historical Greg Flavored originals/notices retained unchanged; no external pixels or models sampled.',
-        'selection':{'candidate':'D-cc-light-rust','source':'art/cc_family.py','renderer':'Blender 4.0.2 Cycles; committed 128 px/tile renders in art/renders','monitor':'Service Rack B monitor retained unchanged','technology_icons':'256px north views of the computer and Recipe Searcher'},
+        'selection':{'candidate':'D-cc-light-rust','source':'art/cc_family.py','drones':rookery,'renderer':'Blender 4.0.2 Cycles; committed 128 px/tile renders in art/renders','monitor':'Service Rack B monitor retained unchanged','technology_icons':'256px north views of the computer, Recipe Searcher and Drone Station'},
         'inputs':inputs,'authored_inputs':[{'path':p,'sha256':digest((ROOT.parent/p).read_bytes())} for p in authored],
         'notices':[{'path':'assets/notices/'+p.name,'sha256':digest(p.read_bytes())} for p in sorted((ROOT/'notices').iterdir())],
         'transform':{'sampling':'CC devices: Blender Cycles renders at 128 px/tile, Pillow Lanczos 2x downsample; monitor: 3x depth-buffered barycentric rasterization with fixed math.fma reductions; nearest-neighbour icon fitting; exact retained monitor foundation',
             'projection':'CC devices: orthographic 45-degree camera, depth stretched by sqrt(2), screen 64*x, 64*(y - height/sqrt(2)); monitor: 64*x - 48*height, 64*z - 128*height; tile units; fixed world light',
             'monitor':'unchanged 64x64 tile/touch area and 60x60 interior; two-unit inner bezel plus four-unit exterior mechanical skirt; 72x72 chamfered artwork; unchanged ground pivot',
             'contacts':'socket-layout.json exported from production defs.contact/offset in Factorio '+layout['engine']+'; CC devices: modelled antenna rings checked against art/model-points.json; monitor: bezel studs at ground coordinates',
-            'shadow':'CC devices: Cycles shadow catcher, sun from the north-west, alpha below 12 removed, alpha x0.72, Lanczos; monitor retained alpha 85',
+            'shadow':'CC devices: Cycles shadow catcher, sun from the north-west, alpha below 12 removed, alpha x0.72, Lanczos; Rookery: remap alpha 40–255 to 0–255 before scaling; monitor retained alpha 85',
             'status':'grey dash stopped; amber slash unpowered; green powered; red fault cross; amber/steel four-frame activity',
             'encoder':'RGBA8 Pillow compress_level=9 for selected bodies/icons/mesh shadows; filter 0 zlib 9 for unchanged glyph/status/monitor shadow','zlib_version':zlib.ZLIB_VERSION,'pillow_version':PIL.__version__,'numpy_version':numpy.__version__},
         'palette':industrial.PALETTE,'devices':devices,'technologies':technologies,'outputs':outputs,
@@ -282,6 +307,9 @@ def generate(output):
             return '{'+','.join('['+json.dumps(k)+']='+lua_value(v) for k,v in sorted(value.items()))+'}'
         if isinstance(value, list): return '{'+','.join(lua_value(v) for v in value)+'}'
         return json.dumps(value)
+    lua.append('art.drone_icon = prefix .. "icons/drone.png"')
+    for layer in ('body','shadow'):
+        lua.append('art.drone_'+layer+' = '+sprite('sprites/drone-'+layer+'.png',192,192))
     for kind,entry in devices.items():
         lua.append('art.devices.'+kind+' = {icon = prefix .. '+json.dumps(entry['icon'])+', icon_size = 64}')
         for direction,entry_dir in entry['directions'].items():

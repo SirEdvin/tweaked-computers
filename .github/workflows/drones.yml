@@ -1,0 +1,53 @@
+name: Drone contracts
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Verify the library and both package inventories
+        run: |
+          export TMPDIR="$RUNNER_TEMP"
+          mkdir "$TMPDIR/luals"
+          curl -fsSL --retry 3 "$(jq -er .url tools/luals-lock.json)" -o "$TMPDIR/luals.tar.gz"
+          printf '%s  %s\n' "$(jq -er .sha256 tools/luals-lock.json)" "$TMPDIR/luals.tar.gz" | sha256sum -c -
+          tar -xzf "$TMPDIR/luals.tar.gz" -C "$TMPDIR/luals"
+          export LUALS_BIN="$TMPDIR/luals/bin/lua-language-server"
+          python tools/player_docs.py --check
+          python tools/test_build.py
+          python tools/build.py --include-tests --output "$TMPDIR/package" > "$TMPDIR/build.json"
+      - name: Run packaged base and Space Age contracts
+        run: |
+          export TMPDIR="$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://www.factorio.com/get-download/2.1.23/headless/linux64 -o "$TMPDIR/headless.tar.xz"
+          printf '4633250f7747676279fb210a1717ba34caed6b9890c951fb3e469eefe43c46b9  %s\n' "$TMPDIR/headless.tar.xz" | sha256sum -c -
+          tar -xJf "$TMPDIR/headless.tar.xz" -C "$TMPDIR"
+          for fixture in drone drone_flight drone_work drone_field drone_recovery drone_resume reference_tutorials; do
+            phases=2
+            flags=()
+            case "$fixture" in
+              drone) phases=3; flags=(--upgrade-fixture) ;;
+              drone_recovery) phases=4 ;;
+            esac
+            python tools/smoke.py --factorio "$TMPDIR/factorio/bin/x64/factorio" \
+              --archive "$(jq -er .path "$TMPDIR/build.json")" --mode both --fixture "tests.${fixture}_engine" \
+              --output "$TMPDIR/$fixture" --production-context --cold "${flags[@]}"
+            jq -e --argjson n "$phases" '.cases | (map(.mode) | sort == ["base","space-age"]) and
+              all(.[]; .passed and .exit_code == 0 and (.cold_phases | length == $n) and
+                all(.cold_phases[]; .passed and .exit_code == 0 and .cleanup.console_quit_acknowledged
+                  and .cleanup.forced_kill == false))' "$TMPDIR/$fixture/summary.json"
+          done

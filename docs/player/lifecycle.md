@@ -4,7 +4,7 @@ Mine or rotate the whole body, not an owned role port. Mining produces one logic
 item. Helpers have no drops. Rotation retains identity and role wires. Destruction
 is data loss, not an alternative to mining. Back up saves before upgrades or repair.
 
-All nine custom families work without electricity. Native radar/speaker power is
+Only Drone Stations need electricity for drone work. Storage remains available without electricity. Native radar/speaker power is
 separate and still checked when used. Targeted lifecycle events activate repair.
 Silent geometry/scope changes use staggered observations within the existing
 60-tick topology envelope. Calls reject invalid bindings immediately rather than

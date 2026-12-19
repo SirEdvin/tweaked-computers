@@ -2,6 +2,7 @@
 local registry=require('scripts.registry')
 local scheduler=require('scripts.scheduler')
 local model=require('scripts.ui.peripheral-inspector-model')
+local warehouse=require('scripts.ui.drone-warehouse')
 local lifecycle=require('scripts.lifecycle')
 local monitor=require('scripts.services.monitor')
 local M={frame_name='tc_peripheral_inspector'}
@@ -19,6 +20,8 @@ local function label(parent,caption,name)
   e.style.maximal_width=650; return e
 end
 function M.close(player)
+  local s=model.session(player.index)
+  if s and s.warehouse then return warehouse.close(player,s) end
   model.close(player.index)
   local f=frame(player)
   if f and f.valid then if player.opened==f then player.opened=nil end; f.destroy() end
@@ -364,6 +367,10 @@ function M.on_click(event)
   end
 end
 function M.on_closed(event)
+  local s=model.session(event.player_index)
+  if s and s.warehouse and event.entity and event.entity.valid and event.entity.unit_number==s.unit then
+    return warehouse.close(game.get_player(event.player_index),s)
+  end
   local player,f=owned(event,true)
   if player and event.element==f then M.close(player) end
 end
@@ -376,6 +383,7 @@ local function refresh_viewer(index,s,tick,spend)
   if model.session(index)~=s then return end
   local player=game.get_player(index)
   if not player or not player.valid or not player.connected then model.close(index,s.token); return end
+  if s.warehouse then return warehouse.refresh(player,s,tick,spend) end
   local f=frame(player)
   if not f or not f.valid or f.visible==false or f.enabled==false or player.opened~=f or f.tags.token~=s.token or f.tags.ui_version~=model.version then M.close(player); return end
   spend(128)

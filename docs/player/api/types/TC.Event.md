@@ -13,12 +13,13 @@ This union includes all supported scheduled guest events.
 Register by handler name, not by persisting a function value.
 
 ```text
-TC.StartEvent|TC.TimerEvent|TC.PeripheralAttach|TC.PeripheralDetach|TC.MonitorResize|TC.MonitorTouch|TC.SignalChanged|TC.DashboardClick|TC.ModemMessage
+TC.StartEvent|TC.TimerEvent|TC.PeripheralAttach|TC.PeripheralDetach|TC.MonitorResize|TC.MonitorTouch|TC.SignalChanged|TC.DashboardClick|TC.ModemMessage|TC.DroneComplete
 ```
 
 ## Referenced types
 
 - [TC.DashboardClick](TC.DashboardClick.md#symbol-TC.DashboardClick)
+- [TC.DroneComplete](TC.DroneComplete.md#symbol-TC.DroneComplete)
 - [TC.ModemMessage](TC.ModemMessage.md#symbol-TC.ModemMessage)
 - [TC.MonitorResize](TC.MonitorResize.md#symbol-TC.MonitorResize)
 - [TC.MonitorTouch](TC.MonitorTouch.md#symbol-TC.MonitorTouch)

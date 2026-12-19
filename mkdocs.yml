@@ -37,6 +37,7 @@ nav:
       - Recipe Searcher: api/recipe-searcher.md
       - Factoriopedia Interface: api/factoriopedia-interface.md
       - Production Statistics: api/production-statistics.md
+      - Drone Station: api/drone-station.md
       - Dashboard: api/dashboard.md
       - Radar modem: api/modem.md
       - Programmable speaker: api/speaker.md
@@ -215,6 +216,32 @@ nav:
       - TC.Data: api/types/TC.Data.md
       - TC.DeviceId: api/types/TC.DeviceId.md
       - TC.DeviceInfo: api/types/TC.DeviceInfo.md
+      - TC.DroneBayCommand: api/types/TC.DroneBayCommand.md
+      - TC.DroneCommand: api/types/TC.DroneCommand.md
+      - TC.DroneComplete: api/types/TC.DroneComplete.md
+      - TC.DroneConfigure: api/types/TC.DroneConfigure.md
+      - TC.DroneDrop: api/types/TC.DroneDrop.md
+      - TC.DroneFilter: api/types/TC.DroneFilter.md
+      - TC.DroneFleet: api/types/TC.DroneFleet.md
+      - TC.DroneFluid: api/types/TC.DroneFluid.md
+      - TC.DroneFluidTransfer: api/types/TC.DroneFluidTransfer.md
+      - TC.DroneId: api/types/TC.DroneId.md
+      - TC.DroneInspection: api/types/TC.DroneInspection.md
+      - TC.DroneItem: api/types/TC.DroneItem.md
+      - TC.DroneItemTransfer: api/types/TC.DroneItemTransfer.md
+      - TC.DroneMine: api/types/TC.DroneMine.md
+      - TC.DroneMove: api/types/TC.DroneMove.md
+      - TC.DroneObservation: api/types/TC.DroneObservation.md
+      - TC.DronePlace: api/types/TC.DronePlace.md
+      - TC.DronePort: api/types/TC.DronePort.md
+      - TC.DroneRecipe: api/types/TC.DroneRecipe.md
+      - TC.DroneRemove: api/types/TC.DroneRemove.md
+      - TC.DroneResult: api/types/TC.DroneResult.md
+      - TC.DroneStack: api/types/TC.DroneStack.md
+      - TC.DroneState: api/types/TC.DroneState.md
+      - TC.DroneStore: api/types/TC.DroneStore.md
+      - TC.DroneTarget: api/types/TC.DroneTarget.md
+      - TC.DroneTicket: api/types/TC.DroneTicket.md
       - TC.ErrorCode: api/types/TC.ErrorCode.md
       - TC.Event: api/types/TC.Event.md
       - TC.FieldSchema: api/types/TC.FieldSchema.md

@@ -18,6 +18,7 @@ Each linked definition has complete fields, domains and behavior notes. In game,
 - [TC.DashboardClick](types/TC.DashboardClick.md#symbol-TC.DashboardClick)
 - [TC.Data](types/TC.Data.md#symbol-TC.Data)
 - [TC.DeviceId](types/TC.DeviceId.md#symbol-TC.DeviceId)
+- [TC.DroneComplete](types/TC.DroneComplete.md#symbol-TC.DroneComplete)
 - [TC.ErrorCode](types/TC.ErrorCode.md#symbol-TC.ErrorCode)
 - [TC.Event](types/TC.Event.md#symbol-TC.Event)
 - [TC.Footprint](types/TC.Footprint.md#symbol-TC.Footprint)

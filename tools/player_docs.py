@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / 'docs/player'
 CONTRACT = ROOT / 'openspec'
 EXAMPLES = {
+    'drone-mining': 'Connect a powered Drone Station to a computer with a red wire. Register one empty drone. Keep it in its bay. Supply iron ore within 8 tiles. The drone delivers ore to the station. A timer checks for results if the inbox loses a notification.',
+    'drone-construction': 'Connect a powered Drone Station to a computer with a red wire. Register one empty drone. Keep it in its bay. Put one normal Assembling machine 1 in the station. Clear a 3×3 area centered 5 tiles east of the station center. The drone builds the assembler and selects iron gear wheels.',
     'dashboard-program': 'Research Native circuit computers. Build a Dashboard and a computer. Neither device needs electricity. Connect Network red. Select Validate. Select Save. Select Run. Close the computer. Open the Dashboard normally. Left-click Acknowledge. The saved clicked handler changes the status from Ready to Acknowledged. A chart library is not necessary. Console cannot subscribe.',
     'dashboard-charts': 'Use the same Dashboard setup with red wiring and no electricity. Optionally enable unmodified factorio-charts 1.2.0 for rolling lines and duration bars in seconds. Without it, labels and buttons still work. Twelve startup samples wrap an eight-slot line before the window opens. Scroll Overview to see both charts. Switch among six tabs. Acknowledge a button. Live label updates keep the selected tab and unchanged identity selection. X positions use sample order, not wall time. This is not the native production widget.',
     'production-statistics-program': 'Research Recipe Searcher. Craft a Production Statistics device. Connect Network red to the computer. Neither device needs electricity. Select Validate. Select Save. Select Run. The program logs local native item, fluid, and pollution totals and rates. It then logs the newest and oldest iron history for production and consumption. Empty input differs from an E_LIMIT refusal of the complete result. Host-work exhaustion remains fatal. This small Console example is not an unlimited export.',
@@ -120,7 +122,7 @@ def generated():
         else:
             examples += ['Connect the peripherals named in the source on their stated discovery color.',
                          'Keep discovery NETWORK, Logic INPUT/OUTPUT and Configurator TARGET wiring separate.',
-                         'Custom devices do not need electricity. Native radars, speakers, and factory targets keep their own power requirements.',
+                         'Supply electricity to Drone Stations for drone work. Native radars, speakers, and factory targets keep their own power requirements.',
                          'Select Validate. Select Save. Select Run. Examine Console and the device.', '']
         examples += ['Source identity: `' + record['path'] + ':' + str(record['index']) + '`.', '',
                      '```' + ('lua' if record['kind'] == 'program' else 'text'),
@@ -147,7 +149,10 @@ def inventory():
     monitor |= {'draw' + k.capitalize() for k in re.findall(r'^  ([a-z]+)=\{', schema, re.M)}
     monitor |= set(re.findall(r'function calls\.([A-Za-z]+)\(', graphics_source)) | set(re.findall(r'^calls\.([A-Za-z]+)=', graphics_source, re.M))
     monitor |= set(re.findall(r'^methods\.([A-Za-z]+)=function', text('scripts/services/monitor.lua'), re.M))
+    station = text('scripts/services/drone-station.lua')
     actual = {'computer': computer, 'peripheral': peripheral, 'kv_database': kv,
+              'drone_station': set(re.findall(r'function methods\.([A-Za-z]+)\(', station))
+                               | set(re.findall(r'([A-Za-z]+)=orders\.\1\b', station)),
               'logic_handler': methods(text('scripts/services/logic.lua')),
               'configurator': methods(text('scripts/services/configurator.lua')), 'monitor': monitor,
               'recipe_searcher': set(re.findall(r'function methods\.([A-Za-z]+)\(', text('scripts/services/recipe-searcher.lua'))),
@@ -158,6 +163,7 @@ def inventory():
               'modem': set(re.findall(r'function M\.methods\.([A-Za-z]+)\(', text('scripts/services/modem.lua')))}
     expected = {'computer': names['computer'], 'peripheral': names['peripheral'], **maps}
     pages = {'computer': 'api/computer.md', 'peripheral': 'api/peripheral.md', 'kv_database': 'api/kv.md',
+             'drone_station': 'api/drone-station.md',
              'logic_handler': 'api/logic.md', 'configurator': 'api/configurator.md', 'monitor': 'api/monitor.md',
              'recipe_searcher': 'api/recipe-searcher.md', 'factoriopedia_interface': 'api/factoriopedia-interface.md', 'production_statistics': 'api/production-statistics.md', 'dashboard': 'api/dashboard.md', 'modem': 'api/modem.md', 'speaker': 'api/speaker.md'}
     for namespace, exports in actual.items():

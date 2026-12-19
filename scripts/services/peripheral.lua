@@ -11,7 +11,7 @@ local principal=require('scripts.runtime.principal')
 local store=require('scripts.scheduling-store')
 local arity=require('scripts.runtime.validate').arity
 local M={}
-local types={dashboard='dashboard',kv='kv_database',monitor='monitor',logic='logic_handler',configurator='configurator',recipe_searcher='recipe_searcher',factoriopedia_interface='factoriopedia_interface',production_statistics='production_statistics',radar='modem',speaker='speaker'}
+local types={dashboard='dashboard',kv='kv_database',monitor='monitor',logic='logic_handler',configurator='configurator',recipe_searcher='recipe_searcher',factoriopedia_interface='factoriopedia_interface',production_statistics='production_statistics',radar='modem',speaker='speaker',drone_station='drone_station'}
 local bindings={}; local revocations={}
 local monitor_sync
 function M.register_monitor_sync(binding)
@@ -232,7 +232,7 @@ function M.services(computer,tick,guard,execution)
     local info={name=rec.id,type=types[rec.kind],label=rec.label,powered=lifecycle.available(rec),
       position={x=b.position.x,y=b.position.y},surface={index=b.surface.index,name=b.surface.name},
       quality=b.quality.name,direction=directions[width and b.direction or rec.direction],
-      footprint={width=width or (horizontal and def.width or 1),height=width or (horizontal and 1 or def.width)},wire=wire}
+      footprint={width=width or (horizontal and def.width or def.height or 1),height=width or (horizontal and (def.height or 1) or def.width)},wire=wire}
     if width then info.modem_tier=rec.modem_tier end
     if bindings[rec.kind].describe then info=bindings[rec.kind].describe(rec,wire,info) end
     return (data.copy(info,spend))

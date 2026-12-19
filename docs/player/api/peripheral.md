@@ -34,6 +34,7 @@ These checks apply to direct native calls, captured methods, and peripheral.call
 Temporary Lua allocation is not a device-authority proof.
 Temporary or incomplete topology causes E_NETWORK_PENDING or E_LIMIT, never a successful empty inventory.
 Active methods on native radars and speakers require power.
+Drone Stations accept calls without power. Only paid work can proceed.
 Reachable metadata and getLimits remain usable without power.
 
 Wrappers and captured methods are ephemeral in saved callbacks.
@@ -324,6 +325,25 @@ Required explicit discovery channel.
 ... (zero or more positions): TC.Speaker
 type_name selects native speakers. Results are zero or more sorted matching audio facades.
 
+```text
+find(type_name: 'drone_station', wire: TC.Wire) -> ...: TC.DroneStation
+```
+
+type_name selects Drone Stations. The result contains zero or more station facades in name order.
+
+### Parameters
+
+type_name: 'drone_station'
+type_name selects Drone Stations. The result contains zero or more station facades in name order.
+
+wire: TC.Wire
+Required explicit discovery channel.
+
+### Returns
+
+... (zero or more positions): TC.DroneStation
+type_name selects Drone Stations. The result contains zero or more station facades in name order.
+
 ### getMethods
 
 Read sorted public method names with their aliases.
@@ -575,6 +595,7 @@ These checks apply to direct native calls, captured methods, and peripheral.call
 Temporary Lua allocation is not a device-authority proof.
 Temporary or incomplete topology causes E_NETWORK_PENDING or E_LIMIT, never a successful empty inventory.
 Active methods on native radars and speakers require power.
+Drone Stations accept calls without power. Only paid work can proceed.
 Reachable metadata and getLimits remain usable without power.
 
 Wrappers and captured methods are ephemeral in saved callbacks.
@@ -604,6 +625,7 @@ TC.PeripheralLibrary
 
 - [TC.Configurator](configurator.md#symbol-TC.Configurator)
 - [TC.Dashboard](dashboard.md#symbol-TC.Dashboard)
+- [TC.DroneStation](drone-station.md#symbol-TC.DroneStation)
 - [TC.FactoriopediaInterface](factoriopedia-interface.md#symbol-TC.FactoriopediaInterface)
 - [TC.GuestValue](types/TC.GuestValue.md#symbol-TC.GuestValue)
 - [TC.KVDatabase](kv.md#symbol-TC.KVDatabase)

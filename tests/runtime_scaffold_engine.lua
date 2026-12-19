@@ -80,12 +80,23 @@ function M.run()
   compiler.run=function(...) inside=true; local r=table.pack(run_program(...)); inside=false; return table.unpack(r,1,r.n) end
   local ok,problem=pcall(function()
     runtime.save(c.id,source,0); local activated,why=runtime.activate(c.id,1); assert(activated,serpent.line(why))
+    local first_cost=registry.get().ledger.machines[c.id].compile
+    for i=1,65 do assert(compile('return '..i,nil,'shell')) end
+    local syntax=0
+    local instrumented=load
+    load=function(text,name,mode,env)
+      if text==source and getmetatable(env)==nil then syntax=syntax+1 end
+      return instrumented(text,name,mode,env)
+    end
     local root=registry.get(); local charges={}; local compiles={}
     for t=1,6 do
       scheduler.tick(t)
       if c.last_dispatch_tick==t then compiles[#compiles+1]=root.ledger.machines[c.id].compile end
       if c.last_dispatch_tick==t and (c.state.beats or 0)>0 then charges[#charges+1]=root.ledger.total end
     end
+    load=instrumented
+    assert(syntax==0,'cache eviction reparsed the activated program on first dispatch')
+    assert(compiles[1]>first_cost*2,'evicted first dispatch skipped validation charges')
     assert(c.status=='running',c.diagnostic and c.diagnostic.message)
     assert(c.state.beats>=4 and builds==1,'scaffolding was rebuilt: '..builds)
     assert(loads==1,'warm callbacks reloaded the program: '..loads)

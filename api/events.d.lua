@@ -2,7 +2,7 @@
 
 ---The computer.on method accepts these general registration names.
 ---The start, timer, signal_changed and dashboard_click events use their dedicated registration paths.
----@alias TC.GeneralEventName 'peripheral_attach'|'peripheral_detach'|'monitor_resize'|'monitor_touch'|'modem_message'
+---@alias TC.GeneralEventName 'peripheral_attach'|'peripheral_detach'|'monitor_resize'|'monitor_touch'|'modem_message'|'drone_complete'
 
 ---The host copies this host-owned event envelope for each delivery.
 ---Handlers run through the scheduler, never recursively from service or GUI calls.
@@ -167,6 +167,18 @@
 ---@field distance? number Euclidean distance in tiles on one surface. This field is absent across surfaces.
 ---@field sent_tick TC.Tick Simulation tick of transmission acceptance.
 
+---Register with computer.on('drone_complete', handler_name) in a saved program.
+---The station groups all terminal orders from one tick into one notification per reachable registration.
+---Both wire colors give one notification. The event does not give access to the station.
+---A full inbox can lose this notification. Use getResults to read results that still need acknowledgement.
+---Another controller can acknowledge results before the handler runs.
+---@class TC.DroneComplete: TC.BaseEvent
+---@field name 'drone_complete' Station completion notification.
+---@field peripheral TC.PeripheralName Station that held the orders.
+---@field wire TC.Wire First proven color at delivery admission. Red has priority over green.
+---@field completed_tick TC.Tick Simulation tick when the orders ended.
+---@field count integer Number of orders that ended at that station on that tick, including failures and cancellations.
+
 ---This union includes all supported scheduled guest events.
 ---Register by handler name, not by persisting a function value.
----@alias TC.Event TC.StartEvent|TC.TimerEvent|TC.PeripheralAttach|TC.PeripheralDetach|TC.MonitorResize|TC.MonitorTouch|TC.SignalChanged|TC.DashboardClick|TC.ModemMessage
+---@alias TC.Event TC.StartEvent|TC.TimerEvent|TC.PeripheralAttach|TC.PeripheralDetach|TC.MonitorResize|TC.MonitorTouch|TC.SignalChanged|TC.DashboardClick|TC.ModemMessage|TC.DroneComplete

@@ -3,13 +3,13 @@
 ---These are the only shipped peripheral families.
 ---Computers are passive graph vertices, not discoverable programmable peripheral facades.
 ---Searches for unknown strings give empty results.
----@alias TC.PeripheralType 'monitor'|'kv_database'|'logic_handler'|'configurator'|'recipe_searcher'|'factoriopedia_interface'|'production_statistics'|'dashboard'|'modem'|'speaker'
+---@alias TC.PeripheralType 'monitor'|'kv_database'|'logic_handler'|'configurator'|'recipe_searcher'|'factoriopedia_interface'|'production_statistics'|'dashboard'|'modem'|'speaker'|'drone_station'
 
 ---This is a dynamically discovered genuine facade.
 ---Before use of a concrete member, check getType/getMethods or use a literal-family find overload.
 ---A plain lookalike table grants no authority.
 ---Neither a facade nor a method is ordinary Data.
----@alias TC.Peripheral TC.Monitor|TC.KVDatabase|TC.LogicHandler|TC.Configurator|TC.RecipeSearcher|TC.FactoriopediaInterface|TC.ProductionStatistics|TC.Dashboard|TC.Modem|TC.Speaker
+---@alias TC.Peripheral TC.Monitor|TC.KVDatabase|TC.LogicHandler|TC.Configurator|TC.RecipeSearcher|TC.FactoriopediaInterface|TC.ProductionStatistics|TC.Dashboard|TC.Modem|TC.Speaker|TC.DroneStation
 
 ---This is detached physical metadata, not a LuaEntity or a reusable authority proof.
 ---Positions and footprints describe the logical rectangle of a monitor.
@@ -19,7 +19,7 @@
 ---@field name TC.PeripheralName Exact current logical/physical service identity.
 ---@field type TC.PeripheralType Public facade family.
 ---@field label? string Descriptive label, not necessarily unique. Absent when unset.
----@field powered boolean Live physical availability. Valid custom devices need no electricity.
+---@field powered boolean Live work energy availability for Drone Stations. Other valid custom devices need no electricity. Native devices report physical availability.
 ---@field position TC.Position World coordinates of the device center or logical monitor center.
 ---@field surface TC.Surface Current surface identity, not cross-surface access.
 ---@field quality string Installed prototype quality name.
@@ -72,6 +72,7 @@
 ---Temporary Lua allocation is not a device-authority proof.
 ---Temporary or incomplete topology causes E_NETWORK_PENDING or E_LIMIT, never a successful empty inventory.
 ---Active methods on native radars and speakers require power.
+---Drone Stations accept calls without power. Only paid work can proceed.
 ---Reachable metadata and getLimits remain usable without power.
 ---
 ---Wrappers and captured methods are ephemeral in saved callbacks.
@@ -170,6 +171,7 @@ function peripheral.call(name, wire, method, ...) end
 ---@overload fun(type_name: 'dashboard', wire: TC.Wire): ...: TC.Dashboard # type_name selects Dashboards. Results are zero or more sorted facades, with chart methods only when installed.
 ---@overload fun(type_name: 'modem', wire: TC.Wire): ...: TC.Modem # type_name selects radar modems. Results are zero or more sorted matching radio facades.
 ---@overload fun(type_name: 'speaker', wire: TC.Wire): ...: TC.Speaker # type_name selects native speakers. Results are zero or more sorted matching audio facades.
+---@overload fun(type_name: 'drone_station', wire: TC.Wire): ...: TC.DroneStation # type_name selects Drone Stations. The result contains zero or more station facades in name order.
 function peripheral.find(type_name, wire) end
 
 ---Inspect the bound identity of an authentic facade, even after detachment.

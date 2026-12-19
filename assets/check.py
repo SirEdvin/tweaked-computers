@@ -18,13 +18,14 @@ def check(output):
     manifest = json.loads((ROOT / 'manifest.json').read_text())
     records = manifest['outputs']
     paths = [r['path'] for r in records]
-    assert len(paths) == len(set(paths)) == 265
-    # Frozen independent digest of every selected PNG (CC family plus the retained
-    # Service Rack monitor), not taken from the new manifest.
-    preview_paths=sorted(r['path'] for r in records if r['layer']!='technology')
-    assert len(preview_paths)==263
-    preview_inventory=''.join(p+' '+digest((ROOT.parent/p).read_bytes())+'\n' for p in preview_paths)
-    assert digest(preview_inventory.encode())=='af115f5edf1b8152c7a18994d4616c4c88b12c6ea15011d05ad106cea2011e11', 'selected PNG bytes changed'
+    assert len(paths) == len(set(paths)) == 287
+    # Keep the original CC and Service Rack selection frozen independently of Rookery.
+    rookery={r['path'] for r in records if r.get('device','').startswith('drone')}
+    preview={r['path'] for r in records if r['layer']!='technology'}-rookery
+    def inventory(files):
+        return digest(''.join(p+' '+digest((ROOT.parent/p).read_bytes())+'\n' for p in sorted(files)).encode())
+    assert len(preview)==263 and inventory(preview)=='af115f5edf1b8152c7a18994d4616c4c88b12c6ea15011d05ad106cea2011e11'
+    assert len(rookery)==22 and inventory(rookery)=='5e7d659a3206ae61d9bb24b4e0eaa3606932a353c43fd5b85a50aa3c6fe33265'
     for record in manifest['inputs']:
         assert digest((ROOT.parent / record['path']).read_bytes()) == record['sha256']
         if record['path'].endswith('.png'):
@@ -76,6 +77,11 @@ def check(output):
         for direction,view in device['directions'].items():
             assert view['roles']==layout['devices'][kind]['directions'][direction]
             w,h,pixels=png_read((ROOT/view['body']).read_bytes())
+            if kind in ('drone_station','drone_dock'):
+                # The flange must cover the pipe bore at the edge of the 3x3 footprint.
+                dx,dy={'north':(0,-1),'east':(1,0),'south':(0,1),'west':(-1,0)}[direction]
+                x,y=w//2+96*dx-max(dx,0),h//2+96*dy-max(dy,0)
+                assert all(pixels[(y+i*dx)*w+x-i*dy][3]>=128 for i in range(-20,20)), (kind,direction,'pipe gap')
             for role,entry in view['roles'].items():
                 for color,(x,y) in entry['contacts'].items():
                     px,py=round(w/2+x*64),round(h/2+y*64)
@@ -104,12 +110,13 @@ def check(output):
                     assert 1<=len(lit)<=9
                     if kind=='monitor':
                         assert all(-32<=x<=31 and -32<=y<=31 and not (-30<=x<30 and -30<=y<30) for x,y in lit), (direction,state)
-    assert contacts==96
-    assert len(set(silhouettes.values()))==9, 'family must not reuse the same silhouette'
+    assert contacts==104
+    assert len(set(silhouettes.values()))==11, 'family must not reuse the same silhouette'
+    assert set(manifest['technologies'])=={'tc-circuit-computers','tc-recipe-searcher','tc-programmable-drones'}
     for name,entry in manifest['technologies'].items():
         w,h,pixels=png_read((ROOT/entry['icon']).read_bytes())
         assert (w,h)==(256,256) and entry['icon_size']==256
-        assert any(p[3] for p in pixels) and name in ('tc-circuit-computers','tc-recipe-searcher')
+        assert any(p[3] for p in pixels)
     # Check the byte mapping independently of the renderer's source branches.
     w, h, pixels = png_read((ROOT / 'glyphs/atlas.png').read_bytes())
     assert (w,h) == (96,144)
@@ -191,7 +198,7 @@ def check(output):
     contact_sheet(output/'contact-sheets',None)
     sheets=json.loads((output/'contact-sheets/index.json').read_text())
     assert set(sheets['devices'])==set(manifest['devices'])
-    assert sheets['status_sample_count']==len(manifest['devices'])*4*8
+    assert sheets['status_sample_count']==sum(r['frame_count'] for r in records if r['layer']=='status')==288
     summary={'passed':True,'source_inputs':len(manifest['inputs']),'png_outputs':len(records),
              'glyph_slots':256,'ascii_slots':95,'mosaic_slots':32,'byte_exact_regeneration':True,
              'archive_sha256':digest(archive.read_bytes()),'archive':str(archive),

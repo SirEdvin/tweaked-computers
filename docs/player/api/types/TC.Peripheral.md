@@ -15,13 +15,14 @@ A plain lookalike table grants no authority.
 Neither a facade nor a method is ordinary Data.
 
 ```text
-TC.Monitor|TC.KVDatabase|TC.LogicHandler|TC.Configurator|TC.RecipeSearcher|TC.FactoriopediaInterface|TC.ProductionStatistics|TC.Dashboard|TC.Modem|TC.Speaker
+TC.Monitor|TC.KVDatabase|TC.LogicHandler|TC.Configurator|TC.RecipeSearcher|TC.FactoriopediaInterface|TC.ProductionStatistics|TC.Dashboard|TC.Modem|TC.Speaker|TC.DroneStation
 ```
 
 ## Referenced types
 
 - [TC.Configurator](../configurator.md#symbol-TC.Configurator)
 - [TC.Dashboard](../dashboard.md#symbol-TC.Dashboard)
+- [TC.DroneStation](../drone-station.md#symbol-TC.DroneStation)
 - [TC.FactoriopediaInterface](../factoriopedia-interface.md#symbol-TC.FactoriopediaInterface)
 - [TC.KVDatabase](../kv.md#symbol-TC.KVDatabase)
 - [TC.LogicHandler](../logic.md#symbol-TC.LogicHandler)

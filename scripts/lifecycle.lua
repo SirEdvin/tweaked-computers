@@ -7,6 +7,8 @@ local limits=require('scripts.runtime.limits')
 local errors=require('scripts.runtime.errors')
 local radar=require('scripts.radar')
 local speaker=require('scripts.speaker')
+local warehouse=require('scripts.drone-warehouse')
+local bays=require('scripts.drone-bays')
 local M={}
 local RED,GREEN=defines.wire_connector_id.circuit_red,defines.wire_connector_id.circuit_green
 local checked_port -- Defined with connector(); shared by available().
@@ -77,7 +79,7 @@ local function create_port(body,role,pos,direction,token)
   return port
 end
 function M.endpoint(rec,role)
-  if role=='network' then return rec.body end
+  if role=='network' and rec.kind~='drone_dock' then return rec.body end
   return rec.children[role]
 end
 function M.available(rec)
@@ -86,6 +88,7 @@ function M.available(rec)
   if rec.native_carrier=='speaker' then return speaker.available(rec) end
   if not defs.devices[rec.kind] or rec.layout_version~=2 or rec.availability_version~=1 then return false end
   if rec.physical_version~=1 or rec.physical_error then return false end
+  if rec.kind=='drone_dock' then return warehouse.intact(rec) end
   -- One placement proof per role, then both color connectors (as connector() twice).
   for _,role in ipairs(defs.devices[rec.kind].roles) do
     local port=checked_port(rec,role)
@@ -97,6 +100,7 @@ end
 M.has_power=M.available
 require('scripts.runtime.principal').register_availability(M.available)
 local function passive(body)
+  if body.type=='container' then return warehouse.passive(body) end
   body.operable=defs.by_name[body.name]~='computer'
   local cb=body.get_or_create_control_behavior(); cb.enabled=false
   for i=cb.sections_count,1,-1 do cb.remove_section(i) end
@@ -147,12 +151,19 @@ function M.build(body,token)
         staged[#staged+1]={role=role,entity=port}
       end
     end
+    for _,role in ipairs(defs.devices[kind].helpers or {}) do
+      local helper=assert(body.surface.create_entity{name='tc-drone-'..role,force=body.force,
+        position=body.position,direction=body.direction,create_build_effect_smoke=false},'drone storage allocation failed')
+      staged[#staged+1]={role=role,entity=helper}
+      protect(helper)
+    end
     passive(body)
     rec=registry.register(kind,body)
     for _,child in ipairs(staged) do registry.bind_child(rec.id,child.role,child.entity) end
     rec.physical_version=1; rec.layout_version=2; rec.direction=body.direction
     rec.position={x=body.position.x,y=body.position.y}
     rec.availability_version=1; rec.powered=M.available(rec)
+    if defs.devices[kind].helpers then assert(rec.powered,'incomplete drone warehouse') end
     if kind=='computer' and initialize_computer then initialize_computer(rec)
     elseif item_adapters[kind] then item_adapters[kind].initialize(rec)
     elseif kind=='computer' or kind=='kv' then
@@ -175,10 +186,26 @@ function M.remove(id,reason,destroy_body)
   local rec=registry.record(id)
   if not rec or not rec.physical_version then return false end
   if not registry.remove(id,reason) then return false end
+  if rec.kind=='drone_station' then bays.remove_station(rec,reason) end
   -- Exact retained objects only; never find/destroy by position or unit number.
   for _,port in pairs(rec.children) do if port.valid then port.destroy() end end
   if destroy_body and rec.body.valid then rec.body.destroy() end
   return true
+end
+function M.pickup_warehouse(rec,player)
+  local b=rec.body
+  if not defs.devices[rec.kind].helpers or not M.available(rec) or player.force.index~=rec.force_index
+    or player.surface.index~=rec.surface_index or not player.can_reach_entity(b) then return 'access' end
+  if bays.used(rec)>0 then return 'occupied' end
+  if not b.get_inventory(defines.inventory.chest).is_empty() then return 'items' end
+  if rec.children.tank.get_fluid(1) then return 'fluid' end
+  b.minable_flag=true
+  local ok,mined=pcall(player.mine_entity,b,false)
+  if b.valid then b.minable_flag=false end
+  if not ok then error(mined,0) end
+  if not mined or b.valid then return 'refused' end
+  -- A character without a player can mine without raising on_player_mined_entity.
+  if registry.record(rec.id)==rec then M.remove(rec.id,'entity_removed',false) end
 end
 function M.connector(rec,role,color)
   if type(rec)=='string' then rec=registry.record(rec) end
@@ -203,6 +230,7 @@ end
 -- Live body/port placement, ownership and scope proof shared by both colors.
 function checked_port(rec,role)
   if rec.layout_version~=2 then return nil end
+  if rec.kind=='drone_station' and not warehouse.intact(rec) then return nil end
   local body=rec.body; local direction=body.direction; local at=body.position
   if direction~=rec.direction or at.x~=rec.position.x or at.y~=rec.position.y then return nil end
   local is_body=role=='network'
@@ -231,6 +259,7 @@ function M.rotate(rec,previous_direction)
   if not rec or rec.physical_version~=1 or not rec.body.valid then return false end
   local direction=rec.body.direction
   if not defs.cardinal(direction) then rec.body.direction=previous_direction; return false end
+  if defs.devices[rec.kind].helpers then return warehouse.rotate(rec,previous_direction) end
   local moved={}
   local ok,e=pcall(function()
     for index,role in ipairs(defs.devices[rec.kind].roles) do
@@ -291,6 +320,10 @@ local function consumed(event,body)
 end
 function M.on_built(event)
   local body=event.entity
+  if body and body.valid and defs.drone_helpers[body.name] then
+    if not registry.by_entity(body) then body.destroy() end
+    return
+  end
   -- Native bodies acquire identities only from a computer-rooted physical proof.
   if speaker.supports(body) or radar.supports(body) then return end
   if undo_adapter then undo_adapter.on_ghost(event) end
@@ -341,9 +374,15 @@ function M.on_built(event)
   end
 end
 function M.on_removed(event)
+  if event.entity and event.entity.valid and event.entity.name=='tc-drone' then
+    bays.lost(event.entity.unit_number); return
+  end
   if undo_adapter then undo_adapter.on_removed(event) end
   local rec,role=registry.by_entity(event.entity)
   if rec and rec.physical_version and role=='body' then
+    if not event.buffer and defs.devices[rec.kind] and defs.devices[rec.kind].helpers then
+      warehouse.spill_inventory(rec.body.get_inventory(defines.inventory.chest),rec.body.surface,rec.body.position)
+    end
     if undo_adapter then undo_adapter.capture(rec,event) end
     local adapter=item_adapters[rec.kind]
     if event.buffer and adapter then
@@ -364,10 +403,14 @@ end
 function M.on_cloned(event)
   local body=event.destination
   if not body or not body.valid then return end
+  if defs.drone_helpers[body.name] or body.name=='tc-drone' then body.destroy(); return end
   if speaker.supports(body) or radar.supports(body) then return end
   if defs.by_name[body.name] then
     local source,role=registry.by_entity(event.source)
-    local rec=M.build(body)
+    local warehouse_clone=defs.devices[defs.by_name[body.name]].helpers
+    if warehouse_clone then body.get_inventory(defines.inventory.chest).clear() end
+    local rec,_,retained=M.build(body)
+    if warehouse_clone and not rec and not retained then body.destroy() end
     if rec and source and role=='body' and blueprint_adapter then blueprint_adapter.clone(rec,source) end
   elseif defs.port_role(body.name) and blueprint_adapter then
     blueprint_adapter.clone_port(event)
@@ -398,6 +441,9 @@ function M.on_forces_merging(event)
 end
 function M.on_object_destroyed(event)
   local root=registry.get(); if not registry.supported(root) then return end
+  if event.type==defines.target_type.entity and root.fleet and root.fleet.units[event.useful_id] then
+    bays.lost(event.useful_id,event.registration_number); return
+  end
   local binding=event.type==defines.target_type.entity and root.entities[event.useful_id]
   if binding and binding.destruction_registration==event.registration_number then
     local rec=registry.record(binding.id)
@@ -422,6 +468,10 @@ function M.unlocks()
   for _,force in pairs(game.forces) do
     local advanced=force.technologies['tc-interplanetary-radar']
     if advanced and advanced.researched and force.recipes['tc-interplanetary-radar'] then force.recipes['tc-interplanetary-radar'].enabled=true end
+    local drones=force.technologies['tc-programmable-drones']
+    if drones and drones.researched then
+      for _,def in ipairs(defs.drone_hardware) do force.recipes[def.name].enabled=true end
+    end
     for _,kind in ipairs(defs.order) do
       local def=defs.devices[kind]; local technology=force.technologies[def.technology]
       if technology and technology.researched then force.recipes[def.name].enabled=true end
@@ -431,7 +481,8 @@ end
 local function observe(rec,tick,spend)
     local id=rec.id
       spend(16)
-      if not rec.status_art or not rec.status_art.object.valid then registry.art_changed(rec,tick) end
+      if rec.kind~='drone_dock' and (not rec.status_art or not rec.status_art.object.valid
+        or rec.kind=='drone_station' and rec.status_art.name~=warehouse.light(rec)) then registry.art_changed(rec,tick) end
       if rec and rec.kind=='logic' then rec.logic_sample=nil; rec.output_bank=nil end
       if rec and rec.native_carrier=='speaker' then
         speaker.reconcile(rec,spend)
@@ -452,7 +503,8 @@ local function observe(rec,tick,spend)
             for _,port in pairs(rec.children) do if port.valid then port.force=rec.body.force end end
             M.rotate(rec,rec.direction)
           end
-          for _,role in ipairs(defs.devices[rec.kind].roles) do
+          local def=defs.devices[rec.kind]
+          for _,role in ipairs(def.helpers or def.roles) do
             local port=M.endpoint(rec,role)
             if not port or not port.valid then
               rec.physical_error='owned port missing; device retained for recovery'

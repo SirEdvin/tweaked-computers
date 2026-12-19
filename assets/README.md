@@ -16,13 +16,21 @@ costs, prerequisites, unlocks, recipes and runtime behavior do not change.
 | factoriopedia_interface | CC:Tweaked Printer | 1×1 |
 | production_statistics | Advanced Peripherals Energy Detector | 1×1 |
 | dashboard | Tom's Peripherals keyboard and screen | 1×1 |
+| drone_station | Rookery platform with a circular opening | 3×3 |
+| drone_dock | Rookery shed with a corrugated roof | 3×3 |
 
 Each port of the eight devices is a modelled antenna: ceramic insulators, a
 role-color band, a red ring and a green ring. The native wire points are the
-ring centres. The inventory has 265 PNGs, 96 contacts and nine distinct
+ring centres. The inventory has 287 PNGs, 104 contacts and 11 distinct
 silhouettes.
 
 ## Editable sources, selection and notices
+
+For the Drone Station, Drone Dock, and drone item, edit [08 Rookery](../extra-artifacts/programmable-drones/06-10/08-Rookery.blend).
+The `fit_pipe` function in `art/rookery.py` replaces the original sockets with flanges at the pipe connections.
+Use Blender 4.0.2 to generate the renders and `art/rookery-contacts.json`:
+
+    blender -b --python-exit-code 1 -P art/rookery.py
 
 Edit `../art/cc_family.py` (Blender 4.0.2, Cycles), not generated PNGs:
 
@@ -34,9 +42,10 @@ east, y south, z up, in tiles). Commit both. The renders are the reproducible
 input, because Cycles output can change between Blender versions. `art/` is
 not packaged.
 
-`generate.py` downscales the renders with Pillow Lanczos to 64 px per tile. It
-makes the shadow layer from the shadow-catcher alpha: alpha below 12 becomes 0,
-then alpha × 0.72 in black. Item and technology icons are the north (front)
+`generate.py` decreases the resolution to 64 px per tile with Pillow Lanczos.
+For Rookery shadows, it converts alpha values from 40–255 to 0–255. Lower values become 0.
+For the other Blender models, alpha values below 12 become 0.
+The script multiplies the alpha values by 0.72 for the black shadows. Item and technology icons are the north (front)
 views. Status marks keep the existing patterns; their anchor is the projected
 status light of the model. When the antenna points change, copy them to
 `M.antennas` in `scripts/device-definitions.lua` and run `export_layout.py`;
@@ -82,8 +91,12 @@ All image paths start `__tweaked-computers__/assets/`.
 | monitor | 1×1 | 160×160 / (80,80) |
 | logic | 3×1 | 320×320 / (160,160) |
 | configurator | 2×1 | 320×320 / (160,160) |
+| drone_station, drone_dock | 3×3 | 384×384 / (192,192) |
 
-Each device/direction exports body, shadow, states and roles. Choose north,
+Each device has a body and a shadow for each direction. The drone has eight directions.
+The Drone Station has a lamp on the mast. The mod draws the lamp without a separate sprite.
+Amber shows an empty energy buffer. Green shows available energy. The Drone Dock has no lamp.
+Only the station has wire contacts on the Rookery models. Choose north,
 east, south or west rather than rotating projected pixels. All sprites keep
 scale 0.5 and shift `{0,0}`. For the CC devices a model point `(x, y, z)` (after
 the direction transform) projects to `(64*x, 64*(y - z/sqrt(2)))` pixels from the
@@ -127,18 +140,19 @@ glyph and monitor-shadow outputs retain RGBA8 filter-0 zlib-level-9 encoding.
 
     python3 -m pip install -r assets/requirements.txt
     python3 assets/generate.py
+    python3 tools/terminal_font.py
     python3 assets/check.py --output /outside/git/fresh-art-check
     python3 tools/test_build.py
-    python3 tools/build.py --output /outside/git/package
+    python3 tools/build.py --include-tests --output /outside/git/package
     python3 tools/smoke.py --factorio /path/to/factorio/bin/x64/factorio \
-      --archive /outside/git/package/tweaked-computers_0.1.9.zip \
+      --archive /outside/git/package/tweaked-computers_0.1.25.zip \
       --output /outside/git/fresh-art-engine --mode both \
       --fixture tests.art_engine --data-fixture tests.art_data
 
 Only re-export socket layout when production definitions change. Static checks
-verify 265 outputs, all source/output/decoded hashes, transparent margins,
-96 contacts (monitor socket pixels, opaque antenna rings), nine distinct silhouettes, full monitor alpha/interior,
-288 compact status frames, all 256 glyphs, both research images, byte-exact
+verify 287 outputs, all source/output/decoded hashes, transparent margins,
+104 contacts (monitor socket pixels, opaque antenna rings), 11 distinct silhouettes, full monitor alpha/interior,
+288 compact status frames, all 256 glyphs, three research images, byte-exact
 regeneration and package notices/inventory. Contact sheets are generated asset
 composites with explicitly labelled vanilla footprint outlines, not native
 screenshots. Actual graphical acceptance and software-rendering limitations are

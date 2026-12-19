@@ -17,7 +17,7 @@ function M.register_shell_lifecycle(fn) assert(not shell_lifecycle); shell_lifec
 -- Reviewed: these methods change no entity, wire, owner or run, so callback-local proofs stay valid.
 local stable={'getID','getLabel','setLabel','getTick','getLimits','getState','setState','deleteState','log',
   'on','off','after','every','cancelTimer'}
-local general={peripheral_attach=true,peripheral_detach=true,monitor_resize=true,monitor_touch=true,modem_message=true}
+local general={peripheral_attach=true,peripheral_detach=true,monitor_resize=true,monitor_touch=true,modem_message=true,drone_complete=true}
 local MAX=9007199254740991
 local function root() local r=registry.get(); if not registry.supported(r) then errors.raise('E_UNSUPPORTED','unsupported storage; data retained') end; return r end
 local function arity(n,min,max) if n<min or n>(max or min) then errors.raise('E_ARGUMENT','unexpected argument count; use dot calls') end end
@@ -125,6 +125,7 @@ function M.activate(id,tick,expected_revision)
   rec.run_id=rec.id..'/run-'..string.format('%.0f',rec.run_generation)
   rec.active={source=plan.source,revision=rec.saved_revision,api_version=1,compiler_version=limits.compiler_version,storage_version=limits.storage_version,handlers=plan.handlers}
   rec.status='running'; rec.diagnostic=nil; rec.candidate_diagnostic=nil
+  compiler.activated(rec)
   registry.art_changed(rec)
   if plan.handlers.start then M.enqueue(rec,'start',{name='start'},tick) end
   return rec.run_id

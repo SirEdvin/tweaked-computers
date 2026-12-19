@@ -1,4 +1,5 @@
 require('prototypes.devices')
+require('prototypes.drones')
 require('prototypes.editor')
 require('prototypes.monitor')
 require('prototypes.radar')

@@ -14,5 +14,5 @@ Computers are passive graph vertices, not discoverable programmable peripheral f
 Searches for unknown strings give empty results.
 
 ```text
-'monitor'|'kv_database'|'logic_handler'|'configurator'|'recipe_searcher'|'factoriopedia_interface'|'production_statistics'|'dashboard'|'modem'|'speaker'
+'monitor'|'kv_database'|'logic_handler'|'configurator'|'recipe_searcher'|'factoriopedia_interface'|'production_statistics'|'dashboard'|'modem'|'speaker'|'drone_station'
 ```

@@ -64,7 +64,7 @@ TC.Position
 
 ### powered
 
-Live physical availability. Valid custom devices need no electricity.
+Live work energy availability for Drone Stations. Other valid custom devices need no electricity. Native devices report physical availability.
 
 ```text
 boolean

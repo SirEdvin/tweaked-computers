@@ -21,6 +21,7 @@ Use [Recovery Mode](editor.md#recovery-mode) to repair a program after a restart
 If the event queue fills, the computer continues to run.
 Check [lost events](lifecycle.md#lost-events-and-cancellation) in Maintenance.
 See the [artwork guide](artwork.md) to identify each device.
+See [Drone Stations and Drone Docks](getting-started.md#drone-stations-and-drone-docks) for storage and drone registration.
 Since 0.1.22, monitors have a graphics mode and
 draw terminal rows as text. Since 0.1.21, it runs trusted native Lua without the execution
 and temporary-memory settings. Since 0.1.20, the website and in-game
@@ -28,7 +29,7 @@ Reference share one public typed Lua API library, including complete nested type
 
 Since 0.1.19, saved programs use only named
 function declarations. Rewrite legacy table-form source manually. There is no
-automatic conversion. All nine custom device families are electricity-free.
+automatic conversion. Only the Drone Station needs electricity for drone work.
 Native radars and speakers retain their normal electricity requirements.
 Scheduling is demand-driven, but the benchmark campaign is incomplete and
 performance/scaling remains unverified. Benchmark completion was explicitly
@@ -72,6 +73,7 @@ The maintenance default stays 200000. No production safety ceiling increases.
    reference. The available references are [computer](api/computer.md), [peripheral discovery](api/peripheral.md),
    [monitor](api/monitor.md), [database](api/kv.md), [logic](api/logic.md),
    [configurator](api/configurator.md), [Recipe Searcher](api/recipe-searcher.md),
+   [Drone Station](api/drone-station.md),
    [radar modem](api/modem.md), [programmable speaker](api/speaker.md)
    and [supported settings](api/settings.md).
 

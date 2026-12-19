@@ -129,6 +129,11 @@ local function replay(ctx,kind,ceiling,charges)
   if refusal then return refused(ctx,kind,refusal) end
   return charges.total<=available
 end
+-- A summary has no refusal prefix. Leave both the ledger and preparation untouched on a miss.
+function M.try_compile(ctx,total)
+  if ctx.machine.compile+total>limits.compile_work or total>available(ctx) then return false end
+  return M.reserve(ctx,'compile',total)
+end
 function M.replay_compile(ctx,charges) return replay(ctx,'compile',limits.compile_work,charges) end
 function M.replay_work(ctx,charges) return replay(ctx,'work',math.huge,charges) end
 return M

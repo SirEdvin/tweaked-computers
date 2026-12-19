@@ -17,8 +17,15 @@ from smoke import chart_archive
 ROOT = Path(__file__).resolve().parents[1]
 
 
+FIXTURES = ('tests.dashboard_client_engine', 'tests.production_statistics_client_engine', 'tests.factoriopedia_client_engine',
+            'tests.ui_live_client_engine', 'tests.editor_reference_client_engine', 'tests.speaker_client_engine',
+            'tests.radar_client_engine', 'tests.peripheral_inspector_client_engine', 'tests.shell_client_engine',
+            'tests.recipe_searcher_client_engine', 'tests.acceptance_client_engine', 'tests.acceptance_monitor_engine',
+            'tests.drone_client_engine')
+
+
 def prepare(archive, engine, client, output, mode, config_template=None, fixture_module='tests.shell_client_engine', data_fixture=None, charts=None):
-    if fixture_module not in ('tests.dashboard_client_engine', 'tests.production_statistics_client_engine', 'tests.factoriopedia_client_engine', 'tests.ui_live_client_engine', 'tests.editor_reference_client_engine', 'tests.speaker_client_engine', 'tests.radar_client_engine', 'tests.peripheral_inspector_client_engine', 'tests.shell_client_engine', 'tests.recipe_searcher_client_engine', 'tests.acceptance_client_engine', 'tests.acceptance_monitor_engine'):
+    if fixture_module not in FIXTURES:
         raise ValueError('fixed native client fixture required')
     output = output.resolve()
     if output.exists() or output.is_relative_to(ROOT):
@@ -107,7 +114,7 @@ def main():
     parser.add_argument('--config-template', type=Path, help='engine-generated matching-version template if distribution has none')
     parser.add_argument('--data-fixture', help='Packaged companion data module, as in smoke.py')
     parser.add_argument('--chart-archive',type=Path,help='Explicit local factorio-charts 1.2.0 ZIP')
-    parser.add_argument('--fixture', default='tests.shell_client_engine', choices=('tests.dashboard_client_engine', 'tests.production_statistics_client_engine', 'tests.factoriopedia_client_engine', 'tests.ui_live_client_engine', 'tests.editor_reference_client_engine', 'tests.speaker_client_engine', 'tests.radar_client_engine', 'tests.peripheral_inspector_client_engine', 'tests.shell_client_engine', 'tests.recipe_searcher_client_engine', 'tests.acceptance_client_engine', 'tests.acceptance_monitor_engine'))
+    parser.add_argument('--fixture', default='tests.shell_client_engine', choices=FIXTURES)
     args = parser.parse_args()
     print(json.dumps(prepare(args.archive.resolve(), args.factorio.resolve(), args.client.resolve(), args.output, args.mode, args.config_template, args.fixture, args.data_fixture, args.chart_archive), indent=2))
 

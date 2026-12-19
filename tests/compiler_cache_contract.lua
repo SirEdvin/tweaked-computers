@@ -22,7 +22,7 @@ local function context(remaining,shared)
 end
 -- Forward real admission while observing individual accepted charges. Warm
 -- replay may batch the reservation, but must accept the identical cold prefix.
-local function observed(text,ctx,mode)
+local function observed(text,ctx,mode,owner)
   local reserve,replay=admission.reserve,admission.replay_compile
   local prefix,used_replay={},false
   admission.reserve=function(c,kind,n)
@@ -43,7 +43,7 @@ local function observed(text,ctx,mode)
     end
     return replay(c,charges)
   end
-  local ok,plan,problem=pcall(compiler.compile,text,ctx,mode)
+  local ok,plan,problem=pcall(compiler.compile,text,ctx,mode,owner)
   admission.reserve,admission.replay_compile=reserve,replay
   assert(ok,plan)
   return plan,problem,table.concat(prefix,','),used_replay
@@ -98,6 +98,8 @@ function sample(a,b,n) assert(a==false and b==nil); return increment(n) end
   local measured=context(limits.compile_work)
   assert(compiler.compile(declaration,measured))
   local cost=measured.machine.compile
+  local owner={id='comparison',run_id='first',generation=1,active={source=declaration}}
+  compiler.activated(owner)
   local successes,refusals,partial=0,0,0
   for _,shared in ipairs({false,true}) do
     for _,available in ipairs({0,1,#declaration*2,#declaration*2+1,1000,cost-1,cost,cost+1,limits.compile_work}) do
@@ -108,6 +110,12 @@ function sample(a,b,n) assert(a==false and b==nil); return increment(n) end
       local deferred=admission.finish_preparation(warm)
       assert(replayed,'warm declaration proof was not cached')
       evict()
+      local active=context(shared and limits.compile_work or available,shared and available or nil)
+      admission.begin_preparation(active)
+      local plan,problem,prefix=observed(declaration,active,nil,owner)
+      assert(admission.finish_preparation(active)==deferred and active.ledger.total==warm.ledger.total
+        and active.machine.compile==warm.machine.compile,'activated proof changed admission')
+      assert(plan and a or ae and problem and problem.code==ae.code and prefix==ap,'activated proof changed refusal prefix')
       local cold=context(shared and limits.compile_work or available,shared and available or nil)
       admission.begin_preparation(cold)
       local b,be,bp,cached=observed(declaration,cold)

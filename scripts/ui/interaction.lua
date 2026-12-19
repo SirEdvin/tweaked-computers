@@ -5,6 +5,7 @@ local editor=require('scripts.ui.editor')
 local monitor=require('scripts.services.monitor')
 local inspector=require('scripts.ui.peripheral-inspector')
 local dashboard=require('scripts.ui.dashboard')
+local warehouse=require('scripts.ui.drone-warehouse')
 local M={}
 function M.on_input(event)
   if event.input_name~='tc-interact' or event.in_gui or event.element then return end
@@ -14,6 +15,7 @@ function M.on_input(event)
   if (cursor and cursor.valid_for_read) or player.cursor_ghost then return end
   local group=player.permission_group
   if group and not group.allows_action(defines.input_action.custom_input) then return end
+  if player.selected and player.selected.valid and player.selected.name=='tc-drone' then return warehouse.select(player) end
   local rec,role=registry.by_entity(player.selected)
   if rec and role=='body' and rec.kind=='computer' then return editor.open(player,rec.id) end
   -- Monitor cells use position-based hit testing even when selection priority
@@ -27,6 +29,13 @@ function M.on_opened(event)
   -- Native combinator shells and role pads are implementation details, not
   -- alternate configuration UIs. Never replace a different already-open GUI.
   local kind=defs.by_name[entity.name]
+  if kind and defs.devices[kind].helpers then
+    local player=game.get_player(event.player_index)
+    local rec=registry.by_entity(entity)
+    if not rec or not player or player.opened~=entity then return end
+    warehouse.open(player,rec)
+    return
+  end
   if kind and kind~='computer' and kind~='dashboard' and not inspector.supports(kind) then return end
   if not kind and not defs.port_role(entity.name) then return end
   local player=game.get_player(event.player_index)
@@ -39,6 +48,7 @@ function M.on_opened(event)
     end
   end
 end
+M.on_click=warehouse.on_click
 function M.on_rotate(event)
   if (event.input_name~='tc-rotate' and event.input_name~='tc-reverse-rotate') or event.in_gui or event.element then return end
   local player=game.get_player(event.player_index)

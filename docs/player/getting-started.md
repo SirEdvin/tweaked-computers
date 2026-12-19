@@ -33,7 +33,7 @@ Since 0.1.20, the website and in-game Reference come from one public typed Lua l
 
 Since 0.1.19, saved programs require function declarations only. Before you run legacy
 table-form source, rewrite it manually. There is no automatic conversion.
-All nine custom device families work without electricity. Native radars and
+Computers and displays work without electricity. Drone Stations need electricity for drone work. Native radars and
 speakers still require supply. Scheduling benchmarks are incomplete and
 performance/scaling is unverified. The wider 2.1 dependency range from 0.1.18 is
 retained, not a claim that every patch was tested.
@@ -192,11 +192,151 @@ portable copy of the previous logical screen buffer.
 | Logic handler `tc-logic` | 6 | 0 | 8 | 0 |
 | Configurator `tc-configurator` | 8 | 0 | 8 | 2 |
 
-All nine custom families need no electricity or power helper. Electrical cycling
+The devices in this table need no electricity or power helper. Electrical cycling
 does not pause their programs, cancel accepted work, clear outputs or blank
 monitors. KV expiry still follows simulation ticks. Native radar, programmable-
 speaker and vanilla factory targets keep their own electricity requirements.
 Native radar/speaker active methods can still report `E_UNPOWERED`.
+
+## Drone Stations and Drone Docks
+
+Research **Programmable drones** after Circuit Computers, Robotics and Fluid handling.
+Each recipe takes 2 seconds.
+
+| Product | Ingredients |
+| --- | --- |
+| Drone Station | 2 steel chests, 1 storage tank, 10 advanced circuits, 10 batteries |
+| Drone Dock | 2 steel chests, 1 storage tank, 5 steel plates |
+| Programmable drone | 1 flying robot frame, 4 advanced circuits, 2 steel plates |
+
+Open either building to use the 96 inventory slots. Connect a pipe to the flange for one fluid.
+The panel shows the fluid and the quantity in the tank. Each tank holds 25,000 units.
+Storage needs no computer or electricity. The dock has no Network socket.
+
+Connect the station to a computer with red or green wire for drone work.
+Supply electricity to the station. The buffer holds 10 MJ.
+The amber lamp indicates an empty buffer or a drone that waits for power.
+The green lamp indicates stored energy when no drone waits for power.
+
+### Register and retrieve a drone
+
+1. Put a drone in your character inventory.
+2. Open the station.
+3. If the panel shows a quality list, select the drone quality.
+4. Select **Register drone**.
+
+The station removes one item from your inventory. The drone gets a new ID.
+A drone item in warehouse storage does not occupy a bay.
+The startup setting `tc-drones-per-station` sets the number of bays. The default is 10.
+If you decrease the number, registered drones keep their bays. New drones need a free bay.
+
+To retrieve a drone, first recall it. Remove all items and fluid from the drone.
+Acknowledge the last result. Select the drone ID in the station panel.
+Select **Retrieve drone**. You get one item of the same quality. The old ID is no longer valid.
+
+### Send orders and read results
+
+Use `peripheral.find('drone_station', 'red')` for a station on the red wire.
+Use `getFleet()` to read the drone IDs. Use `submit` with one ID and one command or a sequence of commands.
+The station checks all commands before it accepts the order. The returned ticket identifies the order, not a result.
+The station keeps the order if you stop the computer or disconnect the wire.
+
+Open the station to see the drone IDs, tickets and power waits. Check the sample tick before you use these data.
+Deployment and docking each use 10 kJ. The station pays 20 kJ per tile for flights in sections of 32 tiles or less.
+A drone can finish a paid section without power. It waits for power before it starts another section.
+Use `cancel(ticket)` to stop the remaining work. Cancellation does not reverse completed work.
+
+Use `getResults()` to read all results. Use `getResults(ticket)` to read only the result for that ticket.
+The `drone_complete` event gives the number of orders that ended at one station on one tick.
+A full event queue can lose the event. The station keeps the results.
+Any connected computer with access to the station can read and acknowledge results.
+Use `acknowledge(ticket)` after you read the result. This removes the result for all computers.
+Only then can you send another order to that drone or use the bay of a destroyed drone.
+
+### Inspect the area near a drone
+
+Use `getDrone(id)` to read the position, cargo, tank, order and effective limits.
+Deploy the drone before a scan. Use `scan(id, 8)` to find targets within 8 tiles.
+For example, use `scan(id, 8, {name='iron-ore'})` to find iron ore.
+The nearest targets come first. The target ID determines the sequence for equal distances.
+If the complete result is too large, the call fails. Decrease the radius or use a filter.
+
+Use `getTile(id, position)` for a tile in generated terrain. Use `inspect(id, target)` for stores, fluid ports and recipes.
+Use `inspectInventory(id, target, 'cargo')` for occupied warehouse slots.
+A docked drone can inspect only its own station. Use `getFleet().station` for the target ID.
+The ID of a removed target is not valid for its replacement.
+
+Scans do not generate terrain. A flight can generate new chunks near the drone and increase the save size.
+The drone waits for the terrain before the station pays for the next flight section.
+
+### Load and unload a drone
+
+A normal drone starts with 16 cargo slots and a separate tank for 1,000 fluid units.
+Each worker robot cargo bonus point adds 4 slots and 250 fluid units.
+Each drone quality level above normal adds the same capacity. The base game does not require the Quality mod.
+If capacity decreases, you can still unload the excess cargo. Empty the excess slots before you load more cargo.
+
+The base flight speed is 0.25 tiles per tick. Each quality level adds 10% of the base speed.
+Worker robot speed research adds its percentage of the base speed. Speed changes apply to the next flight section.
+
+Use `take` to load items. Use `put` to unload items. Specify the item count, not the stack count.
+Use `cargo` for a chest, station or dock. Supply `input` or `fuel` on a machine.
+Collect products from `output`. Use `modules` to install or remove modules.
+Use `loadFluid` or `unloadFluid` with the port index from `inspect`.
+Check the port again after a recipe change. A drone cannot mix different fluids.
+Each successful transfer uses 10 kJ. A failed transfer does not reverse earlier transfers.
+
+### Supply a machine
+
+Use `setRecipe` to select an unlocked recipe on an empty assembler. Omit `recipe` to remove the selection.
+Stop production first. Remove the items and modules. Drain the fluid ports.
+A recipe lock, circuit control of the recipe or remaining production progress prevents the change.
+The drone does not change circuit settings.
+
+### Mine a solid resource
+
+Deploy the drone. Use `scan` to get the target ID of a finite solid deposit.
+Use `mine` with a positive number of base cycles, `full` or `depleted` as `until_condition`.
+The first stop condition ends the command. A different condition causes a failure.
+Read `cycles` in the result for the number of completed base cycles.
+
+The mining speed is 0.25. Active mining uses 90 kW from the station in sections of 15 ticks or less.
+One iron ore cycle takes 4 seconds and uses 360 kJ. A power loss stops progress after the paid section.
+Each completed uranium cycle uses one unit of sulfuric acid from the drone tank.
+Mining productivity gives extra items at no extra cost. Each drone keeps fractional credit separately for each resource type.
+This credit stays after cancellation and when you load the save. The cargo must have space for all products, including bonus items.
+The drone cannot mine a fluid deposit or a resource with random products.
+
+### Build or remove an entity
+
+Use `place` with one building item, its quality, the center position and a cardinal direction.
+Use `north` for an empty assembler or a building that cannot turn. The position must be on the building grid.
+The drone can place chests, assemblers, furnaces, tanks, drills, beacons, labs, boilers, inserters, transport belts, electric poles and pipes.
+It cannot build on a ghost or move an obstacle. A successful placement uses one item.
+Use a separate order to get the new target ID from `placed`.
+
+Use `remove` for a tree, a mineable rock or a permitted building of your force.
+The drone cannot remove a resource, protected equipment or a Drone Station or Drone Dock.
+Stop active machines. Drain fluids. Empty belts and inserter hands.
+Keep an empty cargo slot for each stack in the building and each possible product stack.
+`full` indicates insufficient space. `blocked` can indicate a collision or a protected target.
+`out_of_reach` indicates that the drone must move first. Each successful operation uses 10 kJ.
+
+### Remove a building or recover a drone
+
+Empty the warehouse. Drain the tank. For a station, clear all bays and results.
+Select **Remove building**. This control prevents accidental removal of a loaded building.
+
+If the station is destroyed, docked drones drop as items. Deployed drones keep their cargo but lose their orders.
+
+If an enemy destroys a drone, look for its items at the crash site. The fluid is lost.
+The station keeps the result of an interrupted order. Acknowledge the `destroyed` result to release the bay.
+Recovery Mode stops flight and work. An undamaged drone can continue its paid flight when normal operation resumes.
+
+1. With an empty cursor, press **Ctrl + left-click** on the stranded drone within reach.
+2. Open a station with a free bay on the same surface and in the same force.
+3. Check the drone ID on the **Adopt** button.
+4. Select **Adopt** to keep the drone ID and cargo.
 
 ## Recognize the devices
 

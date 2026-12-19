@@ -2,7 +2,7 @@
   "authored_inputs": [
     {
       "path": "assets/generate.py",
-      "sha256": "0c9344a6978a5dd902b6d1c145382efc951d69a4288ef80a0b4c1edf37cbd4aa"
+      "sha256": "e70b4394e9f1326394eab3ae7cf063e9f7f9a27ceb85cb7b3c1caffa25782f0b"
     },
     {
       "path": "assets/glyphs.txt",
@@ -111,6 +111,134 @@
     {
       "path": "art/renders/dashboard-west-shadow.png",
       "sha256": "ccc4b3088bf203f8401484c8ca46c51f825c21270457a5418cfea0a011088fca"
+    },
+    {
+      "path": "art/renders/drone-east-body.png",
+      "sha256": "9b321a07f5a979e78e729ba868bf2bfe04a7f8b11295ed68ff8ed1b887b18cd8"
+    },
+    {
+      "path": "art/renders/drone-east-shadow.png",
+      "sha256": "ff4b2ebeafb47664468e41c0183902d6fa8c51f41e3a6294af6b3cb83d625692"
+    },
+    {
+      "path": "art/renders/drone-ne-body.png",
+      "sha256": "5c2192a94b5249972975532ead2622cfbd2dcdc6a8392401937723148d54388b"
+    },
+    {
+      "path": "art/renders/drone-ne-shadow.png",
+      "sha256": "7514c44020c8246191855c5c569bf2d3ed2cfc5c2eb8afd531a3eda8cc466cb1"
+    },
+    {
+      "path": "art/renders/drone-north-body.png",
+      "sha256": "403d7d0d92e878489a0e197f8c2ba1a375023b3680ffcfa47d8e51862b218f68"
+    },
+    {
+      "path": "art/renders/drone-north-shadow.png",
+      "sha256": "2e69502dcf81528e0537fcc329b92226117055f8bfede49f04ae8b8894c6482f"
+    },
+    {
+      "path": "art/renders/drone-nw-body.png",
+      "sha256": "0ea11724582fc03b3864b52de6945c0efed57decf02e5cd4412366b599ab18f0"
+    },
+    {
+      "path": "art/renders/drone-nw-shadow.png",
+      "sha256": "fb401030bf68691b519dc7d6ca5210b97dad9acef0ad2601c3fe6c084c447310"
+    },
+    {
+      "path": "art/renders/drone-se-body.png",
+      "sha256": "eb7bea4a5cc1cf12baf199cc56f6e4b1c29394968122b95b688dd95114ce6b91"
+    },
+    {
+      "path": "art/renders/drone-se-shadow.png",
+      "sha256": "b8d36059d053c9a1fbed6392f635893c093e3154acf66f0b2c07a8065e780f5e"
+    },
+    {
+      "path": "art/renders/drone-south-body.png",
+      "sha256": "a8476ed30a19846b407d54178d29292b20b4f3587daa98bd8679ca59aabde940"
+    },
+    {
+      "path": "art/renders/drone-south-shadow.png",
+      "sha256": "ed3ccf5d5149dd934a7b6e472e302b4114684f6ffb5fe878cef2b35fb69266af"
+    },
+    {
+      "path": "art/renders/drone-sw-body.png",
+      "sha256": "68e88c6b7ad101d1436f8a5b77ef893ccdbf77f80b9a9f8e52c752dd0982ee5e"
+    },
+    {
+      "path": "art/renders/drone-sw-shadow.png",
+      "sha256": "bc4bc466241443406710ea382a33bc72ef5939b2e74aad1b27cc10905d7ff17d"
+    },
+    {
+      "path": "art/renders/drone-west-body.png",
+      "sha256": "078830febd23432056e50cb29c2003d4708278d6c565b527227db0779387da5f"
+    },
+    {
+      "path": "art/renders/drone-west-shadow.png",
+      "sha256": "07d705c5cd8021c50460e8f5f51f921b89729ff6bdb60a02a260c9e79b897b53"
+    },
+    {
+      "path": "art/renders/drone_dock-east-body.png",
+      "sha256": "f244121342ab65e71c3f2e3ad175b35d5c4ab5db253198d7bc4a454e11cb95a4"
+    },
+    {
+      "path": "art/renders/drone_dock-east-shadow.png",
+      "sha256": "2f45e7092b51c132f7421ba340395a0256c0c5790a2f307dfeeffc7e7fe220fb"
+    },
+    {
+      "path": "art/renders/drone_dock-north-body.png",
+      "sha256": "36c9a184be22c02d8565aba38c940cf7faed05c21529f0cc75505167aa4d25f5"
+    },
+    {
+      "path": "art/renders/drone_dock-north-shadow.png",
+      "sha256": "b245d4fe2a4cf3cfb8a81a217c458c074750fbc2146bfa60f08722d12fdfb2f4"
+    },
+    {
+      "path": "art/renders/drone_dock-south-body.png",
+      "sha256": "ab0255b4712eace7e1604cedfb70aaf906cfa02bf40af618778fc47c97fcc076"
+    },
+    {
+      "path": "art/renders/drone_dock-south-shadow.png",
+      "sha256": "05cdf34a72035d8582cd3900cae3d97ed4e857c7a2bd06dc3f9cf42963bd0053"
+    },
+    {
+      "path": "art/renders/drone_dock-west-body.png",
+      "sha256": "08d2bd94a238d02a06ea82db920864a90bc6bfcaad16e8d2c03f673ad5fc3978"
+    },
+    {
+      "path": "art/renders/drone_dock-west-shadow.png",
+      "sha256": "8f5a489931400bc7d1665c6ea95363b502586a667a430853f0a7b019188fda30"
+    },
+    {
+      "path": "art/renders/drone_station-east-body.png",
+      "sha256": "8cd26b1c32d56b7d01987370b030a4c0fcfecb6f36b154e65c2458fce6112dd2"
+    },
+    {
+      "path": "art/renders/drone_station-east-shadow.png",
+      "sha256": "8bbc3c8186369860562cc74d64bd1e423f437ac85b55150afaf08d5cf458a6fb"
+    },
+    {
+      "path": "art/renders/drone_station-north-body.png",
+      "sha256": "1f92aab3a46b38f2154db7f33d40f665cc8b3b5bcad270612a9dd5e18e16f96f"
+    },
+    {
+      "path": "art/renders/drone_station-north-shadow.png",
+      "sha256": "51b2ae254768d6dc82ad872abc06ad75418ed42f0a9c4f01d85a157cf89c3f4f"
+    },
+    {
+      "path": "art/renders/drone_station-south-body.png",
+      "sha256": "cb401fbed0a20d718e882b228df1a07c81a294671cb665d8f9c7a5612602f273"
+    },
+    {
+      "path": "art/renders/drone_station-south-shadow.png",
+      "sha256": "f4af5608b79a0ee33fe0b1585c832646321b96ab91f4549d33a423919c34fe03"
+    },
+    {
+      "path": "art/renders/drone_station-west-body.png",
+      "sha256": "ba7dabd039ac0d734d7602b0cee1ffb9b7699704401398f3312f26b6beae0675"
+    },
+    {
+      "path": "art/renders/drone_station-west-shadow.png",
+      "sha256": "f799553d05fe0ce87c17315d36f6328661915a2428d402e12bda118e016d808b"
     },
     {
       "path": "art/renders/factoriopedia_interface-east-body.png",
@@ -273,6 +401,14 @@
       "sha256": "fe7fc27174a7083b3fec73576d6e817d946eb19fb9ccf6ce7304f7961466b843"
     },
     {
+      "path": "art/rookery-contacts.json",
+      "sha256": "cae7966411134270dcdd7a766cf2e11cedd15a69c9604c5c1a81f74cd86e5123"
+    },
+    {
+      "path": "art/rookery.py",
+      "sha256": "9f6a3ff412b5e23d69f435a788ec8d20cc4140e43c0725e2e3ec63599ee06547"
+    },
+    {
       "path": "assets/export_layout.py",
       "sha256": "9664f4260c22f037322de55ab50c7e8de38319afdb28e161220c65ffa47d9b93"
     },
@@ -286,7 +422,7 @@
     },
     {
       "path": "assets/layout-data.lua",
-      "sha256": "a547f9bf23ee99d55d12f7524c2a341f8bc50ce5e04ddf6627a0ba5e7850bba6"
+      "sha256": "5be0239f7f956f9fba46e5e5961685f1633b035fd239d664140b210206a61f34"
     },
     {
       "path": "assets/requirements.txt",
@@ -298,11 +434,15 @@
     },
     {
       "path": "assets/socket-layout.json",
-      "sha256": "ff02ae272921d2413522d65dd99aef35cdcb1a6ede661d1f3d51350205087b5a"
+      "sha256": "77648fee9792f07d5e82a3cf19c32db666272a3ce8ccacb32db98a02f84b24c3"
+    },
+    {
+      "path": "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+      "sha256": "aef5c241b1a36f2bb43a4d3e06414e9bb63241404af1e99847c9489e448634bf"
     },
     {
       "path": "scripts/device-definitions.lua",
-      "sha256": "8e549fa36285167f0fc19921bd180e036efd065be28f93338946755221521dd6"
+      "sha256": "b36c017cd144d3390750b2899aaadfcc064d24d018f489188689d020e4e97951"
     }
   ],
   "deferred": [
@@ -923,6 +1063,224 @@
         1
       ],
       "icon": "icons/dashboard.png"
+    },
+    "drone_dock": {
+      "directions": {
+        "east": {
+          "body": "sprites/drone_dock-east-body.png",
+          "frame_size": [
+            384,
+            384
+          ],
+          "pivot": [
+            192,
+            192
+          ],
+          "roles": {},
+          "shadow": "sprites/drone_dock-east-shadow.png",
+          "states": {}
+        },
+        "north": {
+          "body": "sprites/drone_dock-north-body.png",
+          "frame_size": [
+            384,
+            384
+          ],
+          "pivot": [
+            192,
+            192
+          ],
+          "roles": {},
+          "shadow": "sprites/drone_dock-north-shadow.png",
+          "states": {}
+        },
+        "south": {
+          "body": "sprites/drone_dock-south-body.png",
+          "frame_size": [
+            384,
+            384
+          ],
+          "pivot": [
+            192,
+            192
+          ],
+          "roles": {},
+          "shadow": "sprites/drone_dock-south-shadow.png",
+          "states": {}
+        },
+        "west": {
+          "body": "sprites/drone_dock-west-body.png",
+          "frame_size": [
+            384,
+            384
+          ],
+          "pivot": [
+            192,
+            192
+          ],
+          "roles": {},
+          "shadow": "sprites/drone_dock-west-shadow.png",
+          "states": {}
+        }
+      },
+      "footprint": [
+        3,
+        3
+      ],
+      "icon": "icons/drone_dock.png"
+    },
+    "drone_station": {
+      "directions": {
+        "east": {
+          "body": "sprites/drone_station-east-body.png",
+          "frame_size": [
+            384,
+            384
+          ],
+          "pivot": [
+            192,
+            192
+          ],
+          "roles": {
+            "network": {
+              "center": [
+                0,
+                0
+              ],
+              "color": [
+                0.25,
+                0.8,
+                1
+              ],
+              "contacts": {
+                "green": [
+                  -0.8149999999999998,
+                  -1.4657341981845171
+                ],
+                "red": [
+                  -0.8149999999999998,
+                  -1.7397341981845171
+                ]
+              }
+            }
+          },
+          "shadow": "sprites/drone_station-east-shadow.png",
+          "states": {}
+        },
+        "north": {
+          "body": "sprites/drone_station-north-body.png",
+          "frame_size": [
+            384,
+            384
+          ],
+          "pivot": [
+            192,
+            192
+          ],
+          "roles": {
+            "network": {
+              "center": [
+                0,
+                0
+              ],
+              "color": [
+                0.25,
+                0.8,
+                1
+              ],
+              "contacts": {
+                "green": [
+                  -0.736,
+                  0.08526580181548293
+                ],
+                "red": [
+                  -1.01,
+                  0.08526580181548293
+                ]
+              }
+            }
+          },
+          "shadow": "sprites/drone_station-north-shadow.png",
+          "states": {}
+        },
+        "south": {
+          "body": "sprites/drone_station-south-body.png",
+          "frame_size": [
+            384,
+            384
+          ],
+          "pivot": [
+            192,
+            192
+          ],
+          "roles": {
+            "network": {
+              "center": [
+                0,
+                0
+              ],
+              "color": [
+                0.25,
+                0.8,
+                1
+              ],
+              "contacts": {
+                "green": [
+                  0.736,
+                  -1.5447341981845168
+                ],
+                "red": [
+                  1.01,
+                  -1.5447341981845168
+                ]
+              }
+            }
+          },
+          "shadow": "sprites/drone_station-south-shadow.png",
+          "states": {}
+        },
+        "west": {
+          "body": "sprites/drone_station-west-body.png",
+          "frame_size": [
+            384,
+            384
+          ],
+          "pivot": [
+            192,
+            192
+          ],
+          "roles": {
+            "network": {
+              "center": [
+                0,
+                0
+              ],
+              "color": [
+                0.25,
+                0.8,
+                1
+              ],
+              "contacts": {
+                "green": [
+                  0.8149999999999998,
+                  0.006265801815482974
+                ],
+                "red": [
+                  0.8149999999999998,
+                  0.280265801815483
+                ]
+              }
+            }
+          },
+          "shadow": "sprites/drone_station-west-shadow.png",
+          "states": {}
+        }
+      },
+      "footprint": [
+        3,
+        3
+      ],
+      "icon": "icons/drone_station.png"
     },
     "factoriopedia_interface": {
       "directions": {
@@ -2187,7 +2545,7 @@
   "generated_metadata": [
     {
       "path": "assets/sprites.lua",
-      "sha256": "dae768d7eb181264ac25d13b002199307e847880f3cabd4c6255ece53d799076"
+      "sha256": "b5d16f68182c743f641a95a20f4d611a8d12c54ae54b9942beb5f5833d65b177"
     }
   ],
   "glyphs": {
@@ -5856,6 +6214,676 @@
       "path": "assets/icons/dashboard.png",
       "rgba_sha256": "e4fce98624bfda84376318132f09a810dc9c52533df1f39e7dd42fdf3fbf6805",
       "sha256": "481a20362f2d125d841626fe0633c1b6cbf82900d41e7d71ec46043eb644a62c",
+      "width": 64
+    },
+    {
+      "alpha_sha256": "15b890a31528caba55f36347b5ecfe67c0d29709b56eb8ed1775fa2eb8637eca",
+      "device": "drone_dock",
+      "direction": "north",
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_dock-north-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "body",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_dock-north-body.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "4f15739e923629079d25dca67a2a168a2133d67a887c5c8ddcf8e01b341ad189",
+      "scale": 0.5,
+      "sha256": "a8b2552a9add0de4176b8ecfd7fc7a5027538f2b54aa6ba93771038a8dd01b21",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "53453f34e7c0fda1311465b7dc9cc0dba24a43795e2837ae900009d036e8d687",
+      "device": "drone_dock",
+      "direction": "north",
+      "draw_as_shadow": true,
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_dock-north-shadow.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "shadow",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_dock-north-shadow.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "d7c0a4ee339663738c747680d6d32596aeec7f1d685116e8a6ac6bb60d200751",
+      "scale": 0.5,
+      "sha256": "4c50710319e533b12dbd50b1a6af3e957a8fb5469aee59bf1b286ab82ea280a2",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "383bd50427fca4f8c27f783e6145c4041af6e84b0fcab55405b3086a4ac47a90",
+      "device": "drone_dock",
+      "direction": "east",
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_dock-east-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "body",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_dock-east-body.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "21664710bbb37dc7d65d55aa1d5cf09125cc648117792484fb26f228da7c1981",
+      "scale": 0.5,
+      "sha256": "cda7b3874f7a0120a463ee4f0263f629a4559b5ef56b888d514a1a9e094d44cd",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "32d6e609d55b71eb87e238098f9026b79c5ba95a5105392207def38e54f522b8",
+      "device": "drone_dock",
+      "direction": "east",
+      "draw_as_shadow": true,
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_dock-east-shadow.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "shadow",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_dock-east-shadow.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "fe3f3c2cae60cc7659e20af0458d1d7ac0284796f903b31a30e27000fd376b04",
+      "scale": 0.5,
+      "sha256": "35a62309fe77b1bc07f80bc1ca5a156c57480edc8e57bf23e6dd110b18a37ecf",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "3e48f41968cb207dd49503d2b6e7243a263e6b3a5c9548700c9a687dfb852951",
+      "device": "drone_dock",
+      "direction": "south",
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_dock-south-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "body",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_dock-south-body.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "e4aa4f07f3fcbecb79d8d30f42c0753ec1784fa4c59de787d77291308d6b5348",
+      "scale": 0.5,
+      "sha256": "b5903e294cc2457fb2f5a03553cdb6869730b5cf78477e3e19e0b4b403597247",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "2fbd41082c59b55b23ed0e6d4d33e5883f321df86a960a20a672d73c6b81a4e1",
+      "device": "drone_dock",
+      "direction": "south",
+      "draw_as_shadow": true,
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_dock-south-shadow.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "shadow",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_dock-south-shadow.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "c61d688eb67b18f847b4d395aec4394621c68014ef89aa933c8c134296d7abd4",
+      "scale": 0.5,
+      "sha256": "fc15d95e03061d213ed5c424ab9798ceea0deb9efc1eb6b33440f46e27d125b0",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "709954fa4bbf0e71befe741eef892096c699b711f0768a4c06bf5caa9180b813",
+      "device": "drone_dock",
+      "direction": "west",
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_dock-west-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "body",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_dock-west-body.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "f09b712327e7ce4977c5df52d16783c3026859391a5f3e26f917a87573db6519",
+      "scale": 0.5,
+      "sha256": "2673a33fbeee10243d2080d1134233167a6593a5d41ac496f2e0fb3e19dc6ca8",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "f3f4ab578f623bb11058ea093c32d66bd2553e151a888e280b97991e8e0424e1",
+      "device": "drone_dock",
+      "direction": "west",
+      "draw_as_shadow": true,
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_dock-west-shadow.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "shadow",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_dock-west-shadow.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "a47ebeb3ed53451645fe3fd8a5270f158f2f54a3d02bd81c24f2ce12dae593c6",
+      "scale": 0.5,
+      "sha256": "f2ff5bfe321ed37c135660557f320163eb3ab94a4c9335cb87ba30fea3747daa",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "91d36c5e589d1d9616ba5a7df4618efe02a939167053f80bfbe2b85c1655fa49",
+      "device": "drone_dock",
+      "height": 64,
+      "icon_size": 64,
+      "input_paths": [
+        "art/renders/drone_dock-north-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "icon",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/icons/drone_dock.png",
+      "rgba_sha256": "35eeb87def439e2d879520c68408c731d64797c7b9b53f3545ea74e8f64f154b",
+      "sha256": "ae1543c90d44f539b039685ffef3efe64a3399252188911aa996b27d9a27334c",
+      "width": 64
+    },
+    {
+      "alpha_sha256": "9b232d13a72a8e3e273ab54de618d857fd97a033015995c6ae3e4612f2dd5a7d",
+      "device": "drone_station",
+      "direction": "north",
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_station-north-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "body",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_station-north-body.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "00e295176f31b326f7ab617b251f6dbce367fb275762dd12ef1fbca92d96ab15",
+      "scale": 0.5,
+      "sha256": "e468cfd6d442716f8e2d75841b93a594d4a7265582c2031382759f4783fce678",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "ebd6ff796b304415ef8b3bcbf17350170bab6959ad5203005114dfebe0f9e3e5",
+      "device": "drone_station",
+      "direction": "north",
+      "draw_as_shadow": true,
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_station-north-shadow.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "shadow",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_station-north-shadow.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "e912520d75f0d7a6e2c3fbaa2ddad8dbb94d2f01dc23fda717a6c87f0a5e16f6",
+      "scale": 0.5,
+      "sha256": "42e34e0fe62e8b0d6af77d20211c561d98788f955456eeb972364a0c964799bd",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "d199ca3f0044c558100da80b1767ad264f478f92cd011481fc8f8f2453d49842",
+      "device": "drone_station",
+      "direction": "east",
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_station-east-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "body",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_station-east-body.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "be155ae2927d35673d4848bb4eaa89d171837ec9a3387e1dfef4ad55b076fa1f",
+      "scale": 0.5,
+      "sha256": "c54dbfb19307437577899c16583847e0a01896139a0e0ce63752e0f5ae84afec",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "cea1fa255c7a9ef7ec1fc96cb1079e49bf56f6c4e05a60c66f7147b947c072fd",
+      "device": "drone_station",
+      "direction": "east",
+      "draw_as_shadow": true,
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_station-east-shadow.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "shadow",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_station-east-shadow.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "808f3a7e9471e13718811cf91713679402d156b30a35564d40810232f55fa247",
+      "scale": 0.5,
+      "sha256": "f6e042620f936ccfe7c40e4e9f6e363b7d4d512cafcdcc823e575d8deef11743",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "d5e0601dd9c5d59a7822c7e4a2ecc0eaafcba5b482ad42a642fc5dbcd19cfe5e",
+      "device": "drone_station",
+      "direction": "south",
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_station-south-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "body",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_station-south-body.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "608e0b4779d069008d9b86fe5ca1d3435f560c126e8e50fce129f04e3376f49f",
+      "scale": 0.5,
+      "sha256": "a8d4019331f761d0a82b3a0f94e9d710064bf3ab6180009c371e509dc5f358e9",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "3f934f930a57b864bd2d1cccc44e94de5d826724b29c267d7492b04e6c53940c",
+      "device": "drone_station",
+      "direction": "south",
+      "draw_as_shadow": true,
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_station-south-shadow.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "shadow",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_station-south-shadow.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "bc824add8e1d8a0fe95281c33ef42e92cce8991532736195837dcb1039f7ba2c",
+      "scale": 0.5,
+      "sha256": "22dd2ad813b77855837937e7dcd4d19f4c5f53b1d59e27932be71aa72df8209c",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "051f416403151584665cae1ec128ee75e11a982a3e5cabfaabc9b5bb3f9071b2",
+      "device": "drone_station",
+      "direction": "west",
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_station-west-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "body",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_station-west-body.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "1c1e3174abb79222304743668434ae49c5fe1d1d18e1e836eed867292e7d3096",
+      "scale": 0.5,
+      "sha256": "922529247d1076b9f958f00148c3207e3a3de5c1df0e949d1987e144a5c58a33",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "78ba3611383a5163a0dfd27af46ff44ffdf8daaac29bd44f91cfa4af3feb40d0",
+      "device": "drone_station",
+      "direction": "west",
+      "draw_as_shadow": true,
+      "frame_height": 384,
+      "frame_width": 384,
+      "height": 384,
+      "input_paths": [
+        "art/renders/drone_station-west-shadow.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "shadow",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone_station-west-shadow.png",
+      "pivot": [
+        192,
+        192
+      ],
+      "rgba_sha256": "8e204dd27a5bcb18ddcac3599c1d9ffd68ee3caa9e9dee08910ea692f65eb1f0",
+      "scale": 0.5,
+      "sha256": "78be25b3d6004ec19f8256ec9961cd8156adb6eb4e6b6ddff08031d21c011d1a",
+      "shift": [
+        0,
+        0
+      ],
+      "width": 384
+    },
+    {
+      "alpha_sha256": "4caaec099ca5124b1bdbf7587bc0a555d9e10d3c76e9d08365a648a99c117843",
+      "device": "drone_station",
+      "height": 64,
+      "icon_size": 64,
+      "input_paths": [
+        "art/renders/drone_station-north-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "icon",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/icons/drone_station.png",
+      "rgba_sha256": "24dd3bcb5ea85e439b52ecf59fcba4d694b4674135e715d5c8d14b2a772bcc0a",
+      "sha256": "80869b7ac5b501c8898e5c05b9eaf1ad5f3881f6a1922e8f8becd6ce3a941f8d",
       "width": 64
     },
     {
@@ -12540,6 +13568,89 @@
       "width": 64
     },
     {
+      "alpha_sha256": "a07bb5b66b340661a20016ada37edb06f229218767a825072813eeab7fe7a680",
+      "device": "drone",
+      "height": 64,
+      "icon_size": 64,
+      "input_paths": [
+        "art/renders/drone-north-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/generate.py",
+        "assets/requirements.txt",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend"
+      ],
+      "layer": "icon",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/icons/drone.png",
+      "rgba_sha256": "c623b5df075f67e8d438690092260d4dee81e8bc2641686b7704ca1e2c322271",
+      "sha256": "36bd8a61ccccd15dc9b4fa49dcb0183f861869fdb94cf97af6862a33568b50fa",
+      "width": 64
+    },
+    {
+      "alpha_sha256": "4ab78bdd33c3b486ffe66de09547984ff385ca433b1f9dcf950baa0d462ec779",
+      "device": "drone",
+      "direction_count": 8,
+      "height": 192,
+      "input_paths": [
+        "art/renders/drone-east-body.png",
+        "art/renders/drone-ne-body.png",
+        "art/renders/drone-north-body.png",
+        "art/renders/drone-nw-body.png",
+        "art/renders/drone-se-body.png",
+        "art/renders/drone-south-body.png",
+        "art/renders/drone-sw-body.png",
+        "art/renders/drone-west-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/generate.py",
+        "assets/requirements.txt",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend"
+      ],
+      "layer": "body",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone-body.png",
+      "rgba_sha256": "9480fa2640d641f1d8234f677642ea7675207cd6fda554cb8ddfe26a739ddcdd",
+      "sha256": "c895fee14c51dbe17fd80d692972c80f774d8e926b55fd8e2ba00f22eb4e311a",
+      "width": 1536
+    },
+    {
+      "alpha_sha256": "7a8be00898ad9bc40eb92ac9e21bcfee68a94651240c13c6e2d84e44141eee1e",
+      "device": "drone",
+      "direction_count": 8,
+      "height": 192,
+      "input_paths": [
+        "art/renders/drone-east-shadow.png",
+        "art/renders/drone-ne-shadow.png",
+        "art/renders/drone-north-shadow.png",
+        "art/renders/drone-nw-shadow.png",
+        "art/renders/drone-se-shadow.png",
+        "art/renders/drone-south-shadow.png",
+        "art/renders/drone-sw-shadow.png",
+        "art/renders/drone-west-shadow.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/generate.py",
+        "assets/requirements.txt",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend"
+      ],
+      "layer": "shadow",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/sprites/drone-shadow.png",
+      "rgba_sha256": "3897b47b847c14ace0f6742ec4fa2a6dc0226312824bda4c6c3cbe26fa11eca0",
+      "sha256": "ea78486ddb045021ec9c71f98f3647a57af186b0eca382c51a669c8789fac5c2",
+      "width": 1536
+    },
+    {
       "alpha_sha256": "eb4afdc168df1912c113aa3c62201cc07c41a753dbcd6b04d35bb9a3dff0f25f",
       "device": "computer",
       "height": 256,
@@ -12591,6 +13702,33 @@
       "path": "assets/icons/tc-recipe-searcher-technology.png",
       "rgba_sha256": "bf1156769847b5192786df549ba0a8ce49016507dc6d38fcdda552222a17b5e5",
       "sha256": "2ddb4730ad1d8b4030d000ef195154005156fc19d1b2c12b3515053be2539411",
+      "width": 256
+    },
+    {
+      "alpha_sha256": "5fc9d5e9a5ef8b3d871cff84f350cc6e69edb9888a03e4984d4ad8340c1bc7bd",
+      "device": "drone_station",
+      "height": 256,
+      "icon_size": 256,
+      "input_paths": [
+        "art/renders/drone_station-north-body.png",
+        "art/rookery-contacts.json",
+        "art/rookery.py",
+        "assets/export_layout.py",
+        "assets/generate.py",
+        "assets/layout-data.lua",
+        "assets/requirements.txt",
+        "assets/socket-layout.json",
+        "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
+        "scripts/device-definitions.lua"
+      ],
+      "layer": "technology",
+      "license": "MIT",
+      "notices": [
+        "assets/notices/Tweaked-Computers-MIT.txt"
+      ],
+      "path": "assets/icons/tc-programmable-drones-technology.png",
+      "rgba_sha256": "2e8ede93dfe16e630dd39be629999da181128fcb25164dd1dc7f8ad2871c3016",
+      "sha256": "75cbe60ff8f822266982a10c425225fa45ad44d5321534ab391a41e0e352887c",
       "width": 256
     },
     {
@@ -12710,15 +13848,20 @@
   "revision": "ac6cafc3993c902e2ca95d85b501d3c7e172570c",
   "selection": {
     "candidate": "D-cc-light-rust",
+    "drones": "extra-artifacts/programmable-drones/06-10/08-Rookery.blend",
     "monitor": "Service Rack B monitor retained unchanged",
     "renderer": "Blender 4.0.2 Cycles; committed 128 px/tile renders in art/renders",
     "source": "art/cc_family.py",
-    "technology_icons": "256px north views of the computer and Recipe Searcher"
+    "technology_icons": "256px north views of the computer, Recipe Searcher and Drone Station"
   },
   "status": "cc-peripheral-selected",
   "technologies": {
     "tc-circuit-computers": {
       "icon": "icons/tc-circuit-computers-technology.png",
+      "icon_size": 256
+    },
+    "tc-programmable-drones": {
+      "icon": "icons/tc-programmable-drones-technology.png",
       "icon_size": 256
     },
     "tc-recipe-searcher": {
@@ -12734,7 +13877,7 @@
     "pillow_version": "12.1.1",
     "projection": "CC devices: orthographic 45-degree camera, depth stretched by sqrt(2), screen 64*x, 64*(y - height/sqrt(2)); monitor: 64*x - 48*height, 64*z - 128*height; tile units; fixed world light",
     "sampling": "CC devices: Blender Cycles renders at 128 px/tile, Pillow Lanczos 2x downsample; monitor: 3x depth-buffered barycentric rasterization with fixed math.fma reductions; nearest-neighbour icon fitting; exact retained monitor foundation",
-    "shadow": "CC devices: Cycles shadow catcher, sun from the north-west, alpha below 12 removed, alpha x0.72, Lanczos; monitor retained alpha 85",
+    "shadow": "CC devices: Cycles shadow catcher, sun from the north-west, alpha below 12 removed, alpha x0.72, Lanczos; Rookery: remap alpha 40\u2013255 to 0\u2013255 before scaling; monitor retained alpha 85",
     "status": "grey dash stopped; amber slash unpowered; green powered; red fault cross; amber/steel four-frame activity",
     "zlib_version": "1.3.1"
   }
