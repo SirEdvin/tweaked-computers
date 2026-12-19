@@ -13,9 +13,13 @@ and ordinary load preserves pending maintenance without restarting programs.
 
 ## Upgrading to trusted native Lua
 
-**Start a new save.** This build requires storage version 2 and compiler version 4.
+**From 0.1.25:** Back up the complete save and the matching mod set.
+Install 0.1.26. Load a copy of the save. The mod adds an empty fleet.
+For rollback, restore the original save with the matching mod set.
+
+**From versions before 0.1.25:** Start a new save. This build requires storage version 2 and compiler version 4.
 The public API version stays at 1. The admission ledger version stays at 2.
-The mod does not convert earlier saves or obsolete blueprint prototypes.
+The mod does not convert saves from versions before 0.1.25 or obsolete blueprint prototypes.
 An unsupported save format prevents the game from loading. It is not a program fault.
 
 1. Before installation, back up the complete save and the matching mod set.

@@ -26,9 +26,10 @@ Search for an exact TC.* type name to find its fields and behavior.
 The public declaration files supply the API entries.
 
 WORKFLOW
-Start a new save. An unsupported save format is not a program fault.
+You can upgrade a copy of a 0.1.25 save. Start a new save for earlier versions.
+An unsupported save format is not a program fault.
 Before installation, back up the complete save and the matching mod set.
-Copy trusted source manually. Check the program with Validate.
+For an unsupported save, copy trusted source manually. Check the program with Validate.
 For rollback, restore the original save with its matching mod set.
 
 If a program does not return control, restart Factorio. You can lose unsaved work.

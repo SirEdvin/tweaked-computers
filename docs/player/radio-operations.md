@@ -46,7 +46,7 @@ freezing surfaces, separately from its 1 MW electrical consumption.
 
 ## Upgrade and recovery
 
-Start a new save for this runtime. Do not load an older save with this version.
+You can upgrade a copy of a 0.1.25 save. For earlier versions, start a new save.
 Keep the original save and its complete mod set together.
 For rollback, restore both from the same backup. Do not downgrade a new save.
 Removal of Space Age can cause data loss. Advanced entities and research can disappear.

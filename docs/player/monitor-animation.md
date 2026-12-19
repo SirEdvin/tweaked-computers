@@ -196,7 +196,7 @@ than pretending a monitor body can make that unsupported transfer.
 ### Save compatibility and rollback
 
 Scheduling bookkeeping is versioned alongside existing presentation state.
-Start a new save. This build does not convert earlier saves.
+You can upgrade a copy of a 0.1.25 save. For earlier versions, start a new save.
 Configuration changes also invalidate grouping policy. Ordinary `on_load` does
 not reconstruct work, create objects, change storage or execute guest source.
 Valid fronts, models, selections, partial participation, admitted frames, paid

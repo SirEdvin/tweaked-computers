@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.26
+Date: 2026-12-19
+  Features:
+    - Connect a computer to a powered Drone Station. Use drones to explore, mine, move items and fluids, and build or configure machines.
+    - Store items and one fluid in a Drone Station or a Drone Dock. The dock does not need electricity.
+    - Send one command or a sequence of commands. Read each result before you acknowledge it.
+  Info:
+    - Back up the save and its matching mods. Upgrade a copy of a 0.1.25 save. For earlier versions, start a new save.
+    - Check programs that list all peripheral types. Add drone_station to the list.
+    - Large groups of drones can cause a pause if they start work at the same time.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.25
 Date: 2026-12-17
   Info:

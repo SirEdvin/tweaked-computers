@@ -12,11 +12,12 @@ Factorio objects, and no command history.
 **Run only trusted code.** An infinite loop can stop the game.
 Temporary Lua values can use all available memory. Stop cannot interrupt code that does not return control to the host.
 Source validation, current API authority, host-work admission, and persistence limits still apply.
-**Start a new save for this build.** See [manual source transfer and rollback](lifecycle.md#upgrading-to-trusted-native-lua).
+**You can upgrade a copy of a 0.1.25 save.** For earlier versions, start a new save.
+See [manual source transfer and rollback](lifecycle.md#upgrading-to-trusted-native-lua).
 
 ## Start here
 
-**0.1.25 ALPHA** requires **Factorio 2.1**. Space Age is optional.
+**0.1.26 ALPHA** requires **Factorio 2.1**. Space Age is optional.
 Use [Recovery Mode](editor.md#recovery-mode) to repair a program after a restart.
 If the event queue fills, the computer continues to run.
 Check [lost events](lifecycle.md#lost-events-and-cancellation) in Maintenance.

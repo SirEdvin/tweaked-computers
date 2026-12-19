@@ -8,21 +8,22 @@ Crafting takes 2 seconds. No electricity is needed. Connect its Network body to 
 green Network. Ordinary opening shows identity/status. Queries are read-only guest
 calls, not a catalogue GUI. No item/fluid input is needed.
 
-**0.1.25 ALPHA requires a new save.** The mod cannot convert an earlier save.
+**You can upgrade a copy of a 0.1.25 save.** For earlier versions, start a new save.
 
 1. Back up the save and its mod configuration. Keep that backup outside the active
    save slot. Device removal or destruction is not a backup strategy.
 2. In Factorio's Mods screen, find **Tweaked Computers** (`tweaked-computers`) on
-   the Mod Portal. Select **0.1.25 ALPHA**. Enable it. Restart when prompted.
+   the Mod Portal. Select **0.1.26 ALPHA**. Enable it. Restart when prompted.
    This version accepts all Factorio 2.1 patches. Stay on 0.1.14 for Factorio 2.0.77.
-3. For manual installation, download `tweaked-computers_0.1.25.zip` from the
-   [alpha release](https://github.com/SirEdvin/tweaked-computers/releases/tag/alpha-0.1.25)
+3. For manual installation, download `tweaked-computers_0.1.26.zip` from the
+   [alpha release](https://github.com/SirEdvin/tweaked-computers/releases/tag/alpha-0.1.26)
    page. Put it in your Factorio
    user-data `mods` directory without unpacking it. Remove conflicting duplicate
    versions. Enable the mod. Restart Factorio. The ZIP's internal folder must match its
    numeric version. GitHub's automatic source archives are not installable mod ZIPs.
    Record the exact engine/mod versions when reporting a bug.
-4. Start a new save. Tested engine: **2.1.23**. Base alone works.
+4. Start a new save or load the copy of your 0.1.25 save.
+   Tested engine: **2.1.23**. Base alone works.
    Space Age is optional, not a required dependency. Expansion settings and quality
    names require their corresponding installed prototypes. This guide does not
    claim other Factorio 2.1 patches or arbitrary mod combinations are verified.
